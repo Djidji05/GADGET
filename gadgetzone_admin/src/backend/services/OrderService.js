@@ -32,6 +32,30 @@ export default class OrderService extends BaseService {
         const payment_method = data.payment_method || data.paymentMethod;
         const points_to_use = data.points_to_use || data.pointsToUse;
 
+        if (!Array.isArray(items) || items.length === 0) {
+            throw new Error('Le panier est vide : au moins un article est requis.');
+        }
+
+        // Agréger les quantités par produit (empêche le contournement de stock par lignes dupliquées)
+        const aggregatedByProduct = new Map();
+        for (const item of items) {
+            const actualProductId = Number(item.product_id || item.productId);
+            const qty = Number(item.quantity);
+            if (!Number.isInteger(actualProductId) || actualProductId <= 0) {
+                throw new Error('Identifiant de produit invalide.');
+            }
+            if (!Number.isInteger(qty) || qty <= 0) {
+                throw new Error(`Quantité invalide pour le produit ${actualProductId}. La quantité doit être un nombre entier positif.`);
+            }
+            const existing = aggregatedByProduct.get(actualProductId);
+            if (existing) {
+                existing.quantity += qty;
+            } else {
+                aggregatedByProduct.set(actualProductId, { ...item, product_id: actualProductId, quantity: qty });
+            }
+        }
+        // Trier les IDs produits par ordre croissant pour éviter les deadlocks sur FOR UPDATE
+        const normalizedItems = Array.from(aggregatedByProduct.values()).sort((a, b) => a.product_id - b.product_id);
 
         const result = await sequelize.transaction(async (t) => {
             const user = await User.findByPk(user_id, { transaction: t });
@@ -44,16 +68,15 @@ export default class OrderService extends BaseService {
             const itemsWithOffers = [];
             const { Op } = (await import('sequelize')).default;
 
-            for (const item of items) {
-                const actualProductId = item.product_id || item.productId;
-
-                // 🛡️ SÉCURITÉ : Bloquer les quantités négatives ou nulles (Vecteur de Vol)
-                if (!item.quantity || item.quantity <= 0 || !Number.isInteger(item.quantity)) {
-                    throw new Error(`Quantité invalide pour le produit ${actualProductId}. La quantité doit être un nombre entier positif.`);
-                }
+            for (const item of normalizedItems) {
+                const actualProductId = item.product_id;
 
                 const product = await Product.findByPk(actualProductId, { transaction: t, lock: t.LOCK.UPDATE });
                 if (!product) throw new Error(`Produit ${actualProductId} introuvable`);
+
+                if (product.status !== 'active' || (product.moderation_status && product.moderation_status !== 'approved')) {
+                    throw new Error(`Le produit ${product.name} n'est actuellement pas disponible à la vente.`);
+                }
 
                 if (Number(product.stock) < item.quantity) {
                     throw new Error(`Stock insuffisant pour le produit ${product.name} (Disponible : ${product.stock}).`);
@@ -61,6 +84,11 @@ export default class OrderService extends BaseService {
 
                 if (!product.storeId) {
                     throw new Error(`Le produit ${product.name} n'a pas de vendeur attribué (storeId manquant).`);
+                }
+
+                const sellerStore = await Store.findByPk(product.storeId, { transaction: t });
+                if (!sellerStore || sellerStore.status !== 'active') {
+                    throw new Error(`La boutique du produit ${product.name} n'est pas active.`);
                 }
 
                 // 🛡️ SÉCURITÉ : Bloquer le vendeur s'il essaie d'acheter son propre produit
@@ -110,8 +138,11 @@ export default class OrderService extends BaseService {
                 });
             }
 
-            // 🛡️ POINTS FIDELITÉ : Calculer et valider la réduction
-            let pointsToUse = Number(points_to_use) || 0;
+            // 🛡️ POINTS FIDELITÉ : Calculer et valider la réduction (entier multiple de 100)
+            const rawPoints = Number(points_to_use);
+            let pointsToUse = Number.isFinite(rawPoints) && rawPoints > 0
+                ? Math.floor(Math.floor(rawPoints) / 100) * 100
+                : 0;
             let overallDiscount = 0;
             let overallSubtotal = itemsWithOffers.reduce((acc, item) => acc + (Number(item.price) * item.quantity), 0);
 
@@ -419,7 +450,6 @@ export default class OrderService extends BaseService {
     async cancelOrder(id, userId, role, externalT = null) {
         const execute = async (t) => {
             const order = await Order.findByPk(id, {
-                include: ['items'],
                 transaction: t,
                 lock: t.LOCK.UPDATE
             });
@@ -433,11 +463,16 @@ export default class OrderService extends BaseService {
                 throw new Error(`Impossible d'annuler une commande au statut '${order.status}'.`);
             }
 
+            const orderItems = await OrderItem.findAll({
+                where: { order_id: order.id },
+                transaction: t
+            });
+
             const oldStatus = order.status;
             // Le stock principal n'est décompté qu'à la confirmation de paiement (finalizePayment)
             const stockWasDecremented = oldStatus === 'confirmed';
 
-            for (const item of (order.items || [])) {
+            for (const item of orderItems) {
                 if (stockWasDecremented) {
                     await Product.increment('stock', { where: { id: item.product_id }, by: item.quantity, transaction: t });
 

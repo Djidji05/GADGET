@@ -2,19 +2,20 @@ import { Worker } from 'bullmq';
 import dotenv from 'dotenv';
 import { workerLogger } from '../utils/logger.js';
 import { createNotification, notifyAllAdmins } from '../utils/notificationHelper.js';
-import { isRedisAvailable } from '../config/redis.js';
 
 dotenv.config();
 
+const useRedisWorkers = Boolean(process.env.REDIS_HOST) && process.env.NODE_ENV !== 'test';
+
 const connection = {
     host: process.env.REDIS_HOST || 'localhost',
-    port: process.env.REDIS_PORT || 6379,
+    port: Number(process.env.REDIS_PORT) || 6379,
     password: process.env.REDIS_PASSWORD || undefined,
     maxRetriesPerRequest: null, // Required for BullMQ
     enableOfflineQueue: false
 };
 
-const notificationWorker = isRedisAvailable ? new Worker('notification-queue', async (job) => {
+const notificationWorker = useRedisWorkers ? new Worker('notification-queue', async (job) => {
     workerLogger.info(`🔔 Processing notification job ${job.id}: ${job.name}`);
     const { type, userId, role, title, message, options } = job.data;
 

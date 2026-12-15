@@ -1,5 +1,5 @@
+import { Op } from 'sequelize';
 import { Notification, User, Order, OrderItem, Product, Store, Dispute, DisputeMessage, sequelize } from '../models/index.js';
-const { Op } = sequelize;
 import { sendEmail } from '../services/emailService.js';
 import { sendWhatsApp } from '../services/whatsappService.js';
 import { notificationQueue, addJob } from '../config/queues.js';

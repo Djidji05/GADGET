@@ -790,6 +790,11 @@ const placeOrder = async () => {
           }
           return
         }
+        if (response.data.amountProcessed !== 0) {
+          uiStore.showToast("Impossible d'obtenir le lien de paiement MonCash. Veuillez réessayer.", 'error')
+          isPlacingOrder.value = false
+          return
+        }
       } catch (err: any) {
         console.error('MonCash Init Error:', err)
         const msg = err.response?.data?.error || err.message || t('common.error')
@@ -823,6 +828,9 @@ const placeOrder = async () => {
           }
           return
         }
+        uiStore.showToast("Impossible d'obtenir le lien de paiement Stripe. Veuillez réessayer.", 'error')
+        isPlacingOrder.value = false
+        return
       } catch (err: any) {
         console.error('Stripe Init Error:', err)
         const msg = err.response?.data?.error || err.message || t('common.error')

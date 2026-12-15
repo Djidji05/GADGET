@@ -164,13 +164,17 @@ export const validateProduct = (req, res, next) => {
     }
   }
 
-  // Validation de l'URL de l'image si présente (Accepte URL complète, chemin relatif /uploads ou data:image)
+  // Validation stricte de l'URL de l'image si présente (bloque javascript:, data:image/svg+xml, //...)
   if (req.body.image_url) {
-    const isDataUri = typeof req.body.image_url === 'string' && req.body.image_url.startsWith('data:image/');
-    const isRelativePath = typeof req.body.image_url === 'string' && req.body.image_url.startsWith('/');
-    if (!isDataUri && !isRelativePath) {
+    const rawUrl = typeof req.body.image_url === 'string' ? req.body.image_url.trim() : '';
+    const isRasterDataUri = /^data:image\/(png|jpeg|jpg|webp|gif);base64,/i.test(rawUrl);
+    const isSafeRelativePath = rawUrl.startsWith('/') && !rawUrl.startsWith('//');
+    if (!isRasterDataUri && !isSafeRelativePath) {
       try {
-        new URL(req.body.image_url);
+        const parsed = new URL(rawUrl);
+        if (!['http:', 'https:'].includes(parsed.protocol)) {
+          errors.push('Le protocole de l\'URL de l\'image doit être http ou https');
+        }
       } catch {
         errors.push('L\'URL de l\'image n\'est pas valide');
       }

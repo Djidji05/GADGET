@@ -75,6 +75,26 @@
             </div>
 
 
+            <!-- Champ code 2FA si requis -->
+            <div v-if="requires2FA" class="mb-5">
+              <label for="otpCode" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+                Code de vérification (2FA)
+              </label>
+              <input
+                id="otpCode"
+                v-model="otpCode"
+                type="text"
+                inputmode="numeric"
+                maxlength="6"
+                required
+                placeholder="123456"
+                class="w-full px-4 py-3 text-center tracking-widest text-lg font-mono rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 text-gray-900 dark:text-white focus:ring-2 focus:ring-brand-500 focus:border-transparent outline-none"
+              />
+              <p class="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                Un code à 6 chiffres a été envoyé à {{ twoFactorEmail }}.
+              </p>
+            </div>
+
             <button
               type="submit"
               :disabled="authStore.isLoading"
@@ -84,7 +104,7 @@
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
-              {{ authStore.isLoading ? 'Connexion en cours...' : 'Se connecter' }}
+              {{ authStore.isLoading ? 'Connexion en cours...' : (requires2FA ? 'Vérifier le code' : 'Se connecter') }}
             </button>
           </form>
         </div>
@@ -106,6 +126,9 @@ const authStore = useAuthStore()
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
+const requires2FA = ref(false)
+const twoFactorEmail = ref('')
+const otpCode = ref('')
 
 onMounted(() => {
   const errCode = route.query.error as string | undefined
@@ -122,12 +145,29 @@ const togglePasswordVisibility = () => {
 }
 
 const handleSubmit = async () => {
+  if (requires2FA.value) {
+    if (!otpCode.value.trim()) return
+    const result = await authStore.verify2FA(twoFactorEmail.value, otpCode.value.trim())
+    if (result.success) {
+      const rawRedirect = (route.query.redirect as string) || '/'
+      const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
+      router.push(safeRedirect)
+    }
+    return
+  }
+
   if (!email.value || !password.value) return
   
   const result = await authStore.login({
     email: email.value,
     password: password.value
   })
+
+  if ((result as any).require2FA) {
+    requires2FA.value = true
+    twoFactorEmail.value = (result as any).email || email.value
+    return
+  }
 
   if (result.success) {
     const rawRedirect = (route.query.redirect as string) || '/'

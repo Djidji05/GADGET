@@ -9,12 +9,23 @@ class AIController {
      */
     static async handleChat(req, res) {
         try {
-            const { message, history } = req.body;
+            const rawMessage = req.body?.message;
+            const rawHistory = req.body?.history;
             const userId = req.user?.id;
 
-            if (!message) {
+            if (!rawMessage || typeof rawMessage !== 'string' || !rawMessage.trim()) {
                 return res.status(400).json({ error: 'Message requis' });
             }
+            if (rawMessage.length > 2000) {
+                return res.status(400).json({ error: 'Message trop long (max 2000 caractères)' });
+            }
+            const message = rawMessage.trim();
+            const history = Array.isArray(rawHistory)
+                ? rawHistory.slice(-20).map(h => ({
+                    role: h?.role === 'user' ? 'user' : 'model',
+                    content: typeof h?.content === 'string' ? h.content.slice(0, 2000) : ''
+                }))
+                : [];
 
             // 1. Détecter l'intention avec Gemini (ou fallback manuel simple)
             const intent = await GeminiService.detectIntent(message);
@@ -187,7 +198,17 @@ Règles de réponse:
 
 Message du vendeur: ${message}`;
 
-            const geminiResp = await GeminiService.generateResponse(sellerContext, history);
+            const safeHistory = Array.isArray(history)
+                ? history.slice(-20).map(h => ({
+                    role: h?.role === 'user' ? 'user' : 'model',
+                    content: typeof h?.content === 'string' ? h.content.slice(0, 2000) : ''
+                }))
+                : [];
+            const safeMessage = typeof message === 'string' ? message.trim().slice(0, 2000) : '';
+            if (!safeMessage) {
+                return res.status(400).json({ error: 'Message requis' });
+            }
+            const geminiResp = await GeminiService.generateResponse(sellerContext, safeHistory);
 
             res.json({
                 message: geminiResp.message,

@@ -12,6 +12,10 @@ export const invalidateUserCache = (userId) => {
   if (userId) userCache.delete(userId);
 };
 
+export const clearUserCache = () => {
+  userCache.clear();
+};
+
 /**
  * Middleware d'authentification JWT
  */
@@ -50,7 +54,7 @@ export const authenticateToken = async (req, res, next) => {
 
     // Sinon, charger depuis la DB
     const user = await User.findByPk(userId, {
-      attributes: { exclude: ['password', 'resetPasswordToken', 'two_factor_code'] }
+      attributes: { exclude: ['password', 'resetPasswordToken', 'resetPasswordExpires', 'two_factor_code', 'two_factor_expires'] }
     });
 
     if (!user) {
@@ -241,7 +245,7 @@ export const optionalAuth = async (req, res, next) => {
     if (token) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       const user = await User.findByPk(decoded.userId, {
-        attributes: { exclude: ['password', 'resetPasswordToken', 'two_factor_code'] }
+        attributes: { exclude: ['password', 'resetPasswordToken', 'resetPasswordExpires', 'two_factor_code', 'two_factor_expires'] }
       });
 
       if (user && (!user.status || user.status === 'Actif')) {

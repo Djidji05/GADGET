@@ -500,34 +500,11 @@ const currentPageTitle = ref('Ajouter un produit');
 const isEditing = ref(false);
 const loading = ref(false);
 
-// Vérifier si on est en mode édition (simulation)
+// Vérifier si on est en mode édition (les données réelles sont chargées par loadProduit dans onMounted)
 const productId = route.params.id as string;
 if (productId) {
   currentPageTitle.value = 'Modifier un produit';
   isEditing.value = true;
-  setTimeout(() => {
-    produit.value = {
-      id: parseInt(productId),
-      name: 'iPhone 15 Pro (exemple)',
-      description: 'Dernier iPhone avec processeur A17 Pro',
-      price: 120000,
-      stock: 25,
-      category_id: 1,
-      image_url: 'https://placehold.co/300x300/3B82F6/FFFFFF?text=Product',
-      images: ['https://placehold.co/300x300/3B82F6/FFFFFF?text=Product'], // Init images array
-      brand_id: null,
-      video_url: '',
-      specifications: {
-        Couleur: 'Gris',
-        Taille: '128Go',
-        Poids: '187g',
-        Dimensions: '159.9 x 76.7 x 8.3 mm',
-        Autonomie: 'Jusqu\'à 20 heures',
-        Garantie: '1 An'
-      }
-    };
-    loading.value = false;
-  }, 500);
 }
 
 const uploadingVideo = ref(false);

@@ -34,11 +34,12 @@ const configurePassport = () => {
                 },
                 async (req, accessToken, refreshToken, profile, done) => {
                     try {
-                        console.log('Google Profile:', profile);
-                        const email = profile.emails?.[0]?.value;
-                        if (!email) {
+                        const rawEmail = profile.emails?.[0]?.value;
+                        if (!rawEmail) {
                             return done(new Error('Google account did not provide an email address'), null);
                         }
+                        const email = String(rawEmail).trim().toLowerCase();
+                        const emailVerified = profile.emails?.[0]?.verified === true || profile._json?.email_verified === true;
                         const googleId = profile.id;
                         const firstName = profile.name?.givenName || '';
                         const lastName = profile.name?.familyName || '';
@@ -67,6 +68,12 @@ const configurePassport = () => {
                         user = await User.findOne({ where: { email } });
 
                         if (user) {
+                            if (['admin', 'gestionnaire'].includes(user.role)) {
+                                return done(new Error('La liaison automatique Google est désactivée pour les comptes administrateurs.'), null);
+                            }
+                            if (!emailVerified) {
+                                return done(new Error('Adresse email Google non vérifiée.'), null);
+                            }
                             // Context: User exists with email but not linked to Google
                             const firstTimeGoogle = !user.googleId;
                             await user.update({ googleId });
@@ -163,22 +170,21 @@ const configurePassport = () => {
                 },
                 async (req, accessToken, refreshToken, profile, done) => {
                     try {
-                        console.log('Facebook Profile:', profile);
-                        const email = profile.emails ? profile.emails[0].value : null; // Facebook might not return email
+                        const rawEmail = profile.emails?.[0]?.value || null;
+                        const email = rawEmail ? String(rawEmail).trim().toLowerCase() : null;
                         const facebookId = profile.id;
-                        const firstName = profile.name.givenName;
-                        const lastName = profile.name.familyName;
+                        const firstName = profile.name?.givenName || '';
+                        const lastName = profile.name?.familyName || '';
 
                         // Check by facebookId
                         let user = await User.findOne({ where: { facebookId } });
                         if (user) return done(null, user);
 
-                        // Check by email if exists
+                        // Refuser la liaison automatique par email non garanti vérifié sur compte existant
                         if (email) {
                             user = await User.findOne({ where: { email } });
                             if (user) {
-                                await user.update({ facebookId });
-                                return done(null, user);
+                                return done(new Error('Un compte existe déjà avec cet email. Connectez-vous avec votre mot de passe ou Google.'), null);
                             }
                         }
 

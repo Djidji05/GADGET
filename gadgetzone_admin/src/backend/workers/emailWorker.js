@@ -1,30 +1,48 @@
 import { Worker } from 'bullmq';
 import dotenv from 'dotenv';
 import { workerLogger } from '../utils/logger.js';
-import { isRedisAvailable } from '../config/redis.js';
+import { sendEmail, emailTemplates } from '../services/emailService.js';
 
 dotenv.config();
 
+const useRedisWorkers = Boolean(process.env.REDIS_HOST) && process.env.NODE_ENV !== 'test';
+
 const connection = {
     host: process.env.REDIS_HOST || 'localhost',
-    port: process.env.REDIS_PORT || 6379,
+    port: Number(process.env.REDIS_PORT) || 6379,
     password: process.env.REDIS_PASSWORD || undefined,
     maxRetriesPerRequest: null, // Required for BullMQ
     enableOfflineQueue: false
 };
 
-const emailWorker = isRedisAvailable ? new Worker('email-queue', async (job) => {
+const emailWorker = useRedisWorkers ? new Worker('email-queue', async (job) => {
     workerLogger.info(`📧 Processing email job ${job.id}: ${job.name}`);
-    const { to, subject, template, data } = job.data;
+    const { to, subject, html, text, data } = job.data || {};
 
     try {
-        // Here we would call the actual email service
-        // For now, simulate sending
-        workerLogger.info(`👉 Sending email to ${to} with subject: ${subject}`);
+        if (!to) {
+            workerLogger.warn(`⚠️ Skipping email job ${job.id}: missing recipient`);
+            return;
+        }
 
-        // Simulate delay
-        await new Promise(resolve => setTimeout(resolve, 2000));
+        let templatePayload;
+        if (html) {
+            templatePayload = { subject: subject || 'Notification Panyem', html, text };
+        } else if (job.name === 'order-confirmation' && data?.orderId) {
+            templatePayload = emailTemplates.orderConfirmation
+                ? emailTemplates.orderConfirmation(data.customerName || 'Client', data.orderId, data.total)
+                : {
+                    subject: subject || `Confirmation de commande #${data.orderId}`,
+                    html: `<p>Bonjour ${String(data.customerName || 'Client').replace(/[<>&"']/g, '')},</p><p>Votre commande #${Number(data.orderId)} d'un montant de ${Number(data.total || 0)} HTG a été confirmée.</p>`
+                };
+        } else {
+            templatePayload = {
+                subject: subject || 'Notification Panyem',
+                html: `<p>${String(text || subject || 'Notification Panyem').replace(/[<>&"']/g, '')}</p>`
+            };
+        }
 
+        await sendEmail(to, templatePayload);
         workerLogger.info(`✅ Email sent to ${to}`);
     } catch (error) {
         workerLogger.error(`❌ Failed to send email ${job.id}`, error);
@@ -41,7 +59,7 @@ if (emailWorker) {
         workerLogger.error(`💀 Email job ${job.id} failed`, err);
     });
 } else {
-    console.log('🔇 Email Worker: Skipped initialization (Redis unavailable)');
+    console.log('🔇 Email Worker: Skipped initialization (Redis not configured)');
 }
 
 export default emailWorker;

@@ -46,7 +46,7 @@ onMounted(async () => {
       // Echanger le code éphémère contre le vrai token JWT
       const response = await api.post('/auth/exchange-one-time-code', { code })
       const authToken = response.data.token
-      const customerData = response.data.customer
+      const customerData = response.data.customer || response.data.user
 
       authService.saveAuthData({ token: authToken, customer: customerData })
       authStore.token = authToken
@@ -55,12 +55,12 @@ onMounted(async () => {
       router.push('/')
     } catch (err) {
       console.error('Exchange Code Error:', err)
-      router.push('/login?error=auth_failed')
+      router.push({ name: 'login', query: { error: 'auth_failed' } })
     }
   } else if (error) {
-    router.push(`/login?error=${error}`)
+    router.push({ name: 'login', query: { error } })
   } else {
-    router.push('/login')
+    router.push({ name: 'login' })
   }
 })
 </script>

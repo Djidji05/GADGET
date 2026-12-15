@@ -18,14 +18,14 @@ const fetchPaymentDetails = async () => {
     try {
         loading.value = true;
         error.value = null;
-        const res = await api.get(`/qr-payments/${refCode.value}`);
+        const res = await api.get(`/qr-payments/${encodeURIComponent(refCode.value)}`);
         paymentDetails.value = res.data;
         if (res.data.status !== 'pending') {
             error.value = 'Ce paiement QR a déjà été réglé ou a expiré.';
         }
     } catch (e: any) {
         console.error('Error fetching QR details:', e);
-        error.value = e.response?.data?.message || 'Impossible de récupérer les informations de paiement.';
+        error.value = e.response?.data?.error || e.response?.data?.message || 'Impossible de récupérer les informations de paiement.';
     } finally {
         loading.value = false;
     }
@@ -34,8 +34,8 @@ const fetchPaymentDetails = async () => {
 const processPayment = async () => {
     try {
         paying.value = true;
-        const res = await api.post(`/qr-payments/${refCode.value}/pay`, {
-            returnUrl: `${window.location.origin}/payment/success`
+        const res = await api.post(`/qr-payments/${encodeURIComponent(refCode.value)}/pay`, {
+            returnUrl: `${window.location.origin}/payment/callback`
         });
         if (res.data && res.data.redirectUrl) {
             window.location.href = res.data.redirectUrl;
@@ -44,7 +44,7 @@ const processPayment = async () => {
         }
     } catch (e: any) {
         console.error('Payment error:', e);
-        uiStore.showToast(e.response?.data?.message || 'Erreur lors du traitement du paiement.', 'error');
+        uiStore.showToast(e.response?.data?.error || e.response?.data?.message || 'Erreur lors du traitement du paiement.', 'error');
         paying.value = false;
     }
 };
@@ -98,11 +98,11 @@ onMounted(() => {
                 <div v-else-if="paymentDetails" class="flex flex-col items-center">
                     <!-- Store Brand -->
                     <div class="w-20 h-20 rounded-3xl bg-blue-50 dark:bg-blue-950/20 flex items-center justify-center text-blue-600 dark:text-blue-400 text-3xl font-black shadow-sm mb-6 border border-blue-100/30">
-                        <img v-if="paymentDetails.store.logoUrl" :src="paymentDetails.store.logoUrl" alt="Logo" class="w-full h-full object-cover rounded-3xl" />
-                        <span v-else>{{ paymentDetails.store.name.slice(0, 2).toUpperCase() }}</span>
+                        <img v-if="paymentDetails.store?.logoUrl" :src="paymentDetails.store.logoUrl" alt="Logo" class="w-full h-full object-cover rounded-3xl" />
+                        <span v-else>{{ (paymentDetails.store?.name || 'PY').slice(0, 2).toUpperCase() }}</span>
                     </div>
 
-                    <h2 class="text-2xl font-black text-gray-900 dark:text-white tracking-tight">{{ paymentDetails.store.name }}</h2>
+                    <h2 class="text-2xl font-black text-gray-900 dark:text-white tracking-tight">{{ paymentDetails.store?.name || 'Boutique Panyem' }}</h2>
                     <span class="text-xs font-bold text-gray-400 dark:text-gray-500 tracking-wider uppercase mt-1">Facturation en magasin</span>
 
                     <div class="my-10 p-6 bg-gray-50 dark:bg-gray-800 rounded-3xl w-full border border-gray-100 dark:border-gray-700/50">

@@ -44,12 +44,20 @@ VITE_API_URL=https://manage.panyem.com/api
 ```  
 
 ## 5. Lancement de l'Application
+Préparez les permissions du dossier d'uploads (le conteneur backend tourne en utilisateur non-root UID `1000`) puis lancez Docker :
 ```bash
+mkdir -p ./uploads/products ./uploads/brands
+chown -R 1000:1000 ./uploads
+chmod -R 755 ./uploads
 docker compose up -d --build
 ```
 
 ## 6. Configuration des Domaines (Nginx Proxy Manager)
-1. Accédez à l'interface de gestion : `http://VOTRE_IP_HETZNER:81`
+1. Le port `81` étant restreint à `127.0.0.1` par sécurité, ouvrez un tunnel SSH depuis votre PC :
+   ```bash
+   ssh -L 8181:127.0.0.1:81 root@VOTRE_IP_HETZNER
+   ```
+   Puis ouvrez `http://localhost:8181` dans votre navigateur.
 2. Identifiants par défaut :
    - Email: `admin@example.com`
    - Password: `changeme`

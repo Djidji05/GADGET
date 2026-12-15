@@ -3,41 +3,55 @@
  * Permet de pousser des notifications en temps réel aux utilisateurs connectés.
  */
 
-// Map userId -> Set of Response objects (un user peut avoir plusieurs onglets)
+// Map String(userId) -> Set of Response objects (un user peut avoir plusieurs onglets, max 5)
 const connections = new Map();
+const MAX_CONNECTIONS_PER_USER = 5;
+
+const normalizeKey = (userId) => String(userId);
 
 /**
  * Enregistrer une connexion SSE pour un utilisateur
  */
 export const addConnection = (userId, res) => {
-    if (!connections.has(userId)) {
-        connections.set(userId, new Set());
+    const key = normalizeKey(userId);
+    if (!connections.has(key)) {
+        connections.set(key, new Set());
     }
-    connections.get(userId).add(res);
-    console.log(`📡 SSE: User ${userId} connected (${connections.get(userId).size} tab(s))`);
+    const userConnections = connections.get(key);
+    // Fermer la plus ancienne connexion si la limite est dépassée (anti-DoS FD)
+    while (userConnections.size >= MAX_CONNECTIONS_PER_USER) {
+        const oldest = userConnections.values().next().value;
+        if (!oldest) break;
+        userConnections.delete(oldest);
+        try { oldest.end(); } catch {}
+    }
+    userConnections.add(res);
+    console.log(`📡 SSE: User ${key} connected (${userConnections.size} tab(s))`);
 };
 
 /**
  * Supprimer une connexion quand le client se déconnecte
  */
 export const removeConnection = (userId, res) => {
-    const userConnections = connections.get(userId);
+    const key = normalizeKey(userId);
+    const userConnections = connections.get(key);
     if (userConnections) {
         userConnections.delete(res);
         if (userConnections.size === 0) {
-            connections.delete(userId);
+            connections.delete(key);
         }
     }
 };
 
 /**
  * Envoyer un événement à un utilisateur spécifique
- * @param {number} userId - ID de l'utilisateur cible
+ * @param {number|string} userId - ID de l'utilisateur cible
  * @param {string} event - Nom de l'événement (ex: 'new_order', 'trust_score_updated')
  * @param {object} data - Données à envoyer
  */
 export const sendToUser = (userId, event, data) => {
-    const userConnections = connections.get(userId);
+    const key = normalizeKey(userId);
+    const userConnections = connections.get(key);
     if (!userConnections || userConnections.size === 0) return;
 
     const payload = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -53,7 +67,7 @@ export const sendToUser = (userId, event, data) => {
     }
 
     toRemove.forEach(res => userConnections.delete(res));
-    if (userConnections.size === 0) connections.delete(userId);
+    if (userConnections.size === 0) connections.delete(key);
 };
 
 /**
@@ -76,7 +90,10 @@ export const broadcastHeartbeat = () => {
     dead.forEach(([userId, res]) => removeConnection(userId, res));
 };
 
-// Heartbeat toutes les 30 secondes
-setInterval(broadcastHeartbeat, 30_000);
+// Heartbeat toutes les 30 secondes (.unref() pour ne pas bloquer l'arrêt du processus / tests)
+const heartbeatTimer = setInterval(broadcastHeartbeat, 30_000);
+if (typeof heartbeatTimer.unref === 'function') {
+    heartbeatTimer.unref();
+}
 
 export default { addConnection, removeConnection, sendToUser, broadcastHeartbeat };

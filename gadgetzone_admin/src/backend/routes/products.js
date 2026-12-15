@@ -1,9 +1,18 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import productController from '../controllers/ProductController.js';
 import { authenticateToken, isSeller, checkStoreActive, optionalAuth } from '../middleware/auth.js';
 import { validateProduct } from '../middleware/validation.js';
 
 const router = express.Router();
+
+const visualSearchLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 15,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Limite de recherche visuelle atteinte. Réessayez plus tard.' }
+});
 
 /**
  * GET /api/products/search
@@ -15,7 +24,7 @@ router.get('/search', productController.searchProducts);
  * POST /api/products/search/image
  * Search products by image analysis (Visual Search)
  */
-router.post('/search/image', productController.searchByImage);
+router.post('/search/image', visualSearchLimiter, productController.searchByImage);
 
 /**
  * GET /api/products/new

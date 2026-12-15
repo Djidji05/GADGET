@@ -12,10 +12,15 @@ services:
     networks:
       - gadget_network
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-htfasil}"]
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
       interval: 10s
       timeout: 5s
       retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # Cache haute performance
   redis:
@@ -30,10 +35,15 @@ services:
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ["CMD-SHELL", "if [ -n \"$$REDIS_PASSWORD\" ]; then REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG; else redis-cli ping | grep -q PONG; fi"]
       interval: 10s
       timeout: 5s
       retries: 5
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # Moteur de recherche intelligent
   meilisearch:
@@ -112,6 +122,11 @@ services:
       - gadget_network
     ports:
       - "127.0.0.1:3001:3001"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # Frontend Client Website (panyem.com)
   frontend:
@@ -123,9 +138,15 @@ services:
         VITE_SITE_URL: ${FRONTEND_URL:-https://panyem.com}
     restart: always
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
     networks:
       - gadget_network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # Nginx Proxy Manager pour gérer les domaines et SSL gratuitement
   npm:

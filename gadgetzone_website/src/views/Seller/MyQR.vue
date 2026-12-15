@@ -134,22 +134,38 @@ const onScanSuccess = async (decodedText: string) => {
     try {
         scanning.value = true;
         
-        // Simple heuristic: extract ID from order URL or match numeric
-        let orderId = decodedText;
-        if (decodedText.includes('/orders/')) {
-            const parts = decodedText.split('/orders/');
-            orderId = parts[1] ? parts[1].split('?')[0]! : '';
-        }
-        
-        if (!orderId) throw new Error("Format QR invalide");
+        const trimmed = (decodedText || '').trim();
+        if (!trimmed) throw new Error("Format QR invalide");
 
-        // Call API to mark as delivered
-        const res = await api.patch(`/vendors/me/orders/${orderId}`, { status: 'delivered' });
+        let payload: { orderId?: string | number; deliveryToken?: string } = {};
+        if (trimmed.startsWith('{')) {
+            try {
+                const parsed = JSON.parse(trimmed);
+                payload = {
+                    orderId: parsed.orderId || parsed.order_id,
+                    deliveryToken: parsed.deliveryToken || parsed.token
+                };
+            } catch {
+                payload = { deliveryToken: trimmed };
+            }
+        } else if (trimmed.includes('/orders/')) {
+            const urlObj = new URL(trimmed, window.location.origin);
+            const parts = urlObj.pathname.split('/orders/');
+            const parsedId = parts[1]?.split('/')[0];
+            const tokenParam = urlObj.searchParams.get('token') || urlObj.searchParams.get('deliveryToken');
+            payload = { orderId: parsedId, deliveryToken: tokenParam || trimmed };
+        } else {
+            payload = { deliveryToken: trimmed };
+        }
+
+        // Appeler le vrai endpoint Scan-to-Confirm (/api/delivery/verify-scan)
+        const res = await api.post('/delivery/verify-scan', payload);
+        const confirmedOrderId = res.data?.order?.id || res.data?.orderId || payload.orderId || '';
         
         scanResult.value = {
             success: true,
-            orderId,
-            message: "Livraison confirmée avec succès !"
+            orderId: confirmedOrderId,
+            message: res.data?.message || "Livraison confirmée avec succès !"
         };
         
         notificationsStore.fetchNotifications(true);
@@ -158,7 +174,7 @@ const onScanSuccess = async (decodedText: string) => {
         console.error("Scan processing failed", err);
         scanResult.value = {
             success: false,
-            message: err.response?.data?.message || "Erreur lors de la validation de la livraison."
+            message: err.response?.data?.error || err.response?.data?.message || "Erreur lors de la validation de la livraison."
         };
     } finally {
         scanning.value = false;

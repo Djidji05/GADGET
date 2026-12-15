@@ -169,21 +169,29 @@ onUnmounted(() => {
   if (refreshTimer) clearInterval(refreshTimer)
   if (inactivityInterval) clearInterval(inactivityInterval)
   if (throttleTimer) clearTimeout(throttleTimer)
+  sseUnsubs.forEach(fn => fn())
+  sseUnsubs = []
   sseStore.disconnect()
 })
 
-// Connecter SSE quand l'utilisateur se connecte
+let sseUnsubs: Array<() => void> = []
+
+// Connecter SSE quand l'utilisateur se connecte (sans accumuler les listeners)
 watch(() => authStore.isAuthenticated, (isAuth) => {
+  sseUnsubs.forEach(fn => fn())
+  sseUnsubs = []
   if (isAuth) {
     sseStore.connect()
     notificationsStore.setupPushNotifications()
-    sseStore.onEvent('points_earned', (data) => {
-      loyaltyStore.addPendingPoints(data.points)
-      uiStore.showToast(`🌟 +${data.points} points fidélité gagnés !`, 'success')
-    })
-    sseStore.onEvent('new_order', () => {
-      uiStore.showToast('📦 Nouvelle commande reçue !', 'success')
-    })
+    sseUnsubs.push(
+      sseStore.onEvent('points_earned', (data) => {
+        loyaltyStore.addPendingPoints(data.points)
+        uiStore.showToast(`🌟 +${data.points} points fidélité gagnés !`, 'success')
+      }),
+      sseStore.onEvent('new_order', () => {
+        uiStore.showToast('📦 Nouvelle commande reçue !', 'success')
+      })
+    )
   } else {
     sseStore.disconnect()
   }

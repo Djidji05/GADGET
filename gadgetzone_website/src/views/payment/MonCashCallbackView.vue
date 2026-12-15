@@ -51,7 +51,9 @@ onMounted(async () => {
 
   try {
     // Appeler le backend pour vérifier la transaction Starbee
-    const response = await api.get(`/paiements/callback/verify?transaction_id=${transactionId}`)
+    const response = await api.get('/paiements/callback/verify', {
+      params: { transaction_id: transactionId }
+    })
     
     if (response.data.success) {
       await cartStore.clearCart() // Vider le panier si le paiement est un succès

@@ -8,16 +8,23 @@ class PromotionRepository extends BaseRepository {
     }
 
     async findActiveBanners() {
+        const now = new Date();
         return await Banner.findAll({
             where: {
                 isActive: true,
-                [Op.or]: [
-                    { startDate: { [Op.eq]: null } },
-                    { startDate: { [Op.lte]: new Date() } }
-                ],
-                [Op.or]: [
-                    { endDate: { [Op.eq]: null } },
-                    { endDate: { [Op.gte]: new Date() } }
+                [Op.and]: [
+                    {
+                        [Op.or]: [
+                            { startDate: { [Op.eq]: null } },
+                            { startDate: { [Op.lte]: now } }
+                        ]
+                    },
+                    {
+                        [Op.or]: [
+                            { endDate: { [Op.eq]: null } },
+                            { endDate: { [Op.gte]: now } }
+                        ]
+                    }
                 ]
             },
             order: [['order', 'ASC'], ['createdAt', 'DESC']]

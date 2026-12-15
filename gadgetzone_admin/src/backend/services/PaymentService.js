@@ -15,7 +15,7 @@ export default class PaymentService extends BaseService {
     /**
      * Initie un paiement MonCash
      */
-    async initiateMonCashPayment(orderId, amount, userId, returnUrl = null) {
+    async initiateMonCashPayment(orderId, amount, userId, returnUrl = null, userRole = null) {
         // Redirection logic for regular orders
         const isBoost = String(orderId).startsWith('BOOST_');
         const isQR = String(orderId).startsWith('QR_');
@@ -26,8 +26,8 @@ export default class PaymentService extends BaseService {
             const order = await this.repository.findById(orderId);
             if (!order) throw new Error('Order not found');
 
-            // 🛡️ SÉCURITÉ : Vérifier que la commande appartient à l'utilisateur
-            if (userId && order.user_id !== userId) {
+            // 🛡️ SÉCURITÉ : Vérifier que la commande appartient à l'utilisateur (ou admin)
+            if (userId && order.user_id !== userId && userRole !== 'admin') {
                 console.error(`❌ Security Violation: User ${userId} tried to initiate payment for Order ${orderId} (Owner: ${order.user_id})`);
                 throw new Error('Action interdite : Cette commande ne vous appartient pas.');
             }
@@ -104,7 +104,7 @@ export default class PaymentService extends BaseService {
     /**
      * Initie un paiement Stripe avec conversion de devises Gourdes -> Dollars
      */
-    async initiateStripePayment(orderId, amount, userId, returnUrl = null) {
+    async initiateStripePayment(orderId, amount, userId, returnUrl = null, userRole = null) {
         const isBoost = String(orderId).startsWith('BOOST_');
         const isQR = String(orderId).startsWith('QR_');
         
@@ -120,8 +120,8 @@ export default class PaymentService extends BaseService {
             const order = await this.repository.findById(orderId);
             if (!order) throw new Error('Order not found');
 
-            // 🛡️ SÉCURITÉ : Vérifier que la commande appartient à l'utilisateur
-            if (userId && order.user_id !== userId) {
+            // 🛡️ SÉCURITÉ : Vérifier que la commande appartient à l'utilisateur (ou admin)
+            if (userId && order.user_id !== userId && userRole !== 'admin') {
                 console.error(`❌ Security Violation: User ${userId} tried to initiate Stripe payment for Order ${orderId} (Owner: ${order.user_id})`);
                 throw new Error('Action interdite : Cette commande ne vous appartient pas.');
             }
@@ -188,7 +188,10 @@ export default class PaymentService extends BaseService {
             return false;
         }
 
-        const paymentDetails = await monCashService.retrieveOrder(orderId);
+        const lookupRef = (!String(orderId).startsWith('BOOST_') && !String(orderId).startsWith('QR_') && !isNaN(Number(orderId)) && transactionId)
+            ? transactionId
+            : orderId;
+        const paymentDetails = await monCashService.retrieveOrder(lookupRef);
         if (paymentDetails && paymentDetails.status === 'successful') {
             const paidAmount = Number(paymentDetails.amount);
             
@@ -302,7 +305,6 @@ export default class PaymentService extends BaseService {
 
                         for (const o of orderGroup) {
                             const lockedO = await Order.findByPk(o.id, {
-                                include: ['items', 'user'],
                                 transaction: t,
                                 lock: t.LOCK.UPDATE
                             });
@@ -394,6 +396,8 @@ export default class PaymentService extends BaseService {
 
             if (!lockedOrder || lockedOrder.status === 'confirmed') return;
 
+            const previousStatus = lockedOrder.status;
+
             // 1. Mettre à jour le statut de la commande
             await lockedOrder.update({
                 status: 'confirmed',
@@ -402,8 +406,12 @@ export default class PaymentService extends BaseService {
                 payment_method: method
             }, { transaction: t });
 
-            // 2. Décomptage du stock
-            for (const item of (lockedOrder.items || order.items || [])) {
+            // 2. Décomptage du stock (chargement explicite des items dans la transaction)
+            const orderItems = await OrderItem.findAll({
+                where: { order_id: lockedOrder.id },
+                transaction: t
+            });
+            for (const item of orderItems) {
                 await Product.decrement('stock', { where: { id: item.product_id }, by: item.quantity, transaction: t });
                 await Product.increment('sales_count', { where: { id: item.product_id }, by: item.quantity, transaction: t });
 
@@ -434,7 +442,7 @@ export default class PaymentService extends BaseService {
             await OrderLog.create({
                 order_id: order.id,
                 action: 'payment_confirmed',
-                old_status: lockedOrder.status,
+                old_status: previousStatus,
                 new_status: 'confirmed',
                 details: `Paiement confirmé via ${method}. TransID: ${transactionId}. Stock décompté.`
             }, { transaction: t });
@@ -466,26 +474,37 @@ export default class PaymentService extends BaseService {
      */
     async verifyPaymentStatic(orderId, reqUser = null) {
         const isBoost = String(orderId).startsWith('BOOST_');
+        const isQR = String(orderId).startsWith('QR_');
         let orderOrBoost;
 
         if (isBoost) {
-            const boostId = orderId.replace('BOOST_', '');
+            const boostId = String(orderId).replace(/^BOOST_/, '');
             orderOrBoost = await Boost.findByPk(boostId, { include: ['store'] });
+        } else if (isQR) {
+            const { QRPayment } = await import('../models/index.js');
+            const rawRef = String(orderId);
+            const strippedRef = rawRef.replace(/^QR_/, '');
+            orderOrBoost = await QRPayment.findOne({ where: { ref: rawRef } })
+                || await QRPayment.findOne({ where: { ref: strippedRef } });
         } else {
             orderOrBoost = await this.repository.findDetailed(orderId);
         }
 
         if (!orderOrBoost) return null;
 
-        if (reqUser && !isBoost && orderOrBoost.user_id !== reqUser.id && reqUser.role !== 'admin') {
+        if (reqUser && !isBoost && !isQR && orderOrBoost.user_id !== reqUser.id && reqUser.role !== 'admin') {
             throw new Error('Action interdite : Cette commande ne vous appartient pas.');
         }
 
-        if (!['pending', 'payment_pending', 'partially_paid'].includes(orderOrBoost.status)) {
-            return orderOrBoost.status === 'confirmed' || orderOrBoost.status === 'active';
+        if (reqUser && isBoost && orderOrBoost.store && orderOrBoost.store.userId !== reqUser.id && reqUser.role !== 'admin') {
+            throw new Error('Action interdite : Ce boost ne vous appartient pas.');
         }
 
-        const lookupToken = orderOrBoost.payment_token || orderId;
+        if (!['pending', 'payment_pending', 'partially_paid'].includes(orderOrBoost.status)) {
+            return ['confirmed', 'active', 'paid'].includes(orderOrBoost.status);
+        }
+
+        const lookupToken = orderOrBoost.payment_token || orderOrBoost.transaction_id || orderId;
         const paymentDetails = await monCashService.retrieveOrder(lookupToken);
         if (paymentDetails && paymentDetails.status === 'successful') {
             const paidAmount = Number(paymentDetails.amount);
@@ -496,14 +515,20 @@ export default class PaymentService extends BaseService {
                     return false;
                 }
                 await this.finalizeBoostPayment(orderOrBoost.id, paymentDetails.transaction_id || 'moncash_verify');
+            } else if (isQR) {
+                await this.processMonCashWebhook({
+                    orderId,
+                    transactionId: paymentDetails.transaction_id || lookupToken,
+                    amount: paidAmount,
+                    status: paymentDetails.status
+                });
             } else {
                 const { Order, sequelize, OrderPayment, OrderLog } = await import('../models/index.js');
                 let ordersToFinalize = [orderOrBoost];
 
                 if (orderOrBoost.payment_group_id) {
                     ordersToFinalize = await Order.findAll({
-                        where: { payment_group_id: orderOrBoost.payment_group_id, user_id: orderOrBoost.user_id },
-                        include: ['items', 'user']
+                        where: { payment_group_id: orderOrBoost.payment_group_id, user_id: orderOrBoost.user_id }
                     });
                 }
 
@@ -521,7 +546,6 @@ export default class PaymentService extends BaseService {
 
                         for (const o of ordersToFinalize) {
                             const lockedO = await Order.findByPk(o.id, {
-                                include: ['items', 'user'],
                                 transaction: t,
                                 lock: t.LOCK.UPDATE
                             });
@@ -598,6 +622,80 @@ export default class PaymentService extends BaseService {
             const orderId = sessionDetails.orderId;
             if (!orderId) return { success: false };
 
+            const exchangeRate = Number(sessionDetails.exchangeRate) || 135;
+            const paidCents = Math.round(Number(sessionDetails.amount_total || 0) * 100);
+
+            // Support Stripe Boost callbacks
+            if (String(orderId).startsWith('BOOST_')) {
+                const boostId = String(orderId).replace(/^BOOST_/, '');
+                const boost = await Boost.findByPk(boostId, { include: ['store'] });
+                if (!boost) return { success: false };
+                if (reqUser && boost.store && boost.store.userId !== reqUser.id && reqUser.role !== 'admin') {
+                    throw new Error('Action interdite : Ce boost ne vous appartient pas.');
+                }
+                const expectedCents = Math.max(50, Math.round((Number(boost.amount) / exchangeRate) * 100));
+                if (Math.abs(paidCents - expectedCents) > 5) {
+                    console.error(`❌ Stripe Boost callback amount mismatch: expected ${expectedCents}c, got ${paidCents}c`);
+                    return { success: false };
+                }
+                await this.finalizeBoostPayment(boost.id, sessionDetails.payment_intent || transactionId);
+                return { success: true, orderId };
+            }
+
+            // Support Stripe QR Payment callbacks
+            if (String(orderId).startsWith('QR_')) {
+                const { QRPayment, Wallet, Store, sequelize } = await import('../models/index.js');
+                const rawRef = String(orderId);
+                const strippedRef = rawRef.replace(/^QR_/, '');
+                let finalizedStoreUserId = null;
+                let finalizedQrData = null;
+
+                await sequelize.transaction(async (t) => {
+                    const qrPayment = await QRPayment.findOne({ where: { ref: rawRef }, transaction: t, lock: t.LOCK.UPDATE })
+                        || await QRPayment.findOne({ where: { ref: strippedRef }, transaction: t, lock: t.LOCK.UPDATE });
+                    if (!qrPayment) throw new Error('QRPayment not found');
+                    if (qrPayment.status === 'paid') return;
+
+                    const expectedCents = Math.max(50, Math.round((Number(qrPayment.amount) / exchangeRate) * 100));
+                    if (Math.abs(paidCents - expectedCents) > 5) {
+                        throw new Error(`Stripe QR callback amount mismatch: expected ${expectedCents}c, got ${paidCents}c`);
+                    }
+
+                    await qrPayment.update({
+                        status: 'paid',
+                        transaction_id: sessionDetails.payment_intent || transactionId
+                    }, { transaction: t });
+
+                    const store = await Store.findByPk(qrPayment.store_id, { transaction: t });
+                    if (store) {
+                        const [wallet] = await Wallet.findOrCreate({
+                            where: { storeId: qrPayment.store_id },
+                            defaults: { available_balance: 0, pending_balance: 0, total_earned: 0 },
+                            transaction: t,
+                            lock: t.LOCK.UPDATE
+                        });
+                        await wallet.update({
+                            available_balance: Number(wallet.available_balance) + Number(qrPayment.amount),
+                            total_earned: Number(wallet.total_earned || 0) + Number(qrPayment.amount)
+                        }, { transaction: t });
+
+                        finalizedStoreUserId = store.userId;
+                        finalizedQrData = {
+                            ref: qrPayment.ref,
+                            amount: qrPayment.amount,
+                            status: 'paid',
+                            created_at: qrPayment.updated_at
+                        };
+                    }
+                });
+
+                if (finalizedStoreUserId && finalizedQrData) {
+                    const sseManager = (await import('../utils/sseManager.js')).default;
+                    sseManager.sendToUser(finalizedStoreUserId, 'qr_payment_received', finalizedQrData);
+                }
+                return { success: true, orderId };
+            }
+
             const { Order, sequelize } = await import('../models/index.js');
             const targetOrder = await Order.findByPk(orderId);
             if (!targetOrder) return { success: false };
@@ -609,17 +707,14 @@ export default class PaymentService extends BaseService {
             const orderGroup = await Order.findAll({
                 where: targetOrder.payment_group_id
                     ? { payment_group_id: targetOrder.payment_group_id, user_id: targetOrder.user_id }
-                    : { id: targetOrder.id },
-                include: ['items']
+                    : { id: targetOrder.id }
             });
 
-            const exchangeRate = Number(sessionDetails.exchangeRate) || 135;
             const expectedDueHTG = orderGroup.reduce(
                 (sum, o) => sum + Math.max(0, Number(o.total_amount || 0) - Number(o.total_paid || 0)),
                 0
             );
             const expectedCents = Math.max(50, Math.round((expectedDueHTG / exchangeRate) * 100));
-            const paidCents = Math.round(Number(sessionDetails.amount_total || 0) * 100);
 
             if (expectedDueHTG > 0 && Math.abs(paidCents - expectedCents) > 5) {
                 console.error(`❌ Stripe callback amount mismatch: expected ${expectedCents}c, got ${paidCents}c`);
@@ -628,18 +723,21 @@ export default class PaymentService extends BaseService {
 
             await sequelize.transaction(async (t) => {
                 for (const o of orderGroup) {
-                    await o.update({ total_paid: Number(o.total_amount) }, { transaction: t });
-                    await this.finalizePayment(o, sessionDetails.payment_intent || transactionId, 'Stripe', t);
+                    const lockedO = await Order.findByPk(o.id, { transaction: t, lock: t.LOCK.UPDATE });
+                    if (!lockedO || lockedO.status === 'confirmed') continue;
+                    await lockedO.update({ total_paid: Number(lockedO.total_amount) }, { transaction: t });
+                    await this.finalizePayment(lockedO, sessionDetails.payment_intent || transactionId, 'Stripe', t);
                 }
             });
             return { success: true, orderId };
         }
 
-        const { Order } = await import('../models/index.js');
+        const { Order, QRPayment, OrderPayment, OrderLog } = await import('../models/index.js');
         const order = await Order.findOne({ where: { payment_token: transactionId } });
         
-        let orderOrBoost;
+        let orderOrBoost = null;
         let isBoost = false;
+        let isQR = false;
 
         if (order) {
             if (reqUser && order.user_id !== reqUser.id && reqUser.role !== 'admin') {
@@ -647,9 +745,16 @@ export default class PaymentService extends BaseService {
             }
             orderOrBoost = await this.repository.findDetailed(order.id);
         } else {
-            const { Boost } = await import('../models/index.js');
-            orderOrBoost = await Boost.findOne({ where: { payment_token: transactionId } });
-            isBoost = !!orderOrBoost;
+            orderOrBoost = await Boost.findOne({ where: { payment_token: transactionId }, include: ['store'] });
+            if (orderOrBoost) {
+                isBoost = true;
+                if (reqUser && orderOrBoost.store && orderOrBoost.store.userId !== reqUser.id && reqUser.role !== 'admin') {
+                    throw new Error('Action interdite : Ce boost ne vous appartient pas.');
+                }
+            } else {
+                orderOrBoost = await QRPayment.findOne({ where: { transaction_id: transactionId } });
+                isQR = !!orderOrBoost;
+            }
         }
 
         if (!orderOrBoost) {
@@ -657,8 +762,8 @@ export default class PaymentService extends BaseService {
             return { success: false };
         }
 
-        if (orderOrBoost.status === 'confirmed' || orderOrBoost.status === 'active') {
-            return { success: true, orderId: orderOrBoost.id }; // Already finalized
+        if (['confirmed', 'active', 'paid'].includes(orderOrBoost.status)) {
+            return { success: true, orderId: isQR ? `QR_${orderOrBoost.ref}` : orderOrBoost.id }; // Already finalized
         }
 
         const paymentDetails = await monCashService.retrieveOrder(transactionId);
@@ -671,28 +776,84 @@ export default class PaymentService extends BaseService {
                     return { success: false };
                 }
                 await this.finalizeBoostPayment(orderOrBoost.id, paymentDetails.transaction_id || transactionId);
+            } else if (isQR) {
+                const qrRef = String(orderOrBoost.ref).startsWith('QR_') ? orderOrBoost.ref : `QR_${orderOrBoost.ref}`;
+                await this.processMonCashWebhook({
+                    orderId: qrRef,
+                    transactionId: paymentDetails.transaction_id || transactionId,
+                    amount: paidAmount,
+                    status: paymentDetails.status
+                });
+                return { success: true, orderId: qrRef };
             } else {
-                let totalToVerify = Number(orderOrBoost.total_amount);
                 let ordersToFinalize = [orderOrBoost];
 
                 if (orderOrBoost.payment_group_id) {
-                    const group = await Order.findAll({
-                        where: { payment_group_id: orderOrBoost.payment_group_id, user_id: orderOrBoost.user_id },
-                        include: ['items', 'user']
+                    ordersToFinalize = await Order.findAll({
+                        where: { payment_group_id: orderOrBoost.payment_group_id, user_id: orderOrBoost.user_id }
                     });
-                    totalToVerify = group.reduce((sum, o) => sum + Number(o.total_amount), 0);
-                    ordersToFinalize = group;
                 }
 
-                if (Math.abs(totalToVerify - paidAmount) > 0.01) {
-                    console.error(`❌ Verification Amount Mismatch: Expected ${totalToVerify}, got ${paidAmount}`);
-                    return { success: false };
-                }
+                const txRef = paymentDetails.transaction_id || transactionId;
 
-                for (const o of ordersToFinalize) {
-                    await o.update({ total_paid: Number(o.total_amount) });
-                    await this.finalizePayment(o, paymentDetails.transaction_id || transactionId, 'MonCash');
-                }
+                await sequelize.transaction(async (t) => {
+                    const alreadyApplied = await OrderPayment.findOne({
+                        where: { order_id: orderOrBoost.id, transaction_id: txRef, status: 'paid' },
+                        transaction: t
+                    });
+                    if (alreadyApplied) return;
+
+                    let remainingPayment = paidAmount;
+
+                    for (const o of ordersToFinalize) {
+                        const lockedO = await Order.findByPk(o.id, {
+                            transaction: t,
+                            lock: t.LOCK.UPDATE
+                        });
+                        if (!lockedO || lockedO.status === 'confirmed') continue;
+
+                        const currentTotalPaid = Number(lockedO.total_paid || 0);
+                        const orderTotal = Number(lockedO.total_amount);
+                        const orderRemainingDue = orderTotal - currentTotalPaid;
+                        if (orderRemainingDue <= 0) continue;
+
+                        const amountToApply = Math.min(orderRemainingDue, remainingPayment);
+                        if (amountToApply > 0) {
+                            lockedO.total_paid = currentTotalPaid + amountToApply;
+                            remainingPayment -= amountToApply;
+
+                            const pendingPayment = await OrderPayment.findOne({
+                                where: { order_id: lockedO.id, status: 'pending' },
+                                transaction: t
+                            });
+                            if (pendingPayment) {
+                                await pendingPayment.update({ status: 'paid', amount: amountToApply, transaction_id: txRef }, { transaction: t });
+                            } else {
+                                await OrderPayment.create({
+                                    order_id: lockedO.id,
+                                    amount: amountToApply,
+                                    status: 'paid',
+                                    transaction_id: txRef,
+                                    payment_method: 'MonCash'
+                                }, { transaction: t });
+                            }
+
+                            if (lockedO.total_paid >= orderTotal - 0.01) {
+                                await lockedO.save({ transaction: t });
+                                await this.finalizePayment(lockedO, txRef, 'MonCash', t);
+                            } else {
+                                lockedO.status = 'partially_paid';
+                                await lockedO.save({ transaction: t });
+                                await OrderLog.create({
+                                    order_id: lockedO.id,
+                                    action: 'payment_partial',
+                                    details: `Paiement partiel reçu (callback). Montant: ${amountToApply} HTG. Total payé: ${lockedO.total_paid}/${orderTotal} HTG.`
+                                }, { transaction: t });
+                                notifyPartialPayment(lockedO, amountToApply, orderTotal - lockedO.total_paid).catch(e => console.error(e));
+                            }
+                        }
+                    }
+                });
             }
             return { success: true, orderId: orderOrBoost.id };
         }
@@ -766,7 +927,7 @@ export default class PaymentService extends BaseService {
                     console.log(`🎯 Reconciliation SUCCESS for Order #${order.id}. Finalizing...`);
                     await this.processMonCashWebhook({
                         orderId: order.id,
-                        transactionId: paymentDetails.transaction_id || order.payment_token,
+                        transactionId: order.payment_token,
                         amount: paymentDetails.amount,
                         status: paymentDetails.status
                     });

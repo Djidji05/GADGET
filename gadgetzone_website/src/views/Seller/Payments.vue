@@ -1,6 +1,5 @@
-```
 <script setup lang="ts">
-import { ref, onMounted, computed, reactive, watch } from 'vue';
+import { ref, onMounted, onUnmounted, computed, reactive, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '@/services/api';
 import { useAuthStore } from '@/stores/auth';
@@ -19,6 +18,7 @@ const payouts = ref<any[]>([]);
 const summary = ref({ totalPaid: 0, pendingValue: 0 });
 const totalSales = ref(0);
 const netSales = ref(0);
+const totalDeposits = ref(0);
 const chartData = ref<number[]>([]); // Mock data for chart
 const loading = ref(true);
 
@@ -52,7 +52,7 @@ const pagination = ref({
 });
 
 const availableBalance = computed(() => {
- const val = netSales.value - (summary.value.totalPaid + summary.value.pendingValue);
+ const val = (netSales.value + totalDeposits.value) - (summary.value.totalPaid + summary.value.pendingValue);
  return Number(Math.max(0, val).toFixed(2));
 });
 
@@ -83,6 +83,7 @@ const fetchPayouts = async (page = 1) => {
  if (statsRes.data) {
  totalSales.value = statsRes.data.sales || 0;
  netSales.value = statsRes.data.netSales || 0;
+ totalDeposits.value = statsRes.data.totalDeposits || 0;
  }
 
  // Mock chart data for "Savings" curve
@@ -103,9 +104,30 @@ const fetchTransactions = async (page = 1) => {
  });
  
  if (res.data) {
- transactions.value = res.data.transactions || [];
+ const rawList = Array.isArray(res.data.transactions) ? res.data.transactions : [];
+ const salesOnly = rawList
+   .filter((tx: any) => !tx.type || tx.type === 'payment')
+   .map((tx: any) => ({
+     ...tx,
+     productName: tx.productName || tx.description || tx.partner_name || 'Vente',
+     orderId: tx.orderId || tx.transaction_id || tx.id,
+     gross: Number(tx.gross ?? tx.gross_amount ?? tx.amount ?? 0),
+     tax: Number(tx.tax ?? tx.fee ?? 0),
+     net: Number(tx.net ?? tx.amount ?? 0),
+     orderDate: tx.orderDate || tx.created_at,
+     deliveryDate: tx.deliveryDate || (tx.status === 'delivered' ? tx.created_at : null)
+   }));
+ transactions.value = salesOnly;
  if (res.data.pagination) {
  transactionsPagination.value = res.data.pagination;
+ } else {
+ const total = Number(res.data.total ?? salesOnly.length);
+ transactionsPagination.value = {
+   page,
+   limit: 10,
+   total,
+   totalPages: Math.max(1, Math.ceil(total / 10))
+ };
  }
  }
  } catch (e) {
@@ -372,7 +394,7 @@ const handleSendInfo = () => {
  <div v-for="tx in transactions" :key="tx.id" class="bg-white p-5 rounded-2xl shadow-sm border border-gray-50 active:scale-[0.98] transition-transform">
  <div class="flex items-center gap-4 mb-4">
  <div class="w-12 h-12 rounded-xl bg-gray-50 flex items-center justify-center overflow-hidden border border-gray-100">
- <img alt="" :src="tx.image || '/placeholder.png'" class="w-full h-full object-cover" />
+ <img alt="" :src="tx.image || '/placeholder-product.svg'" class="w-full h-full object-cover" />
  </div>
  <div class="flex-1 min-w-0">
  <h4 class="font-bold text-gray-900 text-sm truncate">{{ tx.productName }}</h4>
@@ -681,6 +703,7 @@ const handleSendInfo = () => {
  </span>
  <input 
  v-model="searchQuery" 
+ @input="handleSearch"
  type="text" 
  placeholder="Référence..." 
  class="block w-full pl-9 pr-3 py-1.5 border border-gray-200 rounded-lg text-xs bg-white text-gray-900 focus:outline-none focus:ring-1 focus:ring-blue-500"

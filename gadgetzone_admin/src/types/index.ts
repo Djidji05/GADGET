@@ -109,6 +109,9 @@ export interface RegisterData {
 export interface AuthResponse {
   token: string
   user: User
+  require2FA?: boolean
+  email?: string
+  message?: string
 }
 
 export interface ProfileUpdateData {

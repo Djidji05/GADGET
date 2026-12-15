@@ -1,13 +1,15 @@
 import express from 'express';
 import Page from '../models/Page.js';
-import { authenticateToken, requireAdmin } from '../middleware/auth.js';
+import { authenticateToken, requireAdmin, optionalAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Get all pages
-router.get('/', async (req, res) => {
+// Get all pages (public sees published only; admin/gestionnaire sees all)
+router.get('/', optionalAuth, async (req, res) => {
     try {
+        const isAdmin = req.user && ['admin', 'gestionnaire'].includes(req.user.role);
         const pages = await Page.findAll({
+            where: isAdmin ? {} : { isPublished: true },
             order: [['createdAt', 'DESC']]
         });
 
@@ -19,11 +21,13 @@ router.get('/', async (req, res) => {
 });
 
 // Get single page by slug
-router.get('/:slug', async (req, res) => {
+router.get('/:slug', optionalAuth, async (req, res) => {
     try {
-        const page = await Page.findOne({
-            where: { slug: req.params.slug }
-        });
+        const isAdmin = req.user && ['admin', 'gestionnaire'].includes(req.user.role);
+        const where = { slug: req.params.slug };
+        if (!isAdmin) where.isPublished = true;
+
+        const page = await Page.findOne({ where });
 
         if (!page) {
             return res.status(404).json({ message: 'Page non trouvée' });
@@ -39,7 +43,8 @@ router.get('/:slug', async (req, res) => {
 // Create page
 router.post('/', authenticateToken, requireAdmin, async (req, res) => {
     try {
-        const page = await Page.create(req.body);
+        const { title, slug, content, isPublished, metaTitle, metaDescription } = req.body;
+        const page = await Page.create({ title, slug, content, isPublished, metaTitle, metaDescription });
         res.status(201).json(page);
     } catch (error) {
         console.error('Create page error:', error);
@@ -56,7 +61,11 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
             return res.status(404).json({ message: 'Page non trouvée' });
         }
 
-        await page.update(req.body);
+        const updates = {};
+        ['title', 'slug', 'content', 'isPublished', 'metaTitle', 'metaDescription'].forEach((f) => {
+            if (req.body[f] !== undefined) updates[f] = req.body[f];
+        });
+        await page.update(updates);
         res.json(page);
     } catch (error) {
         console.error('Update page error:', error);

@@ -79,6 +79,14 @@ router.post('/:orderId/update', authenticateToken, async (req, res) => {
             return res.status(403).json({ error: 'Accès interdit. Seul le vendeur ou l\'administrateur peut modifier le suivi.' });
         }
 
+        const terminalStatuses = ['delivered', 'cancelled', 'refunded', 'cancelled_refund_pending'];
+        if (terminalStatuses.includes(order.status)) {
+            return res.status(400).json({
+                error: 'Statut final',
+                message: `Impossible de modifier le suivi d'une commande au statut '${order.status}'.`
+            });
+        }
+
         if (status === 'delivered') {
             return res.status(400).json({
                 error: 'Scan-to-Confirm requis',
@@ -110,12 +118,14 @@ router.post('/:orderId/update', authenticateToken, async (req, res) => {
 
         // Synchroniser le statut de la commande si valide
         const validStatuses = ['processing', 'shipped', 'cancelled'];
-        if (validStatuses.includes(status)) {
+        if (status === 'cancelled') {
+            const { default: OrderService } = await import('../services/OrderService.js');
+            const orderService = new OrderService();
+            await orderService.cancelOrder(order.id, req.user.id, 'admin');
+        } else if (validStatuses.includes(status)) {
             order.status = status;
             if (status === 'shipped') {
                 order.shipped_at = new Date();
-            } else if (status === 'cancelled') {
-                order.cancelled_at = new Date();
             }
             await order.save();
         }

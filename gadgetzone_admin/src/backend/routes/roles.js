@@ -1,7 +1,7 @@
 import express from 'express';
 import Role from '../models/Role.js';
 import { User } from '../models/index.js';
-import { authenticateToken, hasPermission } from '../middleware/auth.js';
+import { authenticateToken, hasPermission, clearUserCache } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -62,7 +62,16 @@ router.get('/:id', async (req, res) => {
 // Create role
 router.post('/', async (req, res) => {
     try {
-        const role = await Role.create(req.body);
+        const { name, description, permissions } = req.body;
+        if (!name || typeof name !== 'string' || !name.trim()) {
+            return res.status(400).json({ message: 'Le nom du rôle est requis' });
+        }
+        const role = await Role.create({
+            name: name.trim(),
+            description: description || '',
+            permissions: Array.isArray(permissions) ? permissions : [],
+            isSystem: false
+        });
         res.status(201).json(role);
     } catch (error) {
         console.error('Create role error:', error);
@@ -79,12 +88,20 @@ router.put('/:id', async (req, res) => {
             return res.status(404).json({ message: 'Rôle non trouvé' });
         }
 
-        // Prevent modification of system roles
-        if (role.isSystem && req.body.isSystem === false) {
+        // Prevent any modification of system roles (except Super Admin updating permissions only)
+        if (role.isSystem) {
             return res.status(403).json({ message: 'Les rôles système ne peuvent pas être modifiés' });
         }
 
-        await role.update(req.body);
+        const updates = {};
+        if (req.body.name !== undefined && typeof req.body.name === 'string' && req.body.name.trim()) {
+            updates.name = req.body.name.trim();
+        }
+        if (req.body.description !== undefined) updates.description = req.body.description;
+        if (Array.isArray(req.body.permissions)) updates.permissions = req.body.permissions;
+
+        await role.update(updates);
+        clearUserCache();
         res.json(role);
     } catch (error) {
         console.error('Update role error:', error);
@@ -118,6 +135,7 @@ router.delete('/:id', async (req, res) => {
         }
 
         await role.destroy();
+        clearUserCache();
         res.json({ message: 'Rôle supprimé avec succès' });
     } catch (error) {
         console.error('Delete role error:', error);

@@ -1,5 +1,6 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
+import rateLimit from 'express-rate-limit';
 import { authenticateToken, checkStoreActive } from '../middleware/auth.js';
 import deliveryController from '../controllers/DeliveryController.js';
 import { Order, OrderItem, Product } from '../models/index.js';
@@ -8,13 +9,21 @@ import OrderService from '../services/OrderService.js';
 const router = express.Router();
 const orderService = new OrderService();
 
+const runnerVerifyLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 30,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Trop de tentatives de vérification de livraison.' }
+});
+
 /**
  * POST /api/delivery/runner-verify
  * Valider le jeton de session du livreur (JWT) et le code de livraison de la commande (OTP/QR),
  * puis marquer la commande comme livrée si elle appartient à la boutique du vendeur.
  * Cette route est publique (elle utilise le jeton de session JWT comme authentification).
  */
-router.post('/runner-verify', async (req, res) => {
+router.post('/runner-verify', runnerVerifyLimiter, async (req, res) => {
     try {
         const { sessionToken, deliveryToken } = req.body;
 
@@ -42,8 +51,8 @@ router.post('/runner-verify', async (req, res) => {
             where: { delivery_token: deliveryToken.trim().toUpperCase() }
         });
 
-        if (!order) {
-            return res.status(404).json({ error: 'Commande introuvable pour ce code de livraison.' });
+        if (!order || order.store_id !== storeId) {
+            return res.status(400).json({ error: 'Code de livraison invalide ou non associé à cette boutique.' });
         }
 
         if (order.status === 'delivered') {
@@ -52,11 +61,6 @@ router.post('/runner-verify', async (req, res) => {
 
         if (order.status === 'cancelled') {
             return res.status(400).json({ error: 'Cette commande a été annulée.' });
-        }
-
-        // 3. Vérifier que la commande appartient à la boutique du vendeur
-        if (order.store_id !== storeId) {
-            return res.status(403).json({ error: 'Accès refusé : cette commande n\'appartient pas à la boutique associée à ce lien.' });
         }
 
         // 4. Valider le scan de livraison via le service de commande existant
@@ -89,6 +93,9 @@ router.post('/verify-scan', deliveryController.verifyScan);
  */
 router.post('/session', checkStoreActive, async (req, res) => {
     try {
+        if (!req.store) {
+            return res.status(400).json({ error: 'Aucune boutique associée à ce compte.' });
+        }
         const storeId = req.store.id;
         const sellerId = req.user.id;
         

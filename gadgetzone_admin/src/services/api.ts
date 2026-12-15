@@ -74,18 +74,20 @@ api.interceptors.response.use(
     // Gérer les erreurs de session expirée (401)
     if (error.response?.status === 401) {
       const errorCode = error.response?.data?.code
-      const isNotificationRequest = originalRequest?.url?.includes('/notifications')
+      const reqUrl = String(originalRequest?.url || '')
+      const isNotificationRequest = reqUrl.includes('/notifications')
+      const isAuthSubmission = reqUrl.includes('/auth/login') || reqUrl.includes('/auth/verify-2fa') || reqUrl.includes('/auth/2fa/')
+      const isAuthPage = window.location.pathname.includes('/signin') || window.location.pathname.includes('/rescue')
 
-      // Ne pas tout supprimer immédiatement si c'est une requête de notification en arrière-plan
-      // Sauf si c'est explicitement un SESSION_TIMEOUT
-      if (errorCode === 'SESSION_TIMEOUT' || (!isNotificationRequest && !window.location.pathname.includes('/signin'))) {
+      // Ne pas nettoyer/rediriger si l'erreur vient d'un écran de connexion ou d'une vérif 2FA
+      if (errorCode === 'SESSION_TIMEOUT' || (!isNotificationRequest && !isAuthSubmission && !isAuthPage)) {
         // Nettoyage complet
         localStorage.removeItem('auth_token')
         localStorage.removeItem('user_data')
         localStorage.removeItem('auth-store')
 
         // Rediriger vers la page de connexion
-        if (!window.location.pathname.includes('/signin')) {
+        if (!isAuthPage) {
           window.location.href = errorCode === 'SESSION_TIMEOUT' ? '/signin?reason=timeout' : '/signin'
         }
       }
@@ -255,6 +257,9 @@ export const authService = {
   login(credentials: any) {
     return api.post('/auth/login', credentials)
   },
+  verify2FA(payload: { email: string; code: string }) {
+    return api.post('/auth/verify-2fa', payload)
+  },
   getProfile() {
     return api.get('/auth/profile')
   },
@@ -281,6 +286,7 @@ export const authService = {
   logout() {
     localStorage.removeItem('auth_token')
     localStorage.removeItem('user_data')
+    api.post('/auth/logout').catch(() => {})
   },
   isAuthenticated() {
     return !!localStorage.getItem('auth_token')

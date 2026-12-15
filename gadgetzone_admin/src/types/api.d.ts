@@ -116,6 +116,9 @@ declare module '@/services/api' {
   export interface AuthResponse {
     token: string
     user: User
+    require2FA?: boolean
+    email?: string
+    message?: string
   }
 
   export interface ProfileUpdateData {
@@ -204,6 +207,7 @@ declare module '@/services/api' {
   export const authService: {
     register: (userData: RegisterData) => Promise<{ data: AuthResponse }>
     login: (credentials: LoginCredentials) => Promise<{ data: AuthResponse }>
+    verify2FA: (payload: { email: string; code: string }) => Promise<{ data: AuthResponse }>
     getProfile: () => Promise<ApiResponse<{ user: User }>>
     updateProfile: (userData: ProfileUpdateData) => Promise<ApiResponse<{ user: User }>>
     changePassword: (passwordData: PasswordChangeData) => Promise<ApiResponse<{ message: string }>>
@@ -383,7 +387,8 @@ declare module '@/stores/auth' {
     isAuthenticated: boolean
     isAdmin: boolean
     userRole: string
-    login: (credentials: LoginCredentials) => Promise<{ success: boolean; data?: AuthResponse; error?: string }>
+    login: (credentials: LoginCredentials) => Promise<{ success: boolean; data?: AuthResponse; require2FA?: boolean; email?: string; message?: string; error?: string }>
+    verify2FA: (email: string, code: string) => Promise<{ success: boolean; data?: AuthResponse; error?: string }>
     register: (userData: RegisterData) => Promise<{ success: boolean; data?: AuthResponse; error?: string }>
     logout: () => void
     updateProfile: (userData: ProfileUpdateData) => Promise<{ success: boolean; data?: { user: User }; error?: string }>

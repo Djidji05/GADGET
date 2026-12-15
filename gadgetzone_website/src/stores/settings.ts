@@ -4,12 +4,13 @@ import { settingsService } from '@/services/api'
 import { normalizeImageUrl } from '@/utils/urlHelper'
 
 export const useSettingsStore = defineStore('settings', () => {
+    const hasFetched = ref(false)
     const general = ref({
         site_name: 'Panyem',
         site_logo: '',
         maintenance_mode: 'false',
         usd_exchange_rate: '135.00',
-        isLoaded: true
+        isLoaded: false
     })
 
     const fetchGeneralSettings = async () => {
@@ -25,6 +26,8 @@ export const useSettingsStore = defineStore('settings', () => {
         } catch (error) {
             console.error('Error fetching general settings:', error)
             general.value.isLoaded = true
+        } finally {
+            hasFetched.value = true
         }
     }
 
@@ -41,6 +44,7 @@ export const useSettingsStore = defineStore('settings', () => {
 
     return {
         general,
+        hasFetched,
         fetchGeneralSettings,
         logoUrl,
     }

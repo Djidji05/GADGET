@@ -98,11 +98,11 @@
               <td class="px-6 py-4 whitespace-nowrap">
                 <div class="flex items-center gap-3">
                   <div class="w-10 h-10 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold">
-                    {{ amb.user?.name?.charAt(0) || 'A' }}
+                    {{ (amb.user?.name || amb.name || 'A').charAt(0).toUpperCase() }}
                   </div>
                   <div>
-                    <p class="font-bold text-gray-900 dark:text-white">{{ amb.user?.name }}</p>
-                    <p class="text-xs text-gray-500">{{ amb.user?.email }}</p>
+                    <p class="font-bold text-gray-900 dark:text-white">{{ amb.user?.name || amb.name || 'Ambassadeur' }}</p>
+                    <p class="text-xs text-gray-500">{{ amb.user?.email || amb.email || '' }}</p>
                   </div>
                 </div>
               </td>
@@ -112,20 +112,20 @@
                 </span>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-400 font-medium">
-                {{ amb.referral_count || 0 }} clics / {{ amb.success_referrals || 0 }} ventes
+                {{ amb.total_referrals ?? amb.referral_count ?? 0 }} parrainage(s)
               </td>
               <td class="px-6 py-4 whitespace-nowrap font-bold text-green-600">
-                {{ formatCurrency(amb.total_earnings || 0) }}
+                {{ formatCurrency(amb.total_commissions ?? amb.total_earnings ?? 0) }}
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="getStatusBadgeClass(amb.status)">
-                  {{ translateStatus(amb.status) }}
+                <span :class="getStatusBadgeClass(normalizeAmbStatus(amb))">
+                  {{ translateStatus(normalizeAmbStatus(amb)) }}
                 </span>
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-right">
                 <div class="flex justify-end gap-2">
                   <button 
-                    v-if="amb.status === 'pending'"
+                    v-if="normalizeAmbStatus(amb) === 'pending'"
                     @click="updateStatus(amb.id, 'active')" 
                     class="p-2 bg-green-100 text-green-600 hover:bg-green-600 hover:text-white rounded-lg transition-all"
                     title="Approuver"
@@ -133,7 +133,7 @@
                     <i class="fas fa-check"></i>
                   </button>
                   <button 
-                    v-if="amb.status === 'active'"
+                    v-if="normalizeAmbStatus(amb) === 'active'"
                     @click="updateStatus(amb.id, 'suspended')" 
                     class="p-2 bg-orange-100 text-orange-600 hover:bg-orange-600 hover:text-white rounded-lg transition-all"
                     title="Suspendre"
@@ -141,7 +141,7 @@
                     <i class="fas fa-pause"></i>
                   </button>
                   <button 
-                    v-if="amb.status === 'suspended'"
+                    v-if="normalizeAmbStatus(amb) === 'suspended'"
                     @click="updateStatus(amb.id, 'active')" 
                     class="p-2 bg-blue-100 text-blue-600 hover:bg-blue-600 hover:text-white rounded-lg transition-all"
                     title="Réactiver"
@@ -182,17 +182,28 @@ const loadAmbassadors = async () => {
   }
 }
 
+const normalizeAmbStatus = (amb: any): string => {
+  const s = String(amb.status || '').toLowerCase()
+  if (s === 'actif' || s === 'active') return 'active'
+  if (s === 'pending' || s === 'en attente') return 'pending'
+  if (s === 'suspended' || s === 'suspendu' || s === 'inactif') return 'suspended'
+  return amb.is_ambassador === false ? 'suspended' : 'active'
+}
+
 const filteredAmbassadors = computed(() => {
+  const q = search.value.toLowerCase()
   return ambassadors.value.filter(amb => {
-    const matchesSearch = amb.user?.name?.toLowerCase().includes(search.value.toLowerCase()) || 
-                          amb.referral_code?.toLowerCase().includes(search.value.toLowerCase())
-    const matchesStatus = statusFilter.value === 'all' || amb.status === statusFilter.value
+    const displayName = (amb.user?.name || amb.name || '').toLowerCase()
+    const displayEmail = (amb.user?.email || amb.email || '').toLowerCase()
+    const code = (amb.referral_code || '').toLowerCase()
+    const matchesSearch = !q || displayName.includes(q) || displayEmail.includes(q) || code.includes(q)
+    const matchesStatus = statusFilter.value === 'all' || normalizeAmbStatus(amb) === statusFilter.value
     return matchesSearch && matchesStatus
   })
 })
 
-const pendingCount = computed(() => ambassadors.value.filter(a => a.status === 'pending').length)
-const totalCommissions = computed(() => ambassadors.value.reduce((sum, a) => sum + (a.total_earnings || 0), 0))
+const pendingCount = computed(() => ambassadors.value.filter(a => normalizeAmbStatus(a) === 'pending').length)
+const totalCommissions = computed(() => ambassadors.value.reduce((sum, a) => sum + Number(a.total_commissions ?? a.total_earnings ?? 0), 0))
 
 const translateStatus = (status: string) => {
   const map: any = {

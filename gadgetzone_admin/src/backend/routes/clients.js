@@ -5,6 +5,7 @@ import bcrypt from 'bcrypt';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
+const SAFE_USER_EXCLUDE = ['password', 'resetPasswordToken', 'resetPasswordExpires', 'two_factor_code', 'two_factor_expires'];
 
 // Restreindre toutes les routes de gestion des clients aux administrateurs
 router.use(authenticateToken, requireAdmin);
@@ -40,7 +41,7 @@ router.get('/', async (req, res) => {
           attributes: ['id', 'total_amount', 'status', 'created_at']
         }
       ],
-      attributes: { exclude: ['password'] },
+      attributes: { exclude: SAFE_USER_EXCLUDE },
       limit: parseInt(limit),
       offset: parseInt(offset),
       order: [['created_at', 'DESC']]
@@ -75,7 +76,11 @@ router.get('/:id', async (req, res) => {
   try {
     const { id } = req.params;
 
-    const user = await User.findByPk(id, {
+    const user = await User.findOne({
+      where: {
+        id,
+        role: { [Op.in]: ['customer', 'user', 'seller'] }
+      },
       include: [
         {
           model: Order,
@@ -83,7 +88,7 @@ router.get('/:id', async (req, res) => {
           attributes: ['id', 'total_amount', 'status', 'created_at']
         }
       ],
-      attributes: { exclude: ['password'] }
+      attributes: { exclude: SAFE_USER_EXCLUDE }
     });
 
     if (!user) {

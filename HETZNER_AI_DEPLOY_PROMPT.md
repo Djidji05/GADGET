@@ -138,7 +138,7 @@ cat htfasil_data_dump.sql | docker exec -i $(docker ps -qf "name=db") psql -U po
 
 ### ÉTAPE 7 : Configuration Nginx Proxy Manager & SSL (Gratuit Let's Encrypt)
 
-1. Ouvre votre navigateur sur : `http://VOTRE_IP_HETZNER:81`
+1. Le port `81` étant lié à `127.0.0.1` par sécurité, ouvrez un tunnel SSH depuis votre machine locale (`ssh -L 8181:127.0.0.1:81 root@VOTRE_IP_HETZNER`) puis ouvrez `http://localhost:8181` dans votre navigateur.
 2. **Identifiants par défaut** :
    - Email : `admin@example.com`
    - Password : `changeme`

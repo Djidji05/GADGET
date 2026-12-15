@@ -65,8 +65,8 @@ router.post('/', authenticateToken, requireAdmin, async (req, res) => {
     });
 
     // Invalider le cache
-    clearCache('/api/categories');
-    clearCache('/api/products');
+    clearCache('/categories');
+    clearCache('/products');
 
     res.status(201).json(newCategory);
   } catch (error) {
@@ -100,8 +100,8 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
     });
 
     // Invalider le cache
-    clearCache('/api/categories');
-    clearCache('/api/products');
+    clearCache('/categories');
+    clearCache('/products');
 
     res.json(category);
   } catch (error) {
@@ -127,8 +127,8 @@ router.delete('/:id', authenticateToken, requireAdmin, async (req, res) => {
     await category.destroy();
 
     // Invalider le cache
-    clearCache('/api/categories');
-    clearCache('/api/products');
+    clearCache('/categories');
+    clearCache('/products');
 
     res.json({ message: 'Catégorie supprimée avec succès' });
   } catch (error) {

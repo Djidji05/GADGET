@@ -172,10 +172,15 @@ const loadStoreData = async () => {
   try {
     loading.value = true
     const data = await vendorService.getMe() as any
+    if (!data) {
+      store.value = null
+      error.value = 'Aucune boutique associée à ce compte administrateur.'
+      return
+    }
     store.value = data
     
     // Sync form
-    formData.name = data.name
+    formData.name = data.name || ''
     formData.description = data.description || ''
     formData.settings.whatsapp = data.settings?.whatsapp || ''
     formData.settings.address = data.settings?.address || ''

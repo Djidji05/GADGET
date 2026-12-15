@@ -265,6 +265,7 @@ const router = createRouter({
     },
     {
       path: '/seller',
+      redirect: '/seller/dashboard',
       component: () => import('../layouts/SellerLayout.vue'),
       meta: {
         requiresAuth: true,
@@ -520,11 +521,9 @@ router.beforeEach(async (to, from, next) => {
   const uiStore = useUiStore()
   const settingsStore = useSettingsStore()
 
-  // Fetch settings asynchronously in background without blocking initial navigation
-  if (!settingsStore.general.site_logo && !settingsStore.general.isLoaded) {
-    settingsStore.fetchGeneralSettings()
-  } else if (settingsStore.general.isLoaded && !settingsStore.general.site_name) {
-    settingsStore.fetchGeneralSettings()
+  // Fetch settings once if not yet loaded from backend
+  if (!settingsStore.hasFetched) {
+    await settingsStore.fetchGeneralSettings()
   }
 
   // Check Maintenance Mode (Only visible to non-admins and if route is not login/admin pages)

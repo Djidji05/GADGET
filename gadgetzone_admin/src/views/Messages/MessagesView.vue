@@ -76,8 +76,7 @@ const fetchConversations = async () => {
 const fetchDisputes = async () => {
   isLoadingConversations.value = true
   try {
-    const role = authStore.userRole || authStore.user?.role
-    const data = role === 'admin' 
+    const data = authStore.isAdmin
       ? await disputeService.getAll() 
       : await disputeService.getSellerDisputes()
     

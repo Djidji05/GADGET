@@ -122,7 +122,7 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = null
       try {
         const { useCartStore } = await import('@/stores/cart')
-        useCartStore().clearCart()
+        useCartStore().resetLocalCart()
       } catch {}
     }
   }

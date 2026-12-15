@@ -245,12 +245,12 @@
     <!-- Fixed Bottom Actions -->
     <div v-if="order" class="fixed md:absolute bottom-[65px] md:bottom-0 left-0 right-0 bg-white p-4 border-t border-gray-100 shadow-[0_-5px_20px_rgba(0,0,0,0.05)] z-50 flex gap-3">
         
-        <template v-if="order.status && order.status.toLowerCase() === 'pending'">
-            <button @click="updateStatus('cancelled')" class="flex-1 py-3.5 rounded-xl bg-red-50 text-red-600 font-bold text-sm hover:bg-red-100 transition-colors">
-                Refuser
-            </button>
-            <button @click="updateStatus('confirmed')" class="flex-[2] py-3.5 rounded-xl bg-blue-900 text-white font-bold text-sm shadow-lg shadow-blue-200 active:scale-[0.98] transition-all">
-                Valider la commande
+        <template v-if="order.status && (order.status.toLowerCase() === 'pending' || order.status.toLowerCase() === 'payment_pending')">
+            <div class="flex-1 py-3 px-3 rounded-xl bg-amber-50 text-amber-700 font-semibold text-xs flex items-center justify-center border border-amber-100">
+                <i class="fas fa-clock mr-2"></i> En attente de paiement client
+            </div>
+            <button @click="updateStatus('cancelled')" class="px-5 py-3.5 rounded-xl bg-red-50 text-red-600 font-bold text-sm hover:bg-red-100 transition-colors">
+                Annuler
             </button>
         </template>
         
@@ -273,9 +273,9 @@
         </template>
 
         <template v-else-if="order.status.toLowerCase() === 'shipped'">
-             <button @click="updateStatus('delivered')" class="w-full py-3.5 rounded-xl bg-green-600 text-white font-bold text-sm shadow-lg shadow-green-200 active:scale-[0.98] transition-all flex items-center justify-center gap-2">
-                <i class="fas fa-check-circle"></i> Livrer
-            </button>
+             <router-link to="/seller/my-qr" class="w-full py-3.5 rounded-xl bg-green-600 text-white font-bold text-sm shadow-lg shadow-green-200 active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+                <i class="fas fa-qrcode"></i> Scanner le QR client pour livrer
+            </router-link>
         </template>
         
         <div v-else-if="order.status.toLowerCase() === 'delivered'" class="w-full text-center py-3 bg-green-50 text-green-700 rounded-2xl font-bold text-sm border border-green-100">
@@ -369,9 +369,9 @@ const updateStatus = async (newStatus: string) => {
                 // Refresh to be sure
                 await fetchOrder();
                 uiStore.showToast('Statut mis à jour !', 'success');
-            } catch (e) {
+            } catch (e: any) {
                 console.error("Update failed", e);
-                uiStore.showToast("Erreur lors de la mise à jour", "error");
+                uiStore.showToast(e?.response?.data?.message || e?.response?.data?.error || "Erreur lors de la mise à jour", "error");
             }
         }
     });

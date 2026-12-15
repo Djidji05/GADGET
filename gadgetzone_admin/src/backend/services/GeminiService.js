@@ -59,7 +59,9 @@ Règles TRES IMPORTANTES :
             return { message: response.text() };
         } catch (error) {
             console.error("❌ Error:", error.message);
-            return { message: "Erreur technique: " + error.message };
+            return { message: process.env.NODE_ENV === 'production'
+                ? "L'assistant IA est momentanément indisponible. Veuillez réessayer dans un instant."
+                : "Erreur technique: " + error.message };
         }
     }
 

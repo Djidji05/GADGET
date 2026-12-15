@@ -56,7 +56,7 @@
                   <code class="text-xs bg-blue-50/50 text-blue-600 dark:bg-blue-950/20 dark:text-blue-400 px-2 py-1 rounded-lg border border-blue-100/30 font-bold font-mono">/{{ page.slug }}</code>
                 </td>
                 <td class="py-4 px-6 text-xs text-gray-400">
-                  {{ formatDate(page.updated_at) }}
+                  {{ formatDate(page.updatedAt || page.updated_at) }}
                 </td>
                 <td class="py-4 px-6 text-right">
                   <div class="flex items-center justify-end gap-2">
@@ -123,7 +123,12 @@ const createNewPage = () => {
   const title = prompt('Titre de la nouvelle page:')
   if (!title) return
   
-  const slug = title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '')
+  const slug = title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '') || `page-${Date.now()}`
   pagesService.create({ title, slug, content: 'Nouveau contenu...' })
     .then(() => fetchPages())
     .catch(err => alert('Erreur: ' + err.message))

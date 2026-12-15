@@ -54,11 +54,11 @@ router.put('/:id/approve', authenticateToken, requireAdmin, async (req, res) => 
     try {
         const { id } = req.params;
         let updatedPayout = null;
+        let payoutStore = null;
 
-        // ✅ Transaction atomique avec verrouillage FOR UPDATE : empêche la double approbation concurrente
+        // ✅ Transaction atomique avec verrouillage FOR UPDATE (sans LEFT JOIN pour compatibilité PostgreSQL)
         await db.sequelize.transaction(async (t) => {
             const payout = await Payout.findByPk(id, {
-                include: [{ model: Store, as: 'store' }],
                 transaction: t,
                 lock: t.LOCK.UPDATE
             });
@@ -74,6 +74,8 @@ router.put('/:id/approve', authenticateToken, requireAdmin, async (req, res) => 
                 err.statusCode = 400;
                 throw err;
             }
+
+            payoutStore = await Store.findByPk(payout.storeId, { transaction: t });
 
             const wallet = await Wallet.findOne({
                 where: { storeId: payout.storeId },
@@ -109,8 +111,8 @@ router.put('/:id/approve', authenticateToken, requireAdmin, async (req, res) => 
 
 
         // Notifier le vendeur
-        if (payout.store && payout.store.userId) {
-            const userId = payout.store.userId;
+        if (payoutStore && payoutStore.userId) {
+            const userId = payoutStore.userId;
             await createNotification(
                 userId,
                 'success',
@@ -126,9 +128,9 @@ router.put('/:id/approve', authenticateToken, requireAdmin, async (req, res) => 
                 const vendorUser = await User.findByPk(userId);
                 if (vendorUser && vendorUser.email) {
                     const template = emailTemplates.vendorPayoutApproved(
-                        vendorUser.name || payout.store.name || 'Vendeur',
+                        vendorUser.name || payoutStore.name || 'Vendeur',
                         payout.amount,
-                        payout.paymentMethod || 'MonCash'
+                        payout.method || 'MonCash'
                     );
                     await sendEmail(vendorUser.email, template);
                 }
@@ -154,10 +156,10 @@ router.put('/:id/reject', authenticateToken, requireAdmin, async (req, res) => {
         const { id } = req.params;
         const { reason } = req.body;
         let updatedPayout = null;
+        let payoutStore = null;
 
         await db.sequelize.transaction(async (t) => {
             const payout = await Payout.findByPk(id, {
-                include: [{ model: Store, as: 'store' }],
                 transaction: t,
                 lock: t.LOCK.UPDATE
             });
@@ -174,6 +176,8 @@ router.put('/:id/reject', authenticateToken, requireAdmin, async (req, res) => {
                 throw err;
             }
 
+            payoutStore = await Store.findByPk(payout.storeId, { transaction: t });
+
             payout.status = 'failed';
             payout.adminNote = reason || payout.adminNote;
             payout.processedAt = new Date();
@@ -184,8 +188,8 @@ router.put('/:id/reject', authenticateToken, requireAdmin, async (req, res) => {
         const payout = updatedPayout;
 
         // Notifier le vendeur
-        if (payout.store && payout.store.userId) {
-            const userId = payout.store.userId;
+        if (payoutStore && payoutStore.userId) {
+            const userId = payoutStore.userId;
             await createNotification(
                 userId,
                 'error',

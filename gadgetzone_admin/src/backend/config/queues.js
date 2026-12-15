@@ -1,12 +1,13 @@
 import { Queue, Worker } from 'bullmq';
 import dotenv from 'dotenv';
-import { isRedisAvailable } from './redis.js';
 
 dotenv.config();
 
+const useRedisQueues = Boolean(process.env.REDIS_HOST) && process.env.NODE_ENV !== 'test';
+
 const connection = {
     host: process.env.REDIS_HOST || 'localhost',
-    port: process.env.REDIS_PORT || 6379,
+    port: Number(process.env.REDIS_PORT) || 6379,
     password: process.env.REDIS_PASSWORD || undefined,
     maxRetriesPerRequest: null, // Required for BullMQ to handle its own retries
     enableOfflineQueue: false
@@ -16,10 +17,10 @@ const connection = {
 class MockQueue {
     constructor(name) {
         this.name = name;
-        console.warn(`📢 Using Mock Queue for [${name}] (Redis unavailable)`);
+        console.warn(`📢 Using Mock Queue for [${name}] (Redis disabled/test mode)`);
     }
     async add(name, data, opts) {
-        console.log(`⏭️ [Mock Queue: ${this.name}] Skipping job "${name}" - Redis unavailable`);
+        console.log(`⏭️ [Mock Queue: ${this.name}] Skipping job "${name}" - Redis disabled`);
         return { id: 'mock-id' };
     }
     on(event, callback) {
@@ -29,20 +30,20 @@ class MockQueue {
 }
 
 // Define Queues with fallback
-export const emailQueue = isRedisAvailable
+export const emailQueue = useRedisQueues
     ? new Queue('email-queue', { connection })
     : new MockQueue('email-queue');
 
-export const notificationQueue = isRedisAvailable
+export const notificationQueue = useRedisQueues
     ? new Queue('notification-queue', { connection })
     : new MockQueue('notification-queue');
 
-export const reconciliationQueue = isRedisAvailable
+export const reconciliationQueue = useRedisQueues
     ? new Queue('reconciliation-queue', { connection })
     : new MockQueue('reconciliation-queue');
 
 // Error handlers for queues (only if actual queues exist)
-if (isRedisAvailable) {
+if (useRedisQueues) {
     emailQueue.on('error', (err) => {
         if (err.code === 'ECONNREFUSED') {
             console.warn('⚠️ Email Queue: Redis unavailable');
@@ -93,8 +94,8 @@ export const addJob = async (queue, name, data, opts = {}) => {
     }
 };
 
-// Start repeatable reconciliation job (Every hour) - ONLY if redis is available
-if (isRedisAvailable) {
+// Start repeatable reconciliation job (Every hour) - ONLY if redis is configured
+if (useRedisQueues) {
     addJob(reconciliationQueue, 'reconcile-payments', {}, {
         repeat: { cron: '0 * * * *' } // Every hour
     }).catch(err => console.error('Failed to start reconciliation cron:', err));

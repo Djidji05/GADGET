@@ -3,6 +3,13 @@ import { Op } from 'sequelize';
 import db from '../models/index.js';
 import { sendEmail } from '../utils/mailer.js';
 
+const escapeHtml = (str = '') => String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 /**
  * Tâche automatisée de relance de panier abandonné
  */
@@ -30,12 +37,11 @@ const startAbandonedCartCron = () => {
                     { 
                         model: db.User, 
                         as: 'customer', 
-                        attributes: ['id', 'firstname', 'email'] 
+                        attributes: ['id', 'name', 'email'] 
                     },
                     {
                         model: db.CartItem,
-                        as: 'items',
-                        include: [{ model: db.Product, as: 'product', attributes: ['name', 'price', 'mainImage'] }]
+                        include: [{ model: db.Product, as: 'product', attributes: ['name', 'price', 'image_url'] }]
                     }
                 ]
             });
@@ -49,28 +55,34 @@ const startAbandonedCartCron = () => {
 
             for (const cart of abandonedCarts) {
                 const user = cart.customer;
-                if (!user || (!user.email)) continue;
+                const cartItems = cart.CartItems || cart.items || [];
+                if (!user || !user.email || cartItems.length === 0) continue;
+
+                const safeUserName = escapeHtml(user.name || 'Client');
 
                 // Construction de l'objet Email
                 let itemsHtml = '<ul style="list-style-type: none; padding: 0;">';
-                for (const item of cart.items) {
+                for (const item of cartItems) {
+                    if (!item.product) continue;
+                    const safeImg = escapeHtml(item.product.image_url || '');
+                    const safeProductName = escapeHtml(item.product.name || 'Produit');
                     itemsHtml += `
                         <li style="margin-bottom: 10px; display: flex; align-items: center; border-bottom: 1px solid #eee; padding-bottom: 10px;">
-                            <img src="${item.product.mainImage}" alt="produit" style="width: 50px; height: 50px; object-fit: cover; border-radius: 8px; margin-right: 15px;" />
+                            ${safeImg ? `<img src="${safeImg}" alt="produit" style="width: 50px; height: 50px; object-fit: cover; border-radius: 8px; margin-right: 15px;" />` : ''}
                             <div>
-                                <strong>${item.product.name}</strong><br/>
-                                <span style="color: #666;">Quantité : ${item.quantity}</span>
+                                <strong>${safeProductName}</strong><br/>
+                                <span style="color: #666;">Quantité : ${Number(item.quantity) || 1}</span>
                             </div>
                         </li>
                     `;
                 }
                 itemsHtml += '</ul>';
 
-                const subject = `Vous avez oublié quelque chose sur Panyem, ${user.firstname} ? 😱`;
+                const subject = `Vous avez oublié quelque chose sur Panyem, ${user.name || 'Client'} ? 😱`;
                 const html = `
                     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
                         <h2 style="color: #2563eb;">Oups... Un oubli !</h2>
-                        <p>Bonjour ${user.firstname},</p>
+                        <p>Bonjour ${safeUserName},</p>
                         <p>Nous avons remarqué que vous avez laissé des articles formidables dans votre panier. Ils sont toujours là, bien au chaud ! 🔥</p>
                         ${itemsHtml}
                         <p style="margin-top: 20px;">Pour vous remercier de votre intérêt, voici un code promo exclusif de <strong>5% de réduction</strong> valable 48 heures :</p>

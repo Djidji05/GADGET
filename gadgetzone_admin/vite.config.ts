@@ -29,14 +29,6 @@ export default defineConfig(({ mode }) => ({
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (
-              id.includes('/node_modules/vue/') ||
-              id.includes('/node_modules/@vue/') ||
-              id.includes('/node_modules/vue-router/') ||
-              id.includes('/node_modules/pinia/')
-            ) {
-              return 'vue-core';
-            }
             if (id.includes('apexcharts') || id.includes('chart.js') || id.includes('jsvectormap')) {
               return 'charts';
             }
@@ -49,7 +41,6 @@ export default defineConfig(({ mode }) => ({
             if (id.includes('flatpickr')) {
               return 'date-utils';
             }
-            return 'vendor';
           }
         }
       }

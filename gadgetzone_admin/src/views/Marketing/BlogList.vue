@@ -90,12 +90,12 @@
                     <p class="font-bold text-gray-900 dark:text-white text-sm">{{ post.title }}</p>
                     <p class="text-xs text-gray-400 flex items-center gap-1">
                       <i class="las la-calendar"></i>
-                      {{ formatDate(post.created_at) }}
+                      {{ formatDate(post.createdAt || post.created_at) }}
                     </p>
                   </div>
                 </td>
                 <td class="py-4 px-6">
-                  <span class="font-semibold text-gray-900 dark:text-white">{{ post.author_name || 'Admin' }}</span>
+                  <span class="font-semibold text-gray-900 dark:text-white">{{ post.author || post.author_name || 'Admin' }}</span>
                 </td>
                 <td class="py-4 px-6">
                   <span

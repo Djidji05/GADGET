@@ -123,12 +123,24 @@ class ProductController {
                 if (!req.store) {
                     return res.status(403).json({ error: 'Boutique introuvable', message: 'Aucune boutique associée à ce compte vendeur.' });
                 }
+                const sellerCreateAllowlist = [
+                    'name', 'description', 'price', 'original_price', 'stock', 'category_id',
+                    'image_url', 'images', 'condition', 'specifications', 'tags',
+                    'brand_id', 'video_url', 'sku', 'weight', 'dimensions'
+                ];
+                const filteredCreate = {};
+                for (const field of sellerCreateAllowlist) {
+                    if (req.body[field] !== undefined) {
+                        filteredCreate[field] = req.body[field];
+                    }
+                }
                 // Forcer la boutique de l'utilisateur et le statut 'pending'
-                data.storeId = req.store.id;
-                data.moderation_status = 'pending';
-                // Empêcher le sponsoring gratuit
-                delete data.is_sponsored;
-                delete data.is_featured;
+                filteredCreate.storeId = req.store.id;
+                filteredCreate.moderation_status = 'pending';
+                filteredCreate.status = 'active';
+                filteredCreate.is_sponsored = false;
+                filteredCreate.is_featured = false;
+                data = filteredCreate;
             } else if (req.user.role === 'admin' || req.user.role === 'gestionnaire') {
                 data.moderation_status = 'approved';
                 if (!data.storeId) {
@@ -174,18 +186,33 @@ class ProductController {
                     return res.status(403).json({ error: 'Access denied: this product does not belong to your store' });
                 }
 
+                // Empêcher un vendeur de réactiver un produit supprimé par un administrateur
+                if (product.status === 'deleted') {
+                    return res.status(403).json({ error: 'Ce produit a été supprimé par un administrateur et ne peut pas être modifié.' });
+                }
+
                 // 🛡️ SÉCURISATION MASS ASSIGNMENT : Filtrer les champs autorisés pour les vendeurs
                 const allowedFields = [
-                    'name', 'description', 'price', 'stock', 'category_id', 
+                    'name', 'description', 'price', 'original_price', 'stock', 'category_id', 
                     'image_url', 'images', 'condition', 'specifications', 'tags',
                     'brand_id', 'status', 'video_url'
                 ];
                 const filteredData = {};
                 allowedFields.forEach(field => {
                     if (req.body[field] !== undefined) {
+                        if (field === 'status' && !['active', 'inactive', 'draft'].includes(req.body.status)) {
+                            return;
+                        }
                         filteredData[field] = req.body[field];
                     }
                 });
+
+                // Re-soumettre à modération si des champs sensibles ont été modifiés
+                const sensitiveFields = ['name', 'description', 'price', 'image_url', 'images', 'video_url'];
+                if (sensitiveFields.some((f) => filteredData[f] !== undefined)) {
+                    filteredData.moderation_status = 'pending';
+                }
+
                 updateData = filteredData;
             }
 

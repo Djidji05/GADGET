@@ -487,7 +487,6 @@ const saveConfig = async () => {
 
     await PersonalizationService.updateSectionConfig('top_discovery', cleanConfig);
     await loadConfig();
-    await api.post('/personalization/sections/top_discovery', config.value);
     uiStore.addToast('Configuration enregistrée avec succès', 'success');
   } catch (error: any) {
     console.error('Failed to save config', error);

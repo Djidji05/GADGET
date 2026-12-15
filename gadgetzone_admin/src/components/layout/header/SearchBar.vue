@@ -64,7 +64,7 @@
           <router-link
             v-for="order in results.orders"
             :key="'order-' + order.id"
-            :to="`/orders/${order.id}`"
+            :to="`/commandes/${order.id}`"
             class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors"
             :class="[isHighlighted('order', order.id) ? 'bg-gray-100 dark:bg-gray-800' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50']"
             @click="closeSearch"
@@ -128,7 +128,7 @@
           <router-link
             v-for="dispute in results.disputes"
             :key="'dispute-' + dispute.id"
-            :to="`/messages?view=disputes&id=${dispute.id}`"
+            :to="`/support/disputes/${dispute.id}`"
             class="flex items-center gap-3 px-3 py-2 rounded-lg transition-colors"
             :class="[isHighlighted('dispute', dispute.id) ? 'bg-gray-100 dark:bg-gray-800' : 'hover:bg-gray-50 dark:hover:bg-gray-800/50']"
             @click="closeSearch"
@@ -264,6 +264,7 @@ onMounted(() => {
 })
 
 onUnmounted(() => {
+  if (searchTimeout) clearTimeout(searchTimeout)
   window.removeEventListener('keydown', handleKeydown)
   window.removeEventListener('mousedown', handleClickOutside)
 })
@@ -275,7 +276,7 @@ const flattenedResults = computed(() => {
     results.value.users.forEach(u => all.push({ ...u, type: 'user', link: `/clients/${u.id}` }))
   }
   if (results.value.orders?.length) {
-    results.value.orders.forEach(o => all.push({ ...o, type: 'order', link: `/orders/${o.id}` }))
+    results.value.orders.forEach(o => all.push({ ...o, type: 'order', link: `/commandes/${o.id}` }))
   }
   if (results.value.products?.length) {
     results.value.products.forEach(p => all.push({ ...p, type: 'product', link: `/modifier-produit/${p.id}` }))
@@ -284,7 +285,7 @@ const flattenedResults = computed(() => {
     results.value.stores.forEach(s => all.push({ ...s, type: 'store', link: `/clients/${s.userId}` }))
   }
   if (results.value.disputes?.length) {
-    results.value.disputes.forEach(d => all.push({ ...d, type: 'dispute', link: `/messages?view=disputes&id=${d.id}` }))
+    results.value.disputes.forEach(d => all.push({ ...d, type: 'dispute', link: `/support/disputes/${d.id}` }))
   }
   if (results.value.categories?.length) {
     results.value.categories.forEach(c => all.push({ ...c, type: 'category', link: `/categories` }))

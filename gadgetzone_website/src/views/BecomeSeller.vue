@@ -257,9 +257,11 @@ import { ref, reactive, onMounted } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '@/services/api';
 import { useUiStore } from '@/stores/ui';
+import { useAuthStore } from '@/stores/auth';
 
 const router = useRouter();
 const uiStore = useUiStore();
+const authStore = useAuthStore();
 const loading = ref(false);
 const isCancelling = ref(false);
 const error = ref('');
@@ -311,8 +313,9 @@ const checkApplicationStatus = async () => {
     if (response.data) {
       const store = response.data;
       
-      // Si approuvé ou suspendu, rediriger vers le tableau de bord vendeur interne
+      // Si approuvé ou suspendu, rafraîchir le profil (rôle 'seller') avant de rediriger
       if (store.status === 'active' || store.status === 'suspended') {
+        try { await authStore.fetchUserProfile(); } catch {}
         router.push('/seller/dashboard');
         return;
       }

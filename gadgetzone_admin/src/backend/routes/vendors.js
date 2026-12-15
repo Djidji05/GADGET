@@ -2,6 +2,7 @@ import express from 'express';
 import db, { Store, User, Product, Order, OrderItem, Payout, OrderLog, Deposit, Review, Message, Conversation, Category, Boost, ForumPost, ForumComment, ForumLike, StoreFollower } from '../models/index.js';
 import { slugify } from '../utils/slugify.js';
 import PaymentService from '../services/PaymentService.js';
+import OrderService from '../services/OrderService.js';
 import { authenticateToken, requireAdmin, isSeller, checkStoreActive, optionalAuth } from '../middleware/auth.js';
 
 import { Op } from 'sequelize';
@@ -774,6 +775,14 @@ router.patch('/me/orders/:id', authenticateToken, isSeller, checkStoreActive, as
             });
         }
 
+        const terminalStatuses = ['delivered', 'cancelled', 'refunded', 'cancelled_refund_pending'];
+        if (terminalStatuses.includes(order.status)) {
+            return res.status(400).json({
+                error: 'Statut final',
+                message: `Impossible de modifier une commande déjà au statut '${order.status}'.`
+            });
+        }
+
         // Prevent shipping an unpaid order
         if ((status === 'processing' || status === 'shipped') && (order.status === 'payment_pending' || order.status === 'pending')) {
             return res.status(400).json({
@@ -783,6 +792,18 @@ router.patch('/me/orders/:id', authenticateToken, isSeller, checkStoreActive, as
         }
 
         const oldStatus = order.status;
+
+        if (status === 'cancelled') {
+            const orderService = new OrderService();
+            await orderService.cancelOrder(order.id, req.user.id, 'admin');
+            await OrderItem.update({ status: 'cancelled' }, { where: { order_id: orderId } });
+            const updatedLogs = await OrderLog.findAll({
+                where: { order_id: orderId },
+                include: [{ model: User, as: 'actor', attributes: ['id', 'name'] }],
+                order: [['created_at', 'ASC']]
+            });
+            return res.json({ message: 'Commande annulée et stocks/points restitués', status: 'cancelled', logs: updatedLogs });
+        }
 
         // Update Order Status
         const updateData = {
@@ -1063,9 +1084,21 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, async (re
  */
 router.patch('/me/orders/:orderId/items/:itemId', authenticateToken, isSeller, checkStoreActive, async (req, res) => {
     try {
+        if (!req.store) {
+            return res.status(400).json({ error: 'Aucune boutique associée à ce compte.' });
+        }
         const { orderId, itemId } = req.params;
         const { status } = req.body; // e.g., 'shipped', 'processing'
+        const allowedItemStatuses = ['processing', 'shipped'];
+        if (!status || !allowedItemStatuses.includes(status)) {
+            return res.status(400).json({ error: `Statut article invalide (${allowedItemStatuses.join(', ')} uniquement).` });
+        }
         const storeId = req.store.id;
+
+        const parentOrder = await Order.findByPk(orderId);
+        if (!parentOrder || ['pending', 'payment_pending', 'cancelled', 'refunded', 'delivered'].includes(parentOrder.status)) {
+            return res.status(400).json({ error: 'Impossible de modifier cet article pour le statut actuel de la commande.' });
+        }
 
         const orderItem = await OrderItem.findOne({
             where: { id: itemId, order_id: orderId },
@@ -1212,12 +1245,16 @@ router.get('/me/deposits', authenticateToken, isSeller, checkStoreActive, async 
  */
 router.post('/me/payouts', authenticateToken, isSeller, checkStoreActive, async (req, res) => {
     try {
+        if (!req.store) {
+            return res.status(400).json({ message: 'Aucune boutique associée à ce compte.' });
+        }
         const storeId = req.store.id;
         const { amount, method, phone, accountName } = req.body;
+        const parsedAmount = Number(amount);
 
-        console.log(`[Payout] New request from Store #${storeId}:`, { amount, method, phone, accountName });
+        console.log(`[Payout] New request from Store #${storeId}:`, { amount: parsedAmount, method, phone, accountName });
 
-        if (!amount || amount <= 0) {
+        if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
             return res.status(400).json({ message: 'Montant de retrait invalide.' });
         }
         if (!phone) {
@@ -1243,7 +1280,7 @@ router.post('/me/payouts', authenticateToken, isSeller, checkStoreActive, async 
         }
 
         // ✅ Transaction atomique et verrouillage de ligne pour éviter les race conditions (double-retrait)
-        await db.sequelize.transaction(async (t) => {
+        const createdPayout = await db.sequelize.transaction(async (t) => {
             // Verrouiller la boutique pour sérialiser les requêtes concurrentes de ce vendeur
             await Store.findByPk(storeId, { transaction: t, lock: t.LOCK.UPDATE });
 
@@ -1280,27 +1317,27 @@ router.post('/me/payouts', authenticateToken, isSeller, checkStoreActive, async 
             const totalCredits = totalNetSales + totalDeposits;
             const availableBalance = Math.round((totalCredits - totalDebits) * 100) / 100;
 
-            console.log(`[Payout] Store #${storeId} - Credits: ${totalCredits}, Debits: ${totalDebits}, Available: ${availableBalance}, Requested: ${amount}`);
+            console.log(`[Payout] Store #${storeId} - Credits: ${totalCredits}, Debits: ${totalDebits}, Available: ${availableBalance}, Requested: ${parsedAmount}`);
 
-            if (amount > availableBalance) {
+            if (parsedAmount > availableBalance) {
                 const err = new Error(`Solde insuffisant. Votre solde disponible est de ${availableBalance} G.`);
                 err.status = 400;
                 err.available = availableBalance;
                 throw err;
             }
 
-            const payout = await Payout.create({
+            return await Payout.create({
                 storeId,
-                amount: Math.round(amount * 100) / 100,
+                amount: Math.round(parsedAmount * 100) / 100,
                 method,
                 status: 'pending', // Require Admin Approval
                 adminNote: `En attente d'approbation. ${method} envoyé au ${phone} (${accountName})`
             }, { transaction: t });
+        });
 
-            res.status(201).json({
-                message: 'Demande de retrait envoyée avec succès.',
-                payout
-            });
+        res.status(201).json({
+            message: 'Demande de retrait envoyée avec succès.',
+            payout: createdPayout
         });
 
     } catch (error) {

@@ -108,7 +108,7 @@
               <p class="text-xs font-semibold uppercase text-gray-500 mb-2">Articles concernés</p>
               <div v-for="item in dispute.Order?.items" :key="item.id" class="flex items-center space-x-3 mb-3 pb-3 border-b border-stroke last:border-0 dark:border-strokedark">
                 <div class="h-10 w-10 flex-shrink-0">
-                  <img :src="item.product?.image || '/placeholder.jpg'" alt="Product" class="h-full w-full rounded object-cover" />
+                  <img :src="item.product?.image_url || '/images/logo/logo-panyem.png'" alt="Product" class="h-full w-full rounded object-cover" />
                 </div>
                 <div class="flex-1 min-w-0">
                   <p class="text-sm font-medium text-black dark:text-white truncate">{{ item.product?.name }}</p>

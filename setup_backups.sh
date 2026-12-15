@@ -1,24 +1,20 @@
 #!/bin/bash
 set -euo pipefail
+umask 077
 
 # Script de sauvegarde automatisé pour PostgreSQL sur Docker (Panyem)
 # À placer dans /root/scripts/setup_backups.sh et à exécuter via cron
 
 BACKUP_DIR="/root/backups/postgres"
-PROJECT_DIR="${PROJECT_DIR:-/var/www/panyem}"
-
-if [ -f "${PROJECT_DIR}/.env" ]; then
-  # shellcheck disable=SC1091
-  set -a
-  . "${PROJECT_DIR}/.env"
-  set +a
-fi
-
-DB_USER="${DB_USER:-postgres}"
-DB_NAME="${DB_NAME:-htfasil}"
 DATE=$(date +"%Y%m%d_%H%M%S")
 BACKUP_FILE="${BACKUP_DIR}/db_backup_${DATE}.sql.gz"
+TMP_FILE="${BACKUP_FILE}.tmp"
 RETENTION_DAYS=7
+
+cleanup() {
+  rm -f "$TMP_FILE"
+}
+trap cleanup EXIT
 
 CONTAINER_ID=$(docker ps -qf "label=com.docker.compose.service=db" | head -n 1 || true)
 if [ -z "$CONTAINER_ID" ]; then
@@ -32,16 +28,16 @@ fi
 
 mkdir -p "$BACKUP_DIR"
 
-echo "Démarrage de la sauvegarde de la base de données $DB_NAME..."
+echo "Démarrage de la sauvegarde PostgreSQL..."
 
-docker exec "$CONTAINER_ID" pg_dump -U "$DB_USER" -d "$DB_NAME" | gzip > "$BACKUP_FILE"
-
-if [ -s "$BACKUP_FILE" ]; then
+if docker exec "$CONTAINER_ID" sh -c 'pg_dump -U "${POSTGRES_USER:-postgres}" -d "${POSTGRES_DB:-htfasil}"' | gzip > "$TMP_FILE" \
+  && [ -s "$TMP_FILE" ] \
+  && gzip -t "$TMP_FILE"; then
+  mv "$TMP_FILE" "$BACKUP_FILE"
   echo "✅ Sauvegarde réussie : $BACKUP_FILE"
   find "$BACKUP_DIR" -type f -name "*.sql.gz" -mtime +"$RETENTION_DAYS" -delete
   echo "Nettoyage des fichiers de plus de $RETENTION_DAYS jours effectué."
 else
-  echo "❌ Erreur : Le fichier de sauvegarde est vide." >&2
-  rm -f "$BACKUP_FILE"
+  echo "❌ Erreur : Échec de la sauvegarde ou archive corrompue." >&2
   exit 1
 fi

@@ -73,18 +73,23 @@ export const useCartStore = defineStore('cart', () => {
     }
   }
 
+  const resetLocalCart = () => {
+    cart.value = null
+    selectedItems.value = new Set()
+    error.value = null
+  }
+
   const clearCart = async () => {
     try {
       isLoading.value = true
       error.value = null
 
       await cartService.clearCart()
-      cart.value = null
-      selectedItems.value = new Set()
     } catch (err: any) {
       error.value = err.response?.data?.message || 'Erreur de vidage du panier'
-      throw err
     } finally {
+      cart.value = null
+      selectedItems.value = new Set()
       isLoading.value = false
     }
   }
@@ -157,6 +162,7 @@ export const useCartStore = defineStore('cart', () => {
     updateQuantity,
     removeFromCart,
     clearCart,
+    resetLocalCart,
     applyPromoCode,
     getItemQuantity,
     isInCart,

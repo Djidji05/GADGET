@@ -164,7 +164,7 @@ router.get('/stats', async (req, res) => {
  */
 router.post('/', async (req, res) => {
     try {
-        const { order_id, payment_method, fee_rate_override, notes, admin_id } = req.body;
+        const { order_id, payment_method, fee_rate_override, notes } = req.body;
 
         if (!order_id || !payment_method) {
             return res.status(400).json({ error: 'order_id et payment_method sont requis' });
@@ -186,8 +186,11 @@ router.post('/', async (req, res) => {
             return res.status(409).json({ error: 'Un remboursement existe déjà pour cette commande' });
         }
 
-        // Calculer les frais
-        const feeRate = fee_rate_override !== undefined ? parseFloat(fee_rate_override) : getFeeRate(payment_method);
+        // Calculer les frais avec bornes strictes [0, 100]
+        const feeRate = fee_rate_override !== undefined ? Number(fee_rate_override) : getFeeRate(payment_method);
+        if (!Number.isFinite(feeRate) || feeRate < 0 || feeRate > 100) {
+            return res.status(400).json({ error: 'Le taux de frais doit être compris entre 0 et 100%' });
+        }
         const originalAmount = parseFloat(order.total_amount);
         const feeAmount = parseFloat((originalAmount * feeRate / 100).toFixed(2));
         const refundAmount = parseFloat((originalAmount - feeAmount).toFixed(2));
@@ -202,7 +205,7 @@ router.post('/', async (req, res) => {
             payment_method,
             status: 'pending',
             notes: notes || null,
-            processed_by: admin_id || null,
+            processed_by: req.user.id,
             created_at: new Date(),
             updated_at: new Date()
         });
@@ -224,15 +227,18 @@ router.post('/', async (req, res) => {
  */
 router.patch('/:id/process', async (req, res) => {
     try {
-        const { reference, notes, admin_id } = req.body;
+        const { reference, notes } = req.body;
         const refund = await Refund.findByPk(req.params.id);
         if (!refund) return res.status(404).json({ error: 'Remboursement introuvable' });
+        if (refund.status === 'completed') {
+            return res.status(400).json({ error: 'Ce remboursement est déjà complété' });
+        }
 
         await refund.update({
             status: 'processing',
             reference: reference || refund.reference,
             notes: notes || refund.notes,
-            processed_by: admin_id || refund.processed_by,
+            processed_by: req.user.id,
             processed_at: new Date(),
             updated_at: new Date()
         });
@@ -253,11 +259,15 @@ router.patch('/:id/complete', async (req, res) => {
         const { reference, notes } = req.body;
         const refund = await Refund.findByPk(req.params.id);
         if (!refund) return res.status(404).json({ error: 'Remboursement introuvable' });
+        if (refund.status === 'completed') {
+            return res.status(400).json({ error: 'Ce remboursement a déjà été complété' });
+        }
 
         await refund.update({
             status: 'completed',
             reference: reference || refund.reference,
             notes: notes || refund.notes,
+            processed_by: req.user.id,
             processed_at: refund.processed_at || new Date(),
             updated_at: new Date()
         });

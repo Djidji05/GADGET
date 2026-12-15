@@ -145,10 +145,12 @@ router.put('/applications/:id/approve', authenticateToken, requireAdmin, async (
         }
         await store.save();
 
-        // Update user role to seller (do not downgrade existing admins)
-        if (user.role !== 'admin') {
+        // Update user role to seller (do not downgrade existing admins or gestionnaires)
+        if (!['admin', 'gestionnaire'].includes(user.role)) {
             user.role = 'seller';
             await user.save();
+            const { invalidateUserCache } = await import('../middleware/auth.js');
+            invalidateUserCache(user.id);
         }
 
         // Notify vendor
@@ -526,7 +528,7 @@ router.get('/recent-actions', authenticateToken, requireAdmin, async (req, res) 
                 color: 'orange',
                 description: `a envoyé un message sur le litige #${msg.dispute_id} : "${shortMsg}"`,
                 timestamp: msg.created_at,
-                link: `/commandes/litiges`
+                link: `/support/disputes/${msg.dispute_id}`
             });
         });
 
@@ -540,7 +542,7 @@ router.get('/recent-actions', authenticateToken, requireAdmin, async (req, res) 
                 color: 'purple',
                 description: `a ajouté un nouveau produit : ${prod.name}`,
                 timestamp: prod.created_at,
-                link: `/vendeurs/produits`
+                link: `/modifier-produit/${prod.id}`
             });
         });
 

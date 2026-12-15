@@ -413,11 +413,15 @@ const payRemaining = async () => {
   
   try {
     isPlacingOrder.value = true;
-    const remaining = orderTotalAmount.value - ((order.value as any).total_paid || 0);
+    const remaining = Math.max(0, orderTotalAmount.value - ((order.value as any).total_paid || 0));
+    if (remaining <= 0.01) {
+      uiStore.showToast('Cette commande est déjà intégralement payée.', 'info');
+      return;
+    }
     
     const response = await api.post('/paiements/init-moncash', {
       orderId: order.value.id,
-      amount: orderTotalAmount.value,
+      amount: remaining,
       returnUrl: `${window.location.origin}/payment/callback`
     });
     

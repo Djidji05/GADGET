@@ -5,13 +5,14 @@ import { workerLogger } from '../utils/logger.js';
 import monCashService from '../services/moncash.service.js';
 import { Order, Boost, Product } from '../models/index.js';
 import PaymentService from '../services/PaymentService.js';
-import { isRedisAvailable } from '../config/redis.js';
 
 dotenv.config();
 
+const useRedisWorkers = Boolean(process.env.REDIS_HOST) && process.env.NODE_ENV !== 'test';
+
 const connection = {
     host: process.env.REDIS_HOST || 'localhost',
-    port: process.env.REDIS_PORT || 6379,
+    port: Number(process.env.REDIS_PORT) || 6379,
     password: process.env.REDIS_PASSWORD || undefined,
     maxRetriesPerRequest: null,
     enableOfflineQueue: false
@@ -19,7 +20,7 @@ const connection = {
 
 const paymentService = new PaymentService();
 
-const reconciliationWorker = isRedisAvailable ? new Worker('reconciliation-queue', async (job) => {
+const reconciliationWorker = useRedisWorkers ? new Worker('reconciliation-queue', async (job) => {
     workerLogger.info(`🔄 Starting Payment Reconciliation Job ${job.id}`);
 
     try {
@@ -36,7 +37,7 @@ const reconciliationWorker = isRedisAvailable ? new Worker('reconciliation-queue
 
         for (const order of pendingOrders) {
             try {
-                workerLogger.info(`🔍 Checking MonCash status for order: ${order.order_number}`);
+                workerLogger.info(`🔍 Checking MonCash status for order: #${order.id}`);
                 const success = await paymentService.verifyPaymentStatic(order.id);
                 if (success) {
                     workerLogger.info(`✅ Payment confirmed for order ${order.id}.`);

@@ -142,18 +142,18 @@
 
               <div class="md:col-span-2">
                 <label class="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300" for="password">
-                  Mot de passe <span class="text-red-500">*</span>
+                  Mot de passe <span v-if="!isEditing" class="text-red-500">*</span>
                 </label>
                 <input
                   id="password"
                   v-model="formData.password"
                   type="password"
-                  required
+                  :required="!isEditing"
                   minlength="6"
                   class="form-input w-full rounded-lg border-gray-300 dark:border-gray-600 dark:bg-gray-700 dark:text-white focus:border-blue-500 focus:ring-blue-500"
-                  placeholder="Minimum 6 caractères"
+                  :placeholder="isEditing ? 'Laisser vide pour conserver le mot de passe actuel' : 'Minimum 6 caractères'"
                 />
-                <p class="mt-1 text-xs text-gray-500">Le mot de passe doit contenir au moins 6 caractères.</p>
+                <p class="mt-1 text-xs text-gray-500">{{ isEditing ? 'Optionnel : renseignez uniquement si vous souhaitez changer le mot de passe.' : 'Le mot de passe doit contenir au moins 6 caractères.' }}</p>
               </div>
             </div>
           </div>
@@ -176,7 +176,7 @@
                 <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
                 <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
               </svg>
-              <span>{{ loading ? 'Création en cours...' : 'Créer l\'utilisateur' }}</span>
+              <span>{{ loading ? (isEditing ? 'Mise à jour...' : 'Création en cours...') : (isEditing ? 'Mettre à jour' : "Créer l'utilisateur") }}</span>
             </button>
           </div>
         </form>

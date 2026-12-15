@@ -513,7 +513,7 @@ const router = createRouter({
       path: '/parametres/pages/edit/:slug',
       name: 'PageEdit',
       component: () => import('../views/Parametres/PageEdit.vue'),
-      meta: { title: 'Modifier la Page', requiresAdmin: true, requiresSuperAdmin: true },
+      meta: { title: 'Modifier la Page', requiresAdmin: true },
     },
     {
       path: '/:pathMatch(.*)*',
@@ -576,7 +576,7 @@ router.beforeEach(async (to, from, next) => {
   }
 
   // Si l'utilisateur est connecté et va sur une page d'auth
-  if (authStore.isAuthenticated && (to.path.startsWith('/signin') || to.path.startsWith('/signup'))) {
+  if (authStore.isAuthenticated && (to.path.startsWith('/signin') || to.path.startsWith('/rescue'))) {
     const rawRedirect = (to.query.redirect as string) || '/'
     const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
     next(safeRedirect)

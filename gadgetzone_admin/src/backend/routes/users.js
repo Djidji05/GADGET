@@ -6,6 +6,7 @@ import { authenticateToken, requireAdmin, hasPermission, requireSuperAdmin, inva
 import { notifyNewSystemUser } from '../utils/notificationHelper.js';
 
 const router = express.Router();
+const SAFE_USER_EXCLUDE = ['password', 'resetPasswordToken', 'resetPasswordExpires', 'two_factor_code', 'two_factor_expires'];
 
 /**
  * GET /api/users
@@ -42,7 +43,7 @@ router.get('/', authenticateToken, hasPermission('manage_users'), async (req, re
                     required: false
                 }
             ],
-            attributes: { exclude: ['password'] },
+            attributes: { exclude: SAFE_USER_EXCLUDE },
             order: [['created_at', 'DESC']],
             limit: 50
         });
@@ -122,15 +123,21 @@ router.post('/', authenticateToken, requireSuperAdmin, async (req, res) => {
 
 router.get('/search', authenticateToken, requireAdmin, async (req, res) => {
     try {
-        const { q = '' } = req.query;
+        const { q = '', role } = req.query;
+        const where = {};
+        if (role && typeof role === 'string') {
+            where.role = role;
+        }
+        if (q) {
+            where[Op.or] = [
+                { name: { [Op.iLike]: `%${q}%` } },
+                { email: { [Op.iLike]: `%${q}%` } }
+            ];
+        }
         const users = await User.findAll({
-            where: q ? {
-                [Op.or]: [
-                    { name: { [Op.iLike]: `%${q}%` } },
-                    { email: { [Op.iLike]: `%${q}%` } }
-                ]
-            } : {},
-            attributes: { exclude: ['password', 'resetPasswordToken', 'two_factor_code'] },
+            where,
+            include: [{ model: Store, as: 'store', attributes: ['id', 'name', 'logoUrl'], required: false }],
+            attributes: { exclude: SAFE_USER_EXCLUDE },
             order: [['created_at', 'DESC']],
             limit: 50
         });
@@ -155,7 +162,7 @@ router.get('/:id', authenticateToken, hasPermission('manage_users'), async (req,
                     required: false
                 }
             ],
-            attributes: { exclude: ['password'] }
+            attributes: { exclude: SAFE_USER_EXCLUDE }
         });
 
         if (!user) {
@@ -213,9 +220,7 @@ router.put('/:id', authenticateToken, requireSuperAdmin, async (req, res) => {
         invalidateUserCache(user.id);
 
         const safeUser = user.toJSON();
-        delete safeUser.password;
-        delete safeUser.resetPasswordToken;
-        delete safeUser.two_factor_code;
+        SAFE_USER_EXCLUDE.forEach((f) => delete safeUser[f]);
 
         res.json({ message: 'Utilisateur mis à jour avec succès', user: safeUser });
     } catch (error) {
@@ -242,6 +247,7 @@ router.delete('/:id', authenticateToken, requireSuperAdmin, async (req, res) => 
         }
 
         await user.destroy();
+        invalidateUserCache(user.id);
         res.json({ message: 'Utilisateur supprimé avec succès' });
     } catch (error) {
         console.error('Error deleting user:', error);

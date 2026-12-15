@@ -5,6 +5,7 @@ import sequelize from '../config/database.js';
 
 const createAdmin = async () => {
     try {
+        const name = process.env.ADMIN_INITIAL_NAME || 'Admin Panyem';
         const email = process.env.ADMIN_INITIAL_EMAIL || 'admin@panyem.com';
         const password = process.env.ADMIN_INITIAL_PASSWORD || process.env.ADMIN_PASSWORD;
 

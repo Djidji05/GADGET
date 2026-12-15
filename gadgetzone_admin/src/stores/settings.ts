@@ -50,14 +50,17 @@ export const useSettingsStore = defineStore('settings', () => {
 
     const getImageUrl = (path: string) => {
         if (!path) return '';
-        if (path.startsWith('http')) return path;
         const defaultApi = typeof window !== 'undefined'
             ? (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
                 ? 'http://localhost:3001/api'
                 : `${window.location.origin}/api`)
             : '/api';
         const baseUrl = (import.meta.env.VITE_API_URL || defaultApi).replace(/\/api(\/v1)?\/?$/, '');
-        return `${baseUrl}${path}`;
+        if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?\//i.test(path)) {
+            return path.replace(/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i, baseUrl);
+        }
+        if (path.startsWith('http://') || path.startsWith('https://')) return path;
+        return `${baseUrl}/${path.replace(/^\/+/, '')}`;
     };
 
     const logoUrl = computed(() => {

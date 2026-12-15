@@ -16,6 +16,27 @@ router.get('/vapid-key', (req, res) => {
     res.json({ publicKey: key });
 });
 
+const ALLOWED_PUSH_HOST_SUFFIXES = [
+    '.googleapis.com',
+    '.push.services.mozilla.com',
+    '.notify.windows.com',
+    '.push.apple.com',
+    '.push.samsungosp.com'
+];
+
+const isAllowedPushEndpoint = (rawEndpoint) => {
+    if (typeof rawEndpoint !== 'string' || rawEndpoint.length > 2048) return false;
+    try {
+        const parsed = new URL(rawEndpoint);
+        if (parsed.protocol !== 'https:') return false;
+        if (parsed.port && parsed.port !== '443') return false;
+        const host = parsed.hostname.toLowerCase();
+        return ALLOWED_PUSH_HOST_SUFFIXES.some((suffix) => host === suffix.slice(1) || host.endsWith(suffix));
+    } catch {
+        return false;
+    }
+};
+
 /**
  * POST /api/push/subscribe — Enregistre une nouvelle subscription Push
  */
@@ -27,24 +48,33 @@ router.post('/subscribe', authenticateToken, async (req, res) => {
             return res.status(400).json({ error: 'Subscription invalide: endpoint et keys requis' });
         }
 
-        // Upsert: si le endpoint existe déjà, mettre à jour
-        const [subscription, created] = await PushSubscription.findOrCreate({
-            where: { endpoint },
-            defaults: {
+        if (!isAllowedPushEndpoint(endpoint)) {
+            return res.status(400).json({ error: 'Endpoint Web Push non autorisé (HTTPS fournisseur officiel requis)' });
+        }
+
+        // Vérifier l'existence sans permettre le détournement d'un endpoint d'un autre utilisateur
+        const existing = await PushSubscription.findOne({ where: { endpoint } });
+        if (existing && existing.user_id !== req.user.id) {
+            return res.status(403).json({ error: 'Cet endpoint appartient déjà à un autre utilisateur' });
+        }
+
+        let subscription;
+        let created = false;
+        if (!existing) {
+            subscription = await PushSubscription.create({
+                endpoint,
                 user_id: req.user.id,
                 keys_p256dh: keys.p256dh,
                 keys_auth: keys.auth,
                 user_agent: req.headers['user-agent'],
                 is_active: true
-            }
-        });
-
-        if (!created) {
-            // Mettre à jour si le endpoint existe déjà (resubscription)
-            await subscription.update({
-                user_id: req.user.id,
+            });
+            created = true;
+        } else {
+            subscription = await existing.update({
                 keys_p256dh: keys.p256dh,
                 keys_auth: keys.auth,
+                user_agent: req.headers['user-agent'],
                 is_active: true
             });
         }

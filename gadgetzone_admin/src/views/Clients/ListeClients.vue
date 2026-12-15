@@ -362,7 +362,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
-import { userService } from '@/services/api';
+import { userService, clientService } from '@/services/api';
 import { useUIStore } from '@/stores/ui';
 import { formatClientId } from '@/utils/formatters';
 
@@ -487,7 +487,7 @@ const deleteUser = async (id: number) => {
   });
   if (!confirmed) return;
   try {
-    await userService.delete(id);
+    await clientService.deleteClient(id);
     uiStore.addToast('Client supprimé avec succès', 'success');
     await loadUsers();
   } catch (err: any) {

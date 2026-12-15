@@ -101,7 +101,7 @@ export const settingsService = {
 
 export const disputeService = {
   getDisputes: async () => {
-    const response = await api.get('/disputes')
+    const response = await api.get('/disputes/me')
     return response.data
   },
   getSellerDisputes: async () => {
@@ -186,7 +186,10 @@ api.interceptors.response.use(
       const isAuthAction =
         requestUrl.includes('/auth/login') ||
         requestUrl.includes('/auth/verify-2fa') ||
-        requestUrl.includes('/auth/register')
+        requestUrl.includes('/auth/register') ||
+        requestUrl.includes('/auth/2fa/') ||
+        requestUrl.includes('/auth/change-password') ||
+        (requestUrl.includes('/auth/profile') && error.config?.method?.toLowerCase() === 'put')
 
       if (!isAuthAction) {
         localStorage.removeItem('customer_token')

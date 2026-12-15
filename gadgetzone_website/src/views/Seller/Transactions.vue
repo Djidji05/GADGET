@@ -156,7 +156,8 @@ const formatPrice = (price: number) => {
 
 const formatAmount = (tx: any) => {
     const amount = Number(tx.amount) || 0;
-    const sign = tx.type === 'cash_in' || tx.type === 'refund' || (tx.type === 'transfer' && tx.is_credit) || tx.type === 'payment' ? '+' : '-';
+    const isCredit = Boolean(tx.is_credit) || tx.type === 'deposit' || tx.type === 'cash_in' || tx.type === 'refund' || tx.type === 'payment';
+    const sign = isCredit ? '+' : '-';
     return `${sign}${formatPrice(amount)}`;
 };
 
@@ -306,8 +307,10 @@ const getTransactionCategory = (tx: any) => {
                     <div v-for="i in 2" :key="i" class="animate-pulse bg-gray-200/50 h-48 rounded-[32px] w-full"></div>
                 </div>
 
+                <!-- Mobile + Desktop Views (shared v-else-if so desktop table mounts) -->
+                <template v-else-if="filteredTransactions.length > 0">
                 <!-- Mobile View -->
-                <div v-else-if="groupedTransactions.length > 0" class="lg:hidden space-y-10">
+                <div class="lg:hidden space-y-10">
                     <div v-for="group in groupedTransactions" :key="group.date" class="space-y-5">
                         <h2 class="text-xs font-black text-gray-400 px-1 tracking-[0.2em] uppercase">{{ group.date }}</h2>
                         
@@ -370,7 +373,7 @@ const getTransactionCategory = (tx: any) => {
                 </div>
 
                 <!-- Desktop Table View -->
-                <div v-else-if="filteredTransactions.length > 0" class="hidden lg:block bg-white rounded-[32px] shadow-xl shadow-gray-200/40 border border-gray-100/80 overflow-hidden">
+                <div class="hidden lg:block bg-white rounded-[32px] shadow-xl shadow-gray-200/40 border border-gray-100/80 overflow-hidden">
                     <div class="overflow-x-auto">
                         <table class="w-full text-left border-collapse">
                             <thead>
@@ -426,6 +429,7 @@ const getTransactionCategory = (tx: any) => {
                         </table>
                     </div>
                 </div>
+                </template>
 
                 <!-- Empty State -->
                 <div v-else class="flex flex-col items-center justify-center py-24 text-center bg-white rounded-[40px] border border-dashed border-gray-200">

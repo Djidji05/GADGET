@@ -51,30 +51,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: null,
+      manifest: false,
       devOptions: {
         enabled: false
-      },
-      manifest: {
-        name: 'Panyem',
-        short_name: 'Panyem',
-        description: 'La meilleure marketplace e-commerce en Haïti',
-        theme_color: '#2563eb', // Blue
-        background_color: '#ffffff',
-        display: 'standalone',
-        start_url: '/',
-        icons: [
-          {
-            src: 'pwa-192x192.png',
-            sizes: '192x192',
-            type: 'image/png'
-          },
-          {
-            src: 'pwa-512x512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any maskable'
-          }
-        ]
       }
     }),
     // vueDevTools(),
@@ -112,16 +91,12 @@ export default defineConfig({
             if (id.includes('chart.js') || id.includes('vue-chartjs')) {
               return 'charts';
             }
-            if (id.includes('vue') || id.includes('pinia') || id.includes('vue-router') || id.includes('@vueuse') || id.includes('@unhead')) {
-              return 'vue-core';
+            if (id.includes('@fortawesome')) {
+              return 'icons';
             }
             if (id.includes('axios') || id.includes('vue-i18n')) {
               return 'vendor-utils';
             }
-            if (id.includes('@fortawesome')) {
-              return 'icons';
-            }
-            return 'vendor';
           }
         }
       }

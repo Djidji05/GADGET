@@ -41,16 +41,58 @@ router.post('/', authenticateToken, uploadLimiter, (req, res, next) => {
 }, async (req, res) => {
     const imageFiles = req.files && req.files['images'] ? req.files['images'] : [];
     const videoFiles = req.files && req.files['video'] ? req.files['video'] : [];
+    const allUploadedFiles = [...imageFiles, ...videoFiles];
+
+    const cleanupFiles = (files) => {
+        for (const f of files) {
+            if (f?.path && fs.existsSync(f.path)) {
+                try { fs.unlinkSync(f.path); } catch {}
+            }
+        }
+    };
+
+    const isValidVideoMagicBytes = (filePath) => {
+        try {
+            const fd = fs.openSync(filePath, 'r');
+            const buf = Buffer.alloc(16);
+            const bytesRead = fs.readSync(fd, buf, 0, 16, 0);
+            fs.closeSync(fd);
+            if (bytesRead < 8) return false;
+            // MP4 / QuickTime MOV: ISO BMFF box "ftyp" at offset 4
+            const isIsoBmff = buf.slice(4, 8).toString('ascii') === 'ftyp';
+            // WebM / Matroska: EBML magic 0x1A 0x45 0xDF 0xA3
+            const isWebm = buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3;
+            return isIsoBmff || isWebm;
+        } catch {
+            return false;
+        }
+    };
 
     if (imageFiles.length === 0 && videoFiles.length === 0) {
         return res.status(400).json({ error: 'Aucun fichier fourni ou format invalide.' });
     }
+
+    // Restreindre les uploads vidéo aux vendeurs et administrateurs
+    if (videoFiles.length > 0 && !['admin', 'gestionnaire', 'seller'].includes(req.user?.role)) {
+        cleanupFiles(allUploadedFiles);
+        return res.status(403).json({ error: 'Le téléversement de vidéos est réservé aux vendeurs et administrateurs.' });
+    }
+
+    const processedFiles = [];
 
     try {
         const useCloudinary = isCloudinaryConfigured();
         const backendUrl = process.env.BACKEND_URL || `http://localhost:${process.env.BACKEND_PORT || 3001}`;
 
         const uploadFileHelper = async (file, folder) => {
+            // Valider les magic bytes des vidéos avant de les conserver/envoyer
+            if (file.mimetype.startsWith('video/')) {
+                if (!isValidVideoMagicBytes(file.path)) {
+                    try { fs.unlinkSync(file.path); } catch {}
+                    throw new Error('Fichier vidéo invalide ou format non reconnu');
+                }
+            }
+
             // Valider et compresser les images avec Sharp en WebP (rejette les fichiers corrompus / faux MIME)
             if (file.mimetype.startsWith('image/')) {
                 try {
@@ -74,6 +116,8 @@ router.post('/', authenticateToken, uploadLimiter, (req, res, next) => {
                     throw new Error('Fichier image invalide ou corrompu');
                 }
             }
+
+            processedFiles.push(file);
 
             let cloudinaryUrl = null;
             if (useCloudinary) {
@@ -111,6 +155,8 @@ router.post('/', authenticateToken, uploadLimiter, (req, res, next) => {
             video: videoResult
         });
     } catch (error) {
+        cleanupFiles(allUploadedFiles);
+        cleanupFiles(processedFiles);
         console.error('[Upload Route] Hybrid Local Error:', error.message);
         const status = error.message?.includes('invalide') ? 400 : 500;
         res.status(status).json({ error: error.message || 'Erreur lors du traitement hybride local des fichiers.' });

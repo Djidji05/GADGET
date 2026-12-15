@@ -73,7 +73,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue';
+import { ref, onMounted, onUnmounted } from 'vue';
 import { useRouter } from 'vue-router';
 import { statsService } from '@/services/api';
 
@@ -147,14 +147,23 @@ const loadActions = async () => {
   }
 };
 
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+
 onMounted(() => {
   loadActions();
   // Optionnel: rafraîchissement automatique toutes les 2 minutes
-  setInterval(() => {
+  pollTimer = setInterval(() => {
     if (document.visibilityState === 'visible') {
       loadActions();
     }
   }, 120000);
+});
+
+onUnmounted(() => {
+  if (pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+  }
 });
 </script>
 

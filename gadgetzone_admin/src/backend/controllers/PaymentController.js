@@ -125,11 +125,11 @@ class PaymentController {
                 finalAmount = 100000;
             }
 
-            const redirectUrl = await this.paymentService.initiateMonCashPayment(orderId, finalAmount, userId, safeReturnUrl);
+            const redirectUrl = await this.paymentService.initiateMonCashPayment(orderId, finalAmount, userId, safeReturnUrl, req.user.role);
             res.json({ redirectUrl, amountProcessed: finalAmount });
         } catch (error) {
             console.error('❌ Controller Error [initMonCash]:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Erreur lors de l\'initialisation du paiement MonCash' : error.message });
         }
     };
 
@@ -198,11 +198,11 @@ class PaymentController {
                 return res.status(400).json({ error: 'Montant à payer invalide ou commande déjà soldée' });
             }
 
-            const redirectUrl = await this.paymentService.initiateStripePayment(orderId, authoritativeAmount, userId, safeReturnUrl);
+            const redirectUrl = await this.paymentService.initiateStripePayment(orderId, authoritativeAmount, userId, safeReturnUrl, req.user.role);
             res.json({ redirectUrl });
         } catch (error) {
             console.error('❌ Controller Error [initStripe]:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Erreur lors de l\'initialisation du paiement Stripe' : error.message });
         }
     };
 

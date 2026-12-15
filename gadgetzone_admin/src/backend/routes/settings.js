@@ -49,7 +49,8 @@ const DEFAULTS = {
         cod_enabled: 'true',
         stripe_enabled: 'false',
         stripe_publishable_key: '',
-        stripe_secret_key: ''
+        stripe_secret_key: '',
+        stripe_webhook_secret: ''
     }
 };
 

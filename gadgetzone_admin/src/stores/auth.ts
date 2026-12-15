@@ -28,9 +28,15 @@ export const useAuthStore = defineStore('auth', () => {
       // Axios returns data in response.data
       const data = response.data
 
+      // Gestion de la double authentification (2FA)
+      if (data?.require2FA) {
+        return { success: false, require2FA: true, email: data.email || credentials.email, message: data.message }
+      }
+
       // Vérifier le rôle de l'utilisateur
       const role = data.user?.role?.toLowerCase()
       if (!['admin', 'gestionnaire'].includes(role)) {
+        authService.logout()
         error.value = 'Identifiants invalides'
         return { success: false, error: error.value }
       }
@@ -49,6 +55,36 @@ export const useAuthStore = defineStore('auth', () => {
     } catch (err: unknown) {
       const errorResponse = err as { response?: { data?: { error?: string } } }
       error.value = errorResponse.response?.data?.error || 'Erreur lors de la connexion'
+      return { success: false, error: error.value }
+    } finally {
+      isLoading.value = false
+    }
+  }
+
+  const verify2FA = async (email: string, code: string) => {
+    try {
+      isLoading.value = true
+      error.value = null
+
+      const response = await authService.verify2FA({ email, code })
+      const data = response.data
+
+      const role = data.user?.role?.toLowerCase()
+      if (!['admin', 'gestionnaire'].includes(role)) {
+        authService.logout()
+        error.value = 'Accès réservé aux administrateurs et gestionnaires'
+        return { success: false, error: error.value }
+      }
+
+      token.value = data.token
+      user.value = data.user as any
+      authService.setUser(data.user, data.token)
+      inactivityTracker.start()
+
+      return { success: true, data }
+    } catch (err: unknown) {
+      const errorResponse = err as { response?: { data?: { error?: string } } }
+      error.value = errorResponse.response?.data?.error || 'Code 2FA invalide ou expiré'
       return { success: false, error: error.value }
     } finally {
       isLoading.value = false
@@ -217,6 +253,7 @@ export const useAuthStore = defineStore('auth', () => {
 
     // Actions
     login,
+    verify2FA,
     register,
     logout,
     updateProfile,

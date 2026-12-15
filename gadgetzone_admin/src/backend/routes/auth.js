@@ -332,7 +332,7 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
     res.status(500).json({
       error: 'Erreur serveur',
       message: error.message || 'Erreur lors de la connexion',
-      details: error.message
+      details: process.env.NODE_ENV === 'production' ? undefined : error.message
     });
   }
 });
@@ -343,16 +343,26 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
  */
 router.post('/verify-2fa', authLimiter, async (req, res) => {
   try {
-    const { email, code } = req.body;
+    const rawEmail = req.body?.email;
+    const code = req.body?.code;
+    const email = rawEmail ? String(rawEmail).trim().toLowerCase() : '';
+
+    if (!email || !code) {
+      return res.status(400).json({ error: 'Email et code requis' });
+    }
 
     const user = await User.findOne({ where: { email } });
-    if (!user) return res.status(404).json({ error: 'Utilisateur introuvable' });
+    if (!user) return res.status(401).json({ error: 'Code invalide' });
 
-    if (!user.two_factor_code || user.two_factor_code !== code) {
+    if (user.status && user.status !== 'Actif') {
+      return res.status(403).json({ error: 'Ce compte a été fermé ou suspendu.' });
+    }
+
+    if (!user.two_factor_code || !user.two_factor_expires || user.two_factor_code !== String(code).trim()) {
       return res.status(401).json({ error: 'Code invalide' });
     }
 
-    if (new Date() > user.two_factor_expires) {
+    if (new Date() > new Date(user.two_factor_expires)) {
       return res.status(401).json({ error: 'Code expiré' });
     }
 
@@ -455,7 +465,7 @@ router.post('/2fa/verify-enable', authenticateToken, async (req, res) => {
     const { code } = req.body;
     const user = await User.findByPk(req.user.id);
 
-    if (user.two_factor_code !== code || new Date() > user.two_factor_expires) {
+    if (!code || !user.two_factor_code || !user.two_factor_expires || user.two_factor_code !== String(code).trim() || new Date() > new Date(user.two_factor_expires)) {
       return res.status(401).json({ error: 'Code invalide ou expiré' });
     }
 
@@ -464,6 +474,7 @@ router.post('/2fa/verify-enable', authenticateToken, async (req, res) => {
       two_factor_code: null,
       two_factor_expires: null
     });
+    invalidateUserCache(user.id);
 
     res.json({ message: 'Double authentification activée avec succès.' });
   } catch (error) {
@@ -505,6 +516,10 @@ router.get('/profile', authenticateToken, async (req, res) => {
     const user = fullUser ? fullUser.toJSON() : (req.user.toJSON ? req.user.toJSON() : req.user);
     const hasPassword = Boolean(fullUser?.password);
     delete user.password;
+    delete user.resetPasswordToken;
+    delete user.resetPasswordExpires;
+    delete user.two_factor_code;
+    delete user.two_factor_expires;
     const [firstName, ...lastNameParts] = user.name ? user.name.split(' ') : ['', ''];
     const lastName = lastNameParts.join(' ');
 
@@ -597,7 +612,7 @@ router.put('/profile', authenticateToken, validateProfileUpdate, async (req, res
 
     // Récupérer l'utilisateur mis à jour
     const updatedUser = await User.findByPk(userId, {
-      attributes: { exclude: ['password'] }
+      attributes: { exclude: ['password', 'resetPasswordToken', 'resetPasswordExpires', 'two_factor_code', 'two_factor_expires'] }
     });
 
     const userObj = updatedUser.toJSON ? updatedUser.toJSON() : updatedUser;
@@ -656,6 +671,7 @@ router.post('/change-password', authenticateToken, validatePasswordChange, async
       { password: hashedNewPassword },
       { where: { id: userId } }
     );
+    invalidateUserCache(userId);
 
     res.json({
       message: 'Mot de passe changé avec succès'
@@ -876,8 +892,10 @@ router.post('/create-user', authenticateToken, requireSuperAdmin, async (req, re
  */
 router.get('/users/:id', authenticateToken, requireAdmin, async (req, res) => {
   try {
+    const { Store } = await import('../models/index.js');
     const user = await User.findByPk(req.params.id, {
-      attributes: { exclude: ['password'] }
+      include: [{ model: Store, as: 'store', attributes: ['id', 'name', 'logoUrl'], required: false }],
+      attributes: { exclude: ['password', 'resetPasswordToken', 'resetPasswordExpires', 'two_factor_code', 'two_factor_expires'] }
     });
 
     if (!user) {
@@ -996,14 +1014,34 @@ router.get(
     if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
       return res.redirect('/login?error=not_configured&message=' + encodeURIComponent('Google Auth non configuré'));
     }
-    passport.authenticate('google', { session: false }, (err, user, info) => {
+    passport.authenticate('google', { session: false }, async (err, user, info) => {
+      const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
       if (err) {
         console.error('❌ Google Auth Error:', err);
-        return res.redirect('/login?error=auth_failed&message=' + encodeURIComponent(err.message));
+        return res.redirect(`${frontendUrl}/login?error=auth_failed&message=` + encodeURIComponent(err.message));
       }
       if (!user) {
         console.error('❌ Google Auth Failed: No user returned', info);
-        return res.redirect('/login?error=auth_failed&reason=no_user');
+        return res.redirect(`${frontendUrl}/login?error=auth_failed&reason=no_user`);
+      }
+
+      if (user.status && user.status !== 'Actif') {
+        return res.redirect(`${frontendUrl}/login?error=account_disabled&message=` + encodeURIComponent('Ce compte a été fermé ou suspendu.'));
+      }
+
+      // Respecter la double authentification (2FA) si activée
+      if (user.two_factor_enabled) {
+        try {
+          const code2fa = crypto.randomInt(100000, 1000000).toString();
+          const expires = new Date(Date.now() + 10 * 60 * 1000);
+          await user.update({ two_factor_code: code2fa, two_factor_expires: expires });
+          const { emailTemplates } = await import('../services/emailService.js');
+          await sendEmail(user.email, emailTemplates.twoFactor(code2fa));
+          return res.redirect(`${frontendUrl}/login?require2FA=true&email=${encodeURIComponent(user.email)}`);
+        } catch (e) {
+          console.error('❌ Google 2FA Error:', e);
+          return res.redirect(`${frontendUrl}/login?error=auth_failed`);
+        }
       }
 
       // Successful authentication
@@ -1018,10 +1056,7 @@ router.get(
         { expiresIn: process.env.JWT_EXPIRES_IN || '24h' }
       );
 
-      // Redirect to frontend with token
-      const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-
-      // Set Cookie
+      // Set HttpOnly Cookie
       res.cookie('token', token, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
@@ -1030,7 +1065,13 @@ router.get(
         domain: process.env.COOKIE_DOMAIN
       });
 
-      res.redirect(`${frontendUrl}/auth/callback?token=${token}`);
+      // Utiliser un code à usage unique au lieu d'exposer le JWT dans l'URL
+      const oauthCode = crypto.randomBytes(32).toString('hex');
+      const expiresAt = Date.now() + 60000;
+      oneTimeCodes.set(oauthCode, { userId: user.id, token, expiresAt });
+      setTimeout(() => oneTimeCodes.delete(oauthCode), 60000).unref?.();
+
+      res.redirect(`${frontendUrl}/auth/callback?code=${oauthCode}`);
     })(req, res, next);
   }
 );
@@ -1050,32 +1091,57 @@ router.get('/facebook', (req, res, next) => {
 
 router.get(
   '/facebook/callback',
-  passport.authenticate('facebook', { session: false, failureRedirect: '/login?error=facebook_failed' }),
-  (req, res) => {
-    const user = req.user;
-    const token = jwt.sign(
-      {
-        userId: user.id,
-        email: user.email,
-        role: user.role,
-        lastActivity: Date.now()
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '24h' }
-    );
+  (req, res, next) => {
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
+    passport.authenticate('facebook', { session: false }, async (err, user) => {
+      if (err || !user) {
+        return res.redirect(`${frontendUrl}/login?error=facebook_failed&message=` + encodeURIComponent(err?.message || 'Connexion Facebook échouée'));
+      }
 
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+      if (user.status && user.status !== 'Actif') {
+        return res.redirect(`${frontendUrl}/login?error=account_disabled&message=` + encodeURIComponent('Ce compte a été fermé ou suspendu.'));
+      }
 
-    // Set Cookie
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000, // 24h
-      domain: process.env.COOKIE_DOMAIN
-    });
+      if (user.two_factor_enabled) {
+        try {
+          const code2fa = crypto.randomInt(100000, 1000000).toString();
+          const expires = new Date(Date.now() + 10 * 60 * 1000);
+          await user.update({ two_factor_code: code2fa, two_factor_expires: expires });
+          const { emailTemplates } = await import('../services/emailService.js');
+          await sendEmail(user.email, emailTemplates.twoFactor(code2fa));
+          return res.redirect(`${frontendUrl}/login?require2FA=true&email=${encodeURIComponent(user.email)}`);
+        } catch (e) {
+          console.error('❌ Facebook 2FA Error:', e);
+          return res.redirect(`${frontendUrl}/login?error=facebook_failed`);
+        }
+      }
 
-    res.redirect(`${frontendUrl}/auth/callback?token=${token}`);
+      const token = jwt.sign(
+        {
+          userId: user.id,
+          email: user.email,
+          role: user.role,
+          lastActivity: Date.now()
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: process.env.JWT_EXPIRES_IN || '24h' }
+      );
+
+      res.cookie('token', token, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 24 * 60 * 60 * 1000,
+        domain: process.env.COOKIE_DOMAIN
+      });
+
+      const oauthCode = crypto.randomBytes(32).toString('hex');
+      const expiresAt = Date.now() + 60000;
+      oneTimeCodes.set(oauthCode, { userId: user.id, token, expiresAt });
+      setTimeout(() => oneTimeCodes.delete(oauthCode), 60000).unref?.();
+
+      res.redirect(`${frontendUrl}/auth/callback?code=${oauthCode}`);
+    })(req, res, next);
   }
 );
 
@@ -1085,7 +1151,12 @@ router.get(
  */
 router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
   try {
-    const { email } = req.body;
+    const email = req.body?.email ? String(req.body.email).trim().toLowerCase() : '';
+    if (!email) {
+      return res.json({
+        message: 'Si un compte existe avec cet email, vous recevrez un lien de réinitialisation.'
+      });
+    }
 
     const user = await User.findOne({ where: { email } });
 
@@ -1231,7 +1302,7 @@ router.post('/one-time-code', authenticateToken, async (req, res) => {
  * POST /api/auth/exchange-one-time-code
  * Échange un code d'authentification à usage unique contre le vrai token JWT
  */
-router.post('/exchange-one-time-code', async (req, res) => {
+router.post('/exchange-one-time-code', authLimiter, async (req, res) => {
   try {
     const { code } = req.body;
     if (!code) {
@@ -1254,6 +1325,9 @@ router.post('/exchange-one-time-code', async (req, res) => {
     const user = await User.findByPk(data.userId);
     if (!user) {
       return res.status(404).json({ error: 'Utilisateur introuvable' });
+    }
+    if (user.status && user.status !== 'Actif') {
+      return res.status(403).json({ error: 'Ce compte a été fermé ou suspendu.' });
     }
 
     // Préparer les infos de réponse (sans mot de passe)

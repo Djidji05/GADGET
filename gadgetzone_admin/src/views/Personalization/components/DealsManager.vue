@@ -538,7 +538,6 @@ const saveConfig = async () => {
 
     await PersonalizationService.updateSectionConfig('deals_to_discover', cleanConfig);
     await loadConfig(); // Reload to get fresh computed data (especially for auto mode)
-    await api.post('/personalization/sections/deals', config.value);
     uiStore.addToast('Configuration enregistrée avec succès', 'success');
   } catch (error: any) {
     console.error('Failed to save config', error);

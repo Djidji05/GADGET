@@ -70,22 +70,22 @@ self.addEventListener('push', (event) => {
     
     const options = {
       body: data.body || '',
-      icon: data.icon || '/icons/icon-192x192.png',
-      badge: data.badge || '/icons/badge-72x72.png',
+      icon: data.icon || '/pwa-192x192.png',
+      badge: data.badge || '/pwa-192x192.png',
       vibrate: [100, 50, 100],
       data: data.data || { url: '/' },
       actions: [
         { action: 'open', title: 'Voir' },
         { action: 'dismiss', title: 'Fermer' }
       ],
-      tag: data.data?.type || 'htfasil-notification',
+      tag: data.data?.type || 'panyem-notification',
       renotify: true,
       requireInteraction: false,
       timestamp: data.timestamp || Date.now()
     }
 
     event.waitUntil(
-      self.registration.showNotification(data.title || 'HTFasil', options)
+      self.registration.showNotification(data.title || 'Panyem', options)
     )
   } catch (err) {
     console.error('Push notification error:', err)

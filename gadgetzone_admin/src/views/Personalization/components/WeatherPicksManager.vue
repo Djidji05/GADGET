@@ -551,7 +551,6 @@ const saveConfig = async () => {
 
     await PersonalizationService.updateSectionConfig('weather_picks', cleanConfig);
     await loadConfig();
-    await api.post('/personalization/sections/weather_picks', config.value);
     uiStore.addToast('Configuration enregistrée avec succès', 'success');
   } catch (error: any) {
     console.error('Failed to save config', error);

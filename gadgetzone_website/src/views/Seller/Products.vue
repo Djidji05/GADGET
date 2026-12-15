@@ -212,7 +212,7 @@ const handleDelete = async (id: number) => {
         cancelText: 'Annuler',
         onConfirm: async () => {
             try {
-                await api.delete(`/vendors/me/products/${id}`);
+                await api.delete(`/products/${id}`);
                 fetchProducts(productPagination.value.page);
                 uiStore.showToast("Produit supprimé avec succès", "success");
             } catch (e) {

@@ -187,8 +187,11 @@ const handleLogin = async () => {
       return
     }
 
-    const redirect = route.query.redirect as string
-    router.push(redirect || '/')
+    const rawRedirect = route.query.redirect as string
+    const safeRedirect = typeof rawRedirect === 'string' && /^\/(?!\/)/.test(rawRedirect) && !rawRedirect.startsWith('/login')
+      ? rawRedirect
+      : '/'
+    router.push(safeRedirect)
   } catch (err: any) {
     error.value = err.response?.data?.message || 'Échec de la connexion'
   } finally {
@@ -202,8 +205,11 @@ const handle2FAVerify = async () => {
     error.value = ''
     await authStore.verify2FA(form.value.email, faCode.value)
     
-    const redirect = route.query.redirect as string
-    router.push(redirect || '/')
+    const rawRedirect = route.query.redirect as string
+    const safeRedirect = typeof rawRedirect === 'string' && /^\/(?!\/)/.test(rawRedirect) && !rawRedirect.startsWith('/login')
+      ? rawRedirect
+      : '/'
+    router.push(safeRedirect)
   } catch (err: any) {
     error.value = err.response?.data?.error || 'Code invalide'
   } finally {

@@ -1,15 +1,52 @@
 import express from 'express';
+import rateLimit from 'express-rate-limit';
 import { Boost, Product, sequelize } from '../models/index.js';
 
 const router = express.Router();
+
+const boostTrackLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    standardHeaders: true,
+    legacyHeaders: false,
+    message: { error: 'Trop de requêtes de suivi publicitaire.' }
+});
+
+// Déduplication bornée par (boostId, IP, action) pour bloquer l'épuisement de budget (ad-fraud)
+const recentEvents = new Map();
+const MAX_TRACK_ENTRIES = 10000;
+const IMPRESSION_TTL_MS = 5 * 60 * 1000;
+const CLICK_TTL_MS = 15 * 60 * 1000;
+
+const isDuplicateBoostEvent = (boostId, ip, action, ttlMs) => {
+    const now = Date.now();
+    const key = `${action}:${boostId}:${ip || 'unknown'}`;
+    const expiresAt = recentEvents.get(key);
+    if (expiresAt && expiresAt > now) {
+        return true;
+    }
+    if (recentEvents.size >= MAX_TRACK_ENTRIES) {
+        for (const [k, exp] of recentEvents.entries()) {
+            if (exp <= now || recentEvents.size >= MAX_TRACK_ENTRIES) {
+                recentEvents.delete(k);
+                if (recentEvents.size < MAX_TRACK_ENTRIES * 0.9) break;
+            }
+        }
+    }
+    recentEvents.set(key, now + ttlMs);
+    return false;
+};
 
 /**
  * POST /api/boosts/:id/impression
  * Enregistrer une impression (affichage) sur un produit sponsorisé
  */
-router.post('/:id/impression', async (req, res) => {
+router.post('/:id/impression', boostTrackLimiter, async (req, res) => {
     try {
         const { id } = req.params;
+        if (isDuplicateBoostEvent(id, req.ip, 'impression', IMPRESSION_TTL_MS)) {
+            return res.json({ success: true, deduplicated: true });
+        }
         
         await sequelize.transaction(async (t) => {
             const boost = await Boost.findByPk(id, {
@@ -56,9 +93,12 @@ router.post('/:id/impression', async (req, res) => {
  * POST /api/boosts/:id/click
  * Enregistrer un clic sur un produit sponsorisé
  */
-router.post('/:id/click', async (req, res) => {
+router.post('/:id/click', boostTrackLimiter, async (req, res) => {
     try {
         const { id } = req.params;
+        if (isDuplicateBoostEvent(id, req.ip, 'click', CLICK_TTL_MS)) {
+            return res.json({ success: true, deduplicated: true });
+        }
 
         await sequelize.transaction(async (t) => {
             const boost = await Boost.findByPk(id, {

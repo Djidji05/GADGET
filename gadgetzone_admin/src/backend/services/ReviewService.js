@@ -23,8 +23,9 @@ class ReviewService {
         const productId = reviewData.productId || reviewData.product_id;
         const { rating, comment, images } = reviewData;
 
-        if (!productId || !rating) {
-            throw new Error('Produit et note requis');
+        const parsedRating = Number(rating);
+        if (!productId || !Number.isInteger(parsedRating) || parsedRating < 1 || parsedRating > 5) {
+            throw new Error('Produit requis et note entière comprise entre 1 et 5.');
         }
 
         const productRepo = new ProductRepository();

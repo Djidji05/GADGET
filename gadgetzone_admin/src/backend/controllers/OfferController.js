@@ -7,8 +7,26 @@ class OfferController {
 
     createOffer = async (req, res) => {
         try {
+            if (!req.store) {
+                return res.status(400).json({ error: 'Aucune boutique associée à ce compte.' });
+            }
+            const { productId, price, stock, condition, description, shipping_cost, delivery_time } = req.body;
+            const parsedPrice = Number(price);
+            const parsedStock = Number(stock);
+            if (!productId || !Number.isFinite(parsedPrice) || parsedPrice <= 0) {
+                return res.status(400).json({ error: 'Produit et prix positif requis.' });
+            }
+            if (!Number.isInteger(parsedStock) || parsedStock < 0) {
+                return res.status(400).json({ error: 'Stock entier non négatif requis.' });
+            }
             const data = {
-                ...req.body,
+                productId,
+                price: parsedPrice,
+                stock: parsedStock,
+                condition: condition || 'new',
+                description: description || null,
+                shipping_cost: shipping_cost !== undefined ? Math.max(0, Number(shipping_cost) || 0) : 0,
+                delivery_time: delivery_time || null,
                 storeId: req.store.id // Ensure it's the seller's store
             };
 

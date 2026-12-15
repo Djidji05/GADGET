@@ -82,6 +82,9 @@ router.get('/me', authenticateToken, async (req, res) => {
  */
 router.get('/seller', authenticateToken, isSeller, checkStoreActive, async (req, res) => {
     try {
+        if (!req.store) {
+            return res.json([]);
+        }
         const storeId = req.store.id;
 
         const disputes = await Dispute.findAll({
@@ -146,8 +149,8 @@ router.get('/:id', authenticateToken, async (req, res) => {
 
         if (!dispute) return res.status(404).json({ error: 'Litige non trouvé' });
 
-        // Seul l'admin, l'auteur du litige ou le vendeur concerné peut voir les détails
-        let isAuthorized = dispute.user_id === req.user.id || req.user.role === 'admin';
+        // Seul l'admin/gestionnaire, l'auteur du litige ou le vendeur concerné peut voir les détails
+        let isAuthorized = dispute.user_id === req.user.id || ['admin', 'gestionnaire'].includes(req.user.role);
 
         if (!isAuthorized && req.user.role === 'seller') {
             const store = await Store.findOne({ where: { userId: req.user.id } });
@@ -188,8 +191,8 @@ router.post('/:id/messages', authenticateToken, async (req, res) => {
         const dispute = await Dispute.findByPk(dispute_id);
         if (!dispute) return res.status(404).json({ error: 'Litige non trouvé' });
 
-        // Vérifier accès (Admin, Client ou Vendeur concerné)
-        let isAuthorized = dispute.user_id === sender_id || req.user.role === 'admin';
+        // Vérifier accès (Admin, Gestionnaire, Client ou Vendeur concerné)
+        let isAuthorized = dispute.user_id === sender_id || ['admin', 'gestionnaire'].includes(req.user.role);
 
         if (!isAuthorized && req.user.role === 'seller') {
             const { Store } = await import('../models/index.js');
