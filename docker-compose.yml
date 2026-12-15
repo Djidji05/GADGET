@@ -48,10 +48,11 @@ services:
     networks:
       - gadget_network
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://localhost:7700/health || exit 1"]
-      interval: 15s
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7700/health"]
+      interval: 10s
       timeout: 5s
       retries: 5
+      start_period: 10s
 
   # Backend API + Admin UI (manage.panyem.com)
   backend:
