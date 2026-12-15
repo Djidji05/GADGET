@@ -109,10 +109,14 @@ export const delCache = async (key) => {
 export const delCacheByPattern = async (pattern) => {
     if (!isRedisReady()) return;
     try {
-        const keys = await redisClient.keys(pattern);
-        if (keys.length > 0) {
-            await redisClient.del(...keys);
-        }
+        let cursor = '0';
+        do {
+            const [nextCursor, keys] = await redisClient.scan(cursor, 'MATCH', pattern, 'COUNT', 100);
+            cursor = nextCursor;
+            if (keys.length > 0) {
+                await redisClient.del(...keys);
+            }
+        } while (cursor !== '0');
     } catch (error) {
         console.error(`❌ Redis DelPattern Error [${pattern}]:`, error.message);
     }

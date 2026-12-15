@@ -155,14 +155,13 @@ export const runMaintenance = async (req, res) => {
         let cleanedLogs = 0;
         
         try {
-            // Nettoyage via des requêtes brutes pour éviter tout problème d'import
-            const [deletedNotifs] = await sequelize.query(`
+            const [, notifMeta] = await sequelize.query(`
                 DELETE FROM notifications 
-                WHERE is_read = true AND created_at < :date
+                WHERE status = 'read' AND created_at < :date
             `, {
                 replacements: { date: thirtyDaysAgo }
             });
-            cleanedLogs += deletedNotifs.rowCount || 0;
+            cleanedLogs += notifMeta?.rowCount || 0;
         } catch(e) {
             console.error('Erreur nettoyage notifications:', e);
         }
@@ -172,13 +171,13 @@ export const runMaintenance = async (req, res) => {
             const sixtyDaysAgo = new Date();
             sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
             
-            const [deletedCarts] = await sequelize.query(`
+            const [, cartMeta] = await sequelize.query(`
                 DELETE FROM carts 
-                WHERE updated_at < :date
+                WHERE "updatedAt" < :date
             `, {
                 replacements: { date: sixtyDaysAgo }
             });
-            cleanedLogs += deletedCarts.rowCount || 0;
+            cleanedLogs += cartMeta?.rowCount || 0;
         } catch(e) {
             console.error('Erreur nettoyage carts:', e);
         }

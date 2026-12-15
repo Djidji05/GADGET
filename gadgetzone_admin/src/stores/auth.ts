@@ -167,37 +167,39 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  // Initialiser l'auth au chargement du store
+  // Initialiser l'auth au chargement du store (avec déduplication des appels concurrents)
+  let initPromise: Promise<void> | null = null
+
   const init = async () => {
     if (isReady.value) return
-    
-    // Force reset loading and error states on initialization
-    isLoading.value = false
-    clearError()
+    if (initPromise) return initPromise
 
-    const isAuth = checkAuth()
+    initPromise = (async () => {
+      isLoading.value = false
+      clearError()
 
-    // Si authentifié, valider le jeton avec le backend
-    if (isAuth) {
-      console.log('🔍 Validating existing session on init...')
-      try {
-        const result = await refreshProfile()
-        if (!result.success) {
-          console.warn('⚠️ Stale session detected during init, cleaning up.')
+      const isAuth = checkAuth()
+
+      if (isAuth) {
+        try {
+          const result = await refreshProfile()
+          if (!result.success) {
+            logout()
+          } else {
+            inactivityTracker.start()
+          }
+        } catch {
           logout()
-        } else {
-          console.log('✅ Session validated.')
-          inactivityTracker.start()
         }
-      } catch (err) {
-        console.error('❌ Session validation failed:', err)
-        logout()
       }
-    }
 
-    // Attendre un tick pour s'assurer que l'état est stabilisé
-    await nextTick()
-    isReady.value = true
+      await nextTick()
+      isReady.value = true
+    })().finally(() => {
+      initPromise = null
+    })
+
+    return initPromise
   }
 
   return {

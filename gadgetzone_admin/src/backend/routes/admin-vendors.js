@@ -145,9 +145,11 @@ router.put('/applications/:id/approve', authenticateToken, requireAdmin, async (
         }
         await store.save();
 
-        // Update user role to seller
-        user.role = 'seller';
-        await user.save();
+        // Update user role to seller (do not downgrade existing admins)
+        if (user.role !== 'admin') {
+            user.role = 'seller';
+            await user.save();
+        }
 
         // Notify vendor
         await createNotification(
@@ -378,6 +380,32 @@ router.put('/applications/:id/reactivate', authenticateToken, requireAdmin, asyn
             error: 'Server error',
             message: error.message || 'Erreur lors de la réactivation'
         });
+    }
+});
+
+/**
+ * PUT /api/admin/vendors/:id/commission
+ * Update a store's custom commission rate
+ * Access: Admin only
+ */
+router.put('/:id/commission', authenticateToken, requireAdmin, async (req, res) => {
+    try {
+        const { id } = req.params;
+        const rate = Number(req.body.commission_rate);
+        if (!Number.isFinite(rate) || rate < 0 || rate > 100) {
+            return res.status(400).json({ error: 'Taux de commission invalide (0 - 100%)' });
+        }
+
+        const store = await Store.findByPk(id);
+        if (!store) {
+            return res.status(404).json({ error: 'Boutique non trouvée' });
+        }
+
+        await store.update({ commission_rate: rate, updated_at: new Date() });
+        res.json({ message: 'Commission mise à jour avec succès', commission_rate: store.commission_rate });
+    } catch (error) {
+        console.error('Update vendor commission error:', error);
+        res.status(500).json({ error: 'Erreur lors de la mise à jour de la commission' });
     }
 });
 

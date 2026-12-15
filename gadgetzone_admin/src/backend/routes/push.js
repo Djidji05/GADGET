@@ -1,5 +1,5 @@
 import express from 'express';
-import { authenticateToken } from '../middleware/auth.js';
+import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import { PushSubscription } from '../models/index.js';
 import webPushService from '../services/webPushService.js';
 
@@ -85,7 +85,10 @@ router.post('/unsubscribe', authenticateToken, async (req, res) => {
 /**
  * POST /api/push/test — Envoie une notification test à l'utilisateur connecté (dev only)
  */
-router.post('/test', authenticateToken, async (req, res) => {
+router.post('/test', authenticateToken, requireAdmin, async (req, res) => {
+    if (process.env.NODE_ENV === 'production') {
+        return res.status(403).json({ error: 'Endpoint de test désactivé en production' });
+    }
     try {
         const sent = await webPushService.sendToUser(
             req.user.id,

@@ -507,7 +507,7 @@ const translateNav = (name: string) => {
 };
 
 const menuGroups = computed(() => {
-  const role = authStore.userRole || authStore.user?.role;
+  const role = (authStore.userRole || authStore.user?.role || '').toLowerCase();
   
   // Filter groups
   const filteredGroups = allMenuGroups.filter(group => {
@@ -546,12 +546,13 @@ const menuGroups = computed(() => {
         };
       }
       
-      // Badges for admin
+      // Badges for admin (compute locally without mutating static allMenuGroups)
+      let itemBadge = 0;
       if (role !== 'seller') {
         if (item.name === 'Clients' || item.name === 'Utilisateurs') {
-          item.badge = notificationStats.value.newClientsCount;
+          itemBadge = notificationStats.value.newClientsCount;
         } else if (item.name === 'Messages') {
-          item.badge = notificationStats.value.unreadMessagesCount;
+          itemBadge = notificationStats.value.unreadMessagesCount;
         }
       }
       
@@ -591,7 +592,7 @@ const menuGroups = computed(() => {
         ...item,
         name: translatedName,
         subItems: translatedSubItems,
-        badge: (item.badge || 0) + totalSubItemBadges
+        badge: itemBadge + totalSubItemBadges
       };
     });
 

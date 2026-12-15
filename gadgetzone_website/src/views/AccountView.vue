@@ -370,7 +370,7 @@
                 </button>
              </div>
              <div v-else class="space-y-4">
-                <p class="text-sm text-gray-600 dark:text-gray-400" v-html="$t('account.two_fa_code_sent', { email: authStore.customer?.email })"></p>
+                <p class="text-sm text-gray-600 dark:text-gray-400" v-html="sanitizeHtml($t('account.two_fa_code_sent', { email: authStore.customer?.email }))"></p>
                 <Input v-model="faCode" :placeholder="$t('account.two_fa_placeholder')" maxlength="6" class="text-center text-2xl tracking-widest" />
                 <button @click="confirmEnable2FA" :disabled="!faCode || authStore.isLoading" class="bg-green-600 text-white px-6 py-2 rounded-lg hover:bg-green-700 w-full uppercase font-bold">
                    {{ authStore.isLoading ? $t('account.two_fa_verifying') : $t('account.two_fa_enable_btn') }}
@@ -536,6 +536,7 @@ import { useUiStore } from '@/stores/ui'
 import { ordersService } from '@/services/orders'
 import Modal from '@/components/ui/Modal.vue'
 import Input from '@/components/ui/Input.vue'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 const router = useRouter()
 const { t } = useI18n()

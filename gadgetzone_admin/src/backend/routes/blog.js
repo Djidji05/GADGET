@@ -1,13 +1,15 @@
 import express from 'express';
 import BlogPost from '../models/BlogPost.js';
-import { authenticateToken, requireAdmin } from '../middleware/auth.js';
+import { authenticateToken, requireAdmin, optionalAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
 // Get all blog posts with stats
-router.get('/', async (req, res) => {
+router.get('/', optionalAuth, async (req, res) => {
     try {
+        const isAdmin = req.user && ['admin', 'gestionnaire'].includes(req.user.role);
         const posts = await BlogPost.findAll({
+            where: isAdmin ? {} : { status: 'published' },
             order: [['createdAt', 'DESC']]
         });
 
@@ -26,11 +28,12 @@ router.get('/', async (req, res) => {
 });
 
 // Get single post
-router.get('/:id', async (req, res) => {
+router.get('/:id', optionalAuth, async (req, res) => {
     try {
+        const isAdmin = req.user && ['admin', 'gestionnaire'].includes(req.user.role);
         const post = await BlogPost.findByPk(req.params.id);
 
-        if (!post) {
+        if (!post || (!isAdmin && post.status !== 'published')) {
             return res.status(404).json({ message: 'Article non trouvé' });
         }
 

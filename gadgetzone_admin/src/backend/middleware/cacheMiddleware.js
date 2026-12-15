@@ -6,11 +6,17 @@ import { getCache, setCache, delCache, delCacheByPattern } from '../config/redis
  */
 
 const memoryCache = new Map();
+const MAX_MEMORY_CACHE_ENTRIES = 500;
 
 export const cacheMiddleware = (durationInMinutes = 5) => {
     return async (req, res, next) => {
         // Only cache GET requests
         if (req.method !== 'GET') {
+            return next();
+        }
+
+        // Bypass cache for authenticated requests to prevent cross-role cache poisoning (e.g. admin vs public)
+        if (req.headers['authorization'] || req.cookies?.token) {
             return next();
         }
 
@@ -53,6 +59,11 @@ export const cacheMiddleware = (durationInMinutes = 5) => {
                 if (res.statusCode === 200 && data) {
                     const expiresAt = Date.now() + durationInMinutes * 60 * 1000;
 
+                    // Cap in-memory cache size to prevent unbounded memory growth
+                    if (memoryCache.size >= MAX_MEMORY_CACHE_ENTRIES) {
+                        const oldestKey = memoryCache.keys().next().value;
+                        if (oldestKey !== undefined) memoryCache.delete(oldestKey);
+                    }
                     // Save to In-Memory
                     memoryCache.set(key, {
                         data: data,

@@ -804,6 +804,24 @@ const startMobileBannerAutoSlide = () => {
   }
 }
 
+const handleAnchorClick = (e: Event) => {
+  const target = e.target as HTMLAnchorElement
+  if (target.hash) {
+    e.preventDefault()
+    const element = document.querySelector(target.hash)
+    if (element) {
+      const offset = 160 // Navbar height
+      const elementPosition = element.getBoundingClientRect().top + window.pageYOffset
+      const offsetPosition = elementPosition - offset
+
+      window.scrollTo({
+        top: offsetPosition,
+        behavior: 'smooth',
+      })
+    }
+  }
+}
+
 // Load data
 onMounted(async () => {
   try {
@@ -825,25 +843,6 @@ onMounted(async () => {
 
     // Initial scroll check
     handleScroll()
-
-    // Smooth scroll for anchor links
-    const handleAnchorClick = (e: Event) => {
-      const target = e.target as HTMLAnchorElement
-      if (target.hash) {
-        e.preventDefault()
-        const element = document.querySelector(target.hash)
-        if (element) {
-          const offset = 160 // Navbar height
-          const elementPosition = element.getBoundingClientRect().top + window.pageYOffset
-          const offsetPosition = elementPosition - offset
-
-          window.scrollTo({
-            top: offsetPosition,
-            behavior: 'smooth',
-          })
-        }
-      }
-    }
 
     // Add click listeners to anchor links
     document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
@@ -885,6 +884,9 @@ onMounted(async () => {
 // Cleanup scroll listener and interval
 onUnmounted(() => {
   window.removeEventListener('scroll', handleScroll)
+  document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
+    anchor.removeEventListener('click', handleAnchorClick)
+  })
   if (bannerInterval) clearInterval(bannerInterval)
   if (mobileBannerInterval) clearInterval(mobileBannerInterval)
 })

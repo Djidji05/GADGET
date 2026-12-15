@@ -2,7 +2,7 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { resolve } from 'path'
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [vue()],
   resolve: {
     alias: {
@@ -18,15 +18,23 @@ export default defineConfig({
       overlay: false
     }
   },
+  esbuild: {
+    drop: mode === 'production' ? ['debugger'] : []
+  },
   build: {
     outDir: 'dist',
-    sourcemap: true,
+    sourcemap: false,
     chunkSizeWarningLimit: 800,
     rollupOptions: {
       output: {
         manualChunks(id) {
           if (id.includes('node_modules')) {
-            if (id.includes('vue') || id.includes('vue-router') || id.includes('pinia')) {
+            if (
+              id.includes('/node_modules/vue/') ||
+              id.includes('/node_modules/@vue/') ||
+              id.includes('/node_modules/vue-router/') ||
+              id.includes('/node_modules/pinia/')
+            ) {
               return 'vue-core';
             }
             if (id.includes('apexcharts') || id.includes('chart.js') || id.includes('jsvectormap')) {
@@ -47,4 +55,4 @@ export default defineConfig({
       }
     }
   },
-})
+}))

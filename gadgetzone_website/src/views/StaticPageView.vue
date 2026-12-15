@@ -26,7 +26,7 @@
       <!-- Content -->
       <div v-else class="bg-white rounded-2xl shadow-sm p-8 md:p-12">
         <h1 class="text-4xl font-bold text-gray-900 mb-8 text-center">{{ page.title }}</h1>
-        <div class="content-body" v-html="page.content"></div>
+        <div class="content-body" v-html="sanitizeHtml(page.content)"></div>
       </div>
     </div>
   </div>
@@ -36,6 +36,7 @@
 import { ref, onMounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { pagesService } from '@/services/api'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 const route = useRoute()
 const isLoading = ref(true)

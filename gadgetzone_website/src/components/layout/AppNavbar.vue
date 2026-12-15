@@ -1045,7 +1045,8 @@ const isSeller = computed(() => {
 const adminPortalUrl = computed(() => {
   if (import.meta.env.VITE_ADMIN_URL) return import.meta.env.VITE_ADMIN_URL
   if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1') {
-    return `${window.location.protocol}//manage.${window.location.hostname}`
+    const cleanHost = window.location.hostname.replace(/^www\./, '')
+    return `${window.location.protocol}//manage.${cleanHost}`
   }
   return 'http://localhost:5174'
 })

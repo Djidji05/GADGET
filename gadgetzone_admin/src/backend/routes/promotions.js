@@ -1,6 +1,6 @@
 import express from 'express';
 import promotionController from '../controllers/PromotionController.js';
-import { authenticateToken, requireAdmin } from '../middleware/auth.js';
+import { authenticateToken, requireAdmin, optionalAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -12,7 +12,7 @@ router.get('/banners', promotionController.getBanners);
 /**
  * GET /api/promotions
  */
-router.get('/', promotionController.getAll);
+router.get('/', optionalAuth, promotionController.getAll);
 
 /**
  * POST /api/promotions

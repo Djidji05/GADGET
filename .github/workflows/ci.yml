@@ -7,13 +7,13 @@ on:
     branches: [ main, master ]
 
 jobs:
-  test-backend:
-    name: Backend Lint and Test
+  test-backend-and-admin:
+    name: Backend & Admin Checks
     runs-on: ubuntu-latest
 
     services:
       postgres:
-        image: postgres:16
+        image: postgres:15-alpine
         env:
           POSTGRES_DB: gadgetzone
           POSTGRES_USER: postgres
@@ -41,12 +41,15 @@ jobs:
         run: npm ci
         working-directory: gadgetzone_admin
 
-      - name: Run Linter
-        run: npm run lint
+      - name: Type-check Admin Frontend
+        run: npm run type-check
         working-directory: gadgetzone_admin
-        continue-on-error: true
 
-      - name: Run Tests
+      - name: Build Admin Frontend
+        run: npm run build-only
+        working-directory: gadgetzone_admin
+
+      - name: Run Backend Tests
         run: npm test
         working-directory: gadgetzone_admin
         env:
@@ -58,3 +61,30 @@ jobs:
           DB_PASSWORD: postgres_password
           JWT_SECRET: testsecret
           JWT_EXPIRES_IN: 24h
+
+  check-website:
+    name: Client Website Checks
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Use Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+          cache-dependency-path: gadgetzone_website/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: gadgetzone_website
+
+      - name: Type-check Website
+        run: npm run type-check
+        working-directory: gadgetzone_website
+
+      - name: Build Website
+        run: npm run build-only
+        working-directory: gadgetzone_website

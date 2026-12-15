@@ -54,33 +54,41 @@ cd /var/www/panyem
 # Si le projet est sur Git :
 git clone <VOTRE_REPO_GIT_URL> .
 
-# Assurer l'existence du dossier des téléversements d'images
+# Assurer l'existence du dossier des téléversements d'images avec permissions restreintes
 mkdir -p uploads
-chmod 777 uploads
+chown -R 1000:1000 uploads
+chmod 750 uploads
 ```
 
 ---
 
 ### ÉTAPE 3 : Création du Fichier d'Environnement `.env`
 
-Crée le fichier `.env` à la racine du projet (`/var/www/panyem/.env`) :
+Crée le fichier `.env` à la racine du projet (`/var/www/panyem/.env`) avec des secrets générés aléatoirement :
 
 ```bash
-cat << 'EOF' > /var/www/panyem/.env
+DB_PASS=$(openssl rand -hex 24)
+MEILI_KEY=$(openssl rand -hex 32)
+JWT_KEY=$(openssl rand -hex 48)
+REDIS_PASS=$(openssl rand -hex 24)
+
+cat << EOF > /var/www/panyem/.env
 # --- BASE DE DONNÉES ---
 DB_USER=postgres
-DB_PASSWORD=Panyem_Secure_Db_Pass_2026!
+DB_PASSWORD=${DB_PASS}
 DB_NAME=htfasil
 
 # --- MOTEUR DE RECHERCHE & CACHE ---
 REDIS_HOST=redis
+REDIS_PASSWORD=${REDIS_PASS}
 MEILISEARCH_HOST=http://meilisearch:7700
-MEILISEARCH_KEY=Panyem_Meili_MasterKey_2026_Secret
+MEILISEARCH_KEY=${MEILI_KEY}
 
 # --- SÉCURITÉ & BACKEND ---
-JWT_SECRET=Panyem_Ultra_Long_Jwt_Secret_Key_987654321_Prod
+JWT_SECRET=${JWT_KEY}
 NODE_ENV=production
 FRONTEND_URL=https://panyem.com
+BACKEND_URL=https://manage.panyem.com
 ALLOWED_ORIGINS=https://panyem.com,https://www.panyem.com,https://manage.panyem.com
 
 # --- VARS NGINX & BUILD ---

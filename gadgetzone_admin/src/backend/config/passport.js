@@ -35,7 +35,10 @@ const configurePassport = () => {
                 async (req, accessToken, refreshToken, profile, done) => {
                     try {
                         console.log('Google Profile:', profile);
-                        const email = profile.emails[0].value;
+                        const email = profile.emails?.[0]?.value;
+                        if (!email) {
+                            return done(new Error('Google account did not provide an email address'), null);
+                        }
                         const googleId = profile.id;
                         const firstName = profile.name?.givenName || '';
                         const lastName = profile.name?.familyName || '';
@@ -188,9 +191,9 @@ const configurePassport = () => {
                         }
 
                         user = await User.create({
-                            name: `${firstName} ${lastName}`,
+                            name: `${firstName || ''} ${lastName || ''}`.trim() || profile.displayName || 'Utilisateur',
                             email,
-                            role: 'user',
+                            role: 'customer',
                             facebookId
                         });
 

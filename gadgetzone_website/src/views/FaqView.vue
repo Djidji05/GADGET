@@ -98,7 +98,7 @@
               v-show="openFaq === faq.id"
               class="px-5 pb-5 pt-1 text-sm text-gray-600 dark:text-gray-300 border-t border-gray-50 dark:border-gray-800/80 leading-relaxed"
             >
-              <div v-html="faq.answer" class="space-y-2"></div>
+              <div v-html="sanitizeHtml(faq.answer)" class="space-y-2"></div>
             </div>
           </div>
 
@@ -149,6 +149,7 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 const activeCategory = ref('all')
 const searchQuery = ref('')

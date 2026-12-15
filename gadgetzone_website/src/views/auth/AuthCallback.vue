@@ -14,6 +14,7 @@
 import { onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { authService } from '@/services/auth'
 import { api } from '@/services/api'
 
 const router = useRouter()
@@ -47,7 +48,7 @@ onMounted(async () => {
       const authToken = response.data.token
       const customerData = response.data.customer
 
-      localStorage.setItem('customer_token', authToken)
+      authService.saveAuthData({ token: authToken, customer: customerData })
       authStore.token = authToken
       authStore.customer = customerData
 

@@ -143,7 +143,7 @@
             
             <div class="mt-8 border-t border-stroke pt-4 dark:border-strokedark">
               <h4 class="font-bold text-sm mb-2">Documentation Externe</h4>
-              <a href="http://localhost:3003/api-docs" target="_blank" class="text-primary hover:underline flex items-center gap-2">
+              <a :href="swaggerUrl" target="_blank" class="text-primary hover:underline flex items-center gap-2">
                 Swagger UI <component :is="ExternalLinkIcon" class="h-3 w-3" />
               </a>
             </div>
@@ -157,6 +157,13 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { healthService } from '@/services/api';
+
+const swaggerUrl = computed(() => {
+  const apiUrl = import.meta.env.VITE_API_URL || (typeof window !== 'undefined' && window.location.hostname !== 'localhost'
+    ? `${window.location.origin}/api`
+    : 'http://localhost:3001/api');
+  return apiUrl.replace(/\/api(\/v1)?\/?$/, '') + '/api-docs';
+});
 import { 
   Activity as ActivityIcon, 
   Cpu as CpuIcon, 

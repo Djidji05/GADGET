@@ -3,7 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { Sequelize, Op } from 'sequelize';
 import { User, Order, SecurityLog } from '../models/index.js';
-import { authenticateToken, requireAdmin } from '../middleware/auth.js';
+import { authenticateToken, requireAdmin, requireSuperAdmin, invalidateUserCache } from '../middleware/auth.js';
 import { notifyNewSystemUser } from '../utils/notificationHelper.js';
 import {
   validateRegister,
@@ -74,10 +74,11 @@ router.post('/register', registerLimiter, validateRegister, async (req, res) => 
     // === Fin validation politique ===
 
     // Combiner firstName et lastName pour le nom complet
-    const name = `${firstName} ${lastName}`;
+    const name = `${firstName.trim()} ${lastName.trim()}`;
+    const cleanEmail = String(email).trim().toLowerCase();
 
     // Vérifier si l'utilisateur existe déjà
-    const existingUser = await User.findOne({ where: { email } });
+    const existingUser = await User.findOne({ where: { email: cleanEmail } });
     if (existingUser) {
       return res.status(409).json({
         error: 'Email existe déjà',
@@ -92,7 +93,7 @@ router.post('/register', registerLimiter, validateRegister, async (req, res) => 
     // Créer l'utilisateur
     const user = await User.create({
       name,
-      email,
+      email: cleanEmail,
       password: hashedPassword,
       role,
       phone
@@ -222,6 +223,14 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
       });
     }
 
+    // Vérifier que le compte est actif
+    if (user.status && user.status !== 'Actif') {
+      return res.status(403).json({
+        error: 'Compte désactivé',
+        message: 'Ce compte a été désactivé ou fermé.'
+      });
+    }
+
     // Les customers, sellers, admins et gestionnaires peuvent se connecter
     if (!['admin', 'gestionnaire', 'seller', 'customer'].includes(user.role)) {
       return res.status(403).json({
@@ -232,7 +241,7 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
 
     // 🔒 VÉRIFICATION 2FA
     if (user.two_factor_enabled) {
-      const code = Math.floor(100000 + Math.random() * 900000).toString();
+      const code = crypto.randomInt(100000, 1000000).toString();
       const expires = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
 
       await user.update({
@@ -257,7 +266,10 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
     }
 
     // Créer le token (si pas de 2FA)
-    const jwtSecret = process.env.JWT_SECRET || 'htfasil_gadgetzone_super_secret_jwt_key_2026';
+    const jwtSecret = process.env.JWT_SECRET;
+    if (!jwtSecret) {
+      throw new Error('JWT_SECRET is not configured');
+    }
     const token = jwt.sign(
       {
         userId: user.id,
@@ -402,13 +414,21 @@ router.post('/logout', async (req, res) => {
 });
 
 /**
+ * GET /api/auth/verify
+ * Vérifie la validité du token JWT courant
+ */
+router.get('/verify', authenticateToken, (req, res) => {
+  res.json({ valid: true, user: req.user });
+});
+
+/**
  * POST /api/auth/2fa/setup
  * Initier la configuration 2FA (envoyer un code)
  */
 router.post('/2fa/setup', authenticateToken, async (req, res) => {
   try {
     const user = await User.findByPk(req.user.id);
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    const code = crypto.randomInt(100000, 1000000).toString();
     const expires = new Date(Date.now() + 10 * 60 * 1000);
 
     await user.update({
@@ -460,10 +480,14 @@ router.post('/2fa/disable', authenticateToken, async (req, res) => {
     const { password } = req.body;
     const user = await User.findByPk(req.user.id);
 
-    const isValid = await bcrypt.compare(password, user.password);
-    if (!isValid) return res.status(401).json({ error: 'Mot de passe incorrect' });
+    if (user.password) {
+      if (!password) return res.status(400).json({ error: 'Mot de passe requis' });
+      const isValid = await bcrypt.compare(password, user.password);
+      if (!isValid) return res.status(401).json({ error: 'Mot de passe incorrect' });
+    }
 
     await user.update({ two_factor_enabled: false });
+    invalidateUserCache(user.id);
 
     res.json({ message: 'Double authentification désactivée.' });
   } catch (error) {
@@ -535,6 +559,12 @@ router.put('/profile', authenticateToken, validateProfileUpdate, async (req, res
 
     // Check if user wants to update password
     if (password) {
+      if (typeof password !== 'string' || password.length < 8) {
+        return res.status(400).json({
+          error: 'Mot de passe invalide',
+          message: 'Le nouveau mot de passe doit contenir au moins 8 caractères.'
+        });
+      }
       const dbUser = await User.findByPk(userId);
       // Verify current password only if user already has a password set
       if (dbUser && dbUser.password) {
@@ -563,6 +593,7 @@ router.put('/profile', authenticateToken, validateProfileUpdate, async (req, res
       updates,
       { where: { id: userId } }
     );
+    invalidateUserCache(userId);
 
     // Récupérer l'utilisateur mis à jour
     const updatedUser = await User.findByPk(userId, {
@@ -665,11 +696,19 @@ router.post('/close-account', authenticateToken, async (req, res) => {
       });
     }
 
-    // Marquer l'utilisateur comme inactif
+    // Marquer l'utilisateur comme inactif et invalider session/cache
     await User.update(
       { status: 'Inactif' },
       { where: { id: userId } }
     );
+    invalidateUserCache(userId);
+
+    res.clearCookie('token', {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'lax',
+      domain: process.env.COOKIE_DOMAIN
+    });
 
     res.json({
       message: 'Votre compte a été fermé avec succès. Vous allez être déconnecté.'
@@ -743,14 +782,14 @@ router.get('/users', authenticateToken, requireAdmin, async (req, res) => {
 
     if (search) {
       whereClause[Op.or] = [
-        { name: { [Op.like]: `%${search}%` } },
-        { email: { [Op.like]: `%${search}%` } }
+        { name: { [Op.iLike]: `%${search}%` } },
+        { email: { [Op.iLike]: `%${search}%` } }
       ];
     }
 
     const users = await User.findAll({
       where: whereClause,
-      attributes: { exclude: ['password'] },
+      attributes: { exclude: ['password', 'resetPasswordToken', 'two_factor_code'] },
       order: [['created_at', 'DESC']]
     });
 
@@ -766,7 +805,7 @@ router.get('/users', authenticateToken, requireAdmin, async (req, res) => {
  * Créer un nouvel administrateur ou gestionnaire
  * Réservé aux administrateurs
  */
-router.post('/create-user', authenticateToken, requireAdmin, async (req, res) => {
+router.post('/create-user', authenticateToken, requireSuperAdmin, async (req, res) => {
   try {
     const { firstName, lastName, email, password, role, phone } = req.body;
 
@@ -856,7 +895,7 @@ router.get('/users/:id', authenticateToken, requireAdmin, async (req, res) => {
  * PUT /api/auth/users/:id
  * Modifier un utilisateur
  */
-router.put('/users/:id', authenticateToken, requireAdmin, async (req, res) => {
+router.put('/users/:id', authenticateToken, requireSuperAdmin, async (req, res) => {
   try {
     const { firstName, lastName, email, role, phone, password } = req.body;
     const userId = req.params.id;
@@ -866,11 +905,15 @@ router.put('/users/:id', authenticateToken, requireAdmin, async (req, res) => {
       return res.status(404).json({ error: 'Utilisateur non trouvé' });
     }
 
+    if (role && !['admin', 'gestionnaire'].includes(role)) {
+      return res.status(400).json({ error: 'Rôle invalide (admin ou gestionnaire uniquement)' });
+    }
+
     // Vérifier email unique si changé
     if (email && email !== user.email) {
       const existingUser = await User.findOne({
         where: {
-          email,
+          email: String(email).trim().toLowerCase(),
           id: { [Op.ne]: userId }
         }
       });
@@ -881,7 +924,7 @@ router.put('/users/:id', authenticateToken, requireAdmin, async (req, res) => {
 
     const updates = {};
     if (firstName && lastName) updates.name = `${firstName} ${lastName}`;
-    if (email) updates.email = email;
+    if (email) updates.email = String(email).trim().toLowerCase();
     if (role) updates.role = role;
     if (phone !== undefined) updates.phone = phone;
 
@@ -892,8 +935,14 @@ router.put('/users/:id', authenticateToken, requireAdmin, async (req, res) => {
     }
 
     await user.update(updates);
+    invalidateUserCache(user.id);
 
-    res.json({ message: 'Utilisateur mis à jour avec succès', user });
+    const safeUser = user.toJSON();
+    delete safeUser.password;
+    delete safeUser.resetPasswordToken;
+    delete safeUser.two_factor_code;
+
+    res.json({ message: 'Utilisateur mis à jour avec succès', user: safeUser });
   } catch (error) {
     console.error('Erreur modification utilisateur:', error);
     res.status(500).json({ error: 'Erreur serveur' });
@@ -904,7 +953,7 @@ router.put('/users/:id', authenticateToken, requireAdmin, async (req, res) => {
  * DELETE /api/auth/users/:id
  * Supprimer un utilisateur
  */
-router.delete('/users/:id', authenticateToken, requireAdmin, async (req, res) => {
+router.delete('/users/:id', authenticateToken, requireSuperAdmin, async (req, res) => {
   try {
     const user = await User.findByPk(req.params.id);
 
@@ -918,6 +967,7 @@ router.delete('/users/:id', authenticateToken, requireAdmin, async (req, res) =>
     }
 
     await user.destroy();
+    invalidateUserCache(user.id);
     res.json({ message: 'Utilisateur supprimé avec succès' });
   } catch (error) {
     console.error('Erreur suppression utilisateur:', error);
@@ -1059,23 +1109,19 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
 
     // Envoyer l'email
     // En production: utiliser une vraie URL frontend
-    const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
+    const frontendUrl = process.env.FRONTEND_URL || 'https://panyem.com';
     const resetUrl = `${frontendUrl}/reset-password?token=${resetToken}`;
 
-    const message = `
-      <h1>Réinitialisation de mot de passe</h1>
-      <p>Vous avez demandé une réinitialisation de mot de passe pour votre compte panyem.</p>
-      <p>Veuillez cliquer sur le lien ci-dessous pour créer un nouveau mot de passe :</p>
-      <a href="${resetUrl}" style="padding: 10px 20px; background-color: #3b82f6; color: white; text-decoration: none; border-radius: 5px;">Réinitialiser mon mot de passe</a>
-      <p>Ce lien expirera dans 15 minutes.</p>
-      <p>Si vous n'avez pas demandé cette réinitialisation, veuillez ignorer cet email.</p>
-    `;
-
-    await sendEmail(
-      user.email,
-      'Réinitialisation de mot de passe - panyem',
-      message
-    );
+    const { emailTemplates } = await import('../services/emailService.js');
+    if (emailTemplates?.passwordReset) {
+      await sendEmail(user.email, emailTemplates.passwordReset(resetUrl, user.name));
+    } else {
+      await sendEmail(
+        user.email,
+        'Réinitialisation de mot de passe - Panyem',
+        `Cliquez ici pour réinitialiser votre mot de passe : ${resetUrl}`
+      );
+    }
 
     res.json({
       message: 'Si un compte existe avec cet email, vous recevrez un lien de réinitialisation.'
@@ -1095,11 +1141,18 @@ router.post('/reset-password', passwordResetLimiter, async (req, res) => {
   try {
     const { token, newPassword } = req.body;
 
+    if (!token || typeof token !== 'string' || !newPassword || typeof newPassword !== 'string' || newPassword.length < 8) {
+      return res.status(400).json({
+        error: 'Données invalides',
+        message: 'Un token valide et un mot de passe d\'au moins 8 caractères sont requis.'
+      });
+    }
+
     // Rechercher l'utilisateur avec le token valide et non expiré
     const user = await User.findOne({
       where: {
         resetPasswordToken: token,
-        resetPasswordExpires: { [Op.gt]: Date.now() } // Doit être supérieur à maintenant
+        resetPasswordExpires: { [Op.gt]: Date.now() }
       }
     });
 
@@ -1114,15 +1167,15 @@ router.post('/reset-password', passwordResetLimiter, async (req, res) => {
     const saltRounds = 12;
     const hashedPassword = await bcrypt.hash(newPassword, saltRounds);
 
-    // Mettre à jour et nettoyer les tokens et réinitialiser la 2FA pour la connexion directe
+    // Nettoyer les tokens de reset sans désactiver le 2FA
     await user.update({
       password: hashedPassword,
       resetPasswordToken: null,
       resetPasswordExpires: null,
       two_factor_code: null,
-      two_factor_expires: null,
-      two_factor_enabled: false
+      two_factor_expires: null
     });
+    invalidateUserCache(user.id);
 
     res.json({
       message: 'Mot de passe modifié avec succès. Vous pouvez maintenant vous connecter.'

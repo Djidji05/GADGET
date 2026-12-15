@@ -39,7 +39,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import confetti from 'canvas-confetti'
 
@@ -57,6 +57,8 @@ const formattedOrderNumber = computed(() => {
   return `Ord-ht_f05-${orderNumber.value}`;
 })
 
+let confettiInterval: ReturnType<typeof setInterval> | null = null
+
 onMounted(() => {
   // Fire confetti animation to celebrate!
   const duration = 4 * 1000;
@@ -65,11 +67,15 @@ onMounted(() => {
 
   const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
 
-  const interval: any = setInterval(function() {
+  confettiInterval = setInterval(function() {
     const timeLeft = animationEnd - Date.now();
 
     if (timeLeft <= 0) {
-      return clearInterval(interval);
+      if (confettiInterval) {
+        clearInterval(confettiInterval);
+        confettiInterval = null;
+      }
+      return;
     }
 
     const particleCount = 50 * (timeLeft / duration);
@@ -87,6 +93,13 @@ onMounted(() => {
       colors: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6']
     }));
   }, 250);
+})
+
+onUnmounted(() => {
+  if (confettiInterval) {
+    clearInterval(confettiInterval);
+    confettiInterval = null;
+  }
 })
 </script>
 

@@ -1,6 +1,6 @@
 import express from 'express';
 import { Op } from 'sequelize';
-import { authenticateToken } from '../middleware/auth.js';
+import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import paymentController from '../controllers/PaymentController.js';
 import db, { Order, User } from '../models/index.js';
 
@@ -38,7 +38,7 @@ router.get('/verify/:orderId', paymentController.verifyPayment);
  * GET /api/paiements/stats
  * Obtenir les statistiques des paiements (basées sur les commandes)
  */
-router.get('/stats', async (req, res) => {
+router.get('/stats', requireAdmin, async (req, res) => {
   // Keep existing logic for now as it's purely analytical
   try {
     const today = new Date();
@@ -103,7 +103,7 @@ router.get('/stats', async (req, res) => {
  * GET /api/paiements
  * Obtenir la liste des paiements
  */
-router.get('/', async (req, res) => {
+router.get('/', requireAdmin, async (req, res) => {
   try {
     const { page = 1, limit = 10, status, search } = req.query;
     const offset = (page - 1) * limit;
@@ -175,7 +175,7 @@ router.get('/', async (req, res) => {
  * GET /api/paiements/methods
  * Obtenir les méthodes de paiement
  */
-router.get('/methods', async (req, res) => {
+router.get('/methods', requireAdmin, async (req, res) => {
   try {
     const successfulStatuses = ['confirmed', 'shipped', 'delivered'];
     const totalRevenue = await Order.sum('total_amount', {
@@ -218,7 +218,7 @@ router.get('/methods', async (req, res) => {
  * GET /api/paiements/revenue
  * Obtenir les données de revenus
  */
-router.get('/revenue', async (req, res) => {
+router.get('/revenue', requireAdmin, async (req, res) => {
   try {
     const { period = '30j' } = req.query;
 
@@ -269,7 +269,7 @@ router.get('/revenue', async (req, res) => {
  * GET /api/paiements/export
  * Exporter les paiements
  */
-router.get('/export', async (req, res) => {
+router.get('/export', requireAdmin, async (req, res) => {
   try {
     const { format = 'csv' } = req.query;
 
@@ -278,9 +278,15 @@ router.get('/export', async (req, res) => {
       order: [['created_at', 'DESC']]
     });
 
+    const escapeCsv = (val) => {
+      let s = String(val ?? '');
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return `"${s.replace(/"/g, '""')}"`;
+    };
+
     let content = 'ID,Date,Client,Montant,Statut\n';
     orders.forEach(o => {
-      content += `${o.id},${o.created_at},"${o.user?.name || 'Inconnu'}",${o.total_amount},${o.status}\n`;
+      content += `${o.id},${escapeCsv(o.created_at)},${escapeCsv(o.user?.name || 'Inconnu')},${Number(o.total_amount || 0)},${escapeCsv(o.status)}\n`;
     });
 
     res.setHeader('Content-Type', 'text/csv');

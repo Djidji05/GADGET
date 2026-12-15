@@ -14,8 +14,8 @@ class PromotionController {
 
     async getAll(req, res) {
         try {
-            const isAdmin = req.query.admin === 'true';
-            const promotions = await promotionService.getPromotions(isAdmin);
+            const isAdmin = req.user && ['admin', 'gestionnaire'].includes(req.user.role);
+            const promotions = await promotionService.getPromotions(Boolean(isAdmin));
             res.json(promotions);
         } catch (error) {
             apiLogger.error('Get Promotions Error', error);

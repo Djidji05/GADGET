@@ -1036,7 +1036,7 @@ const productImages = computed<string[]>(() => {
   
   // Ensure we have at least some images for demo
   if (images.length === 0) {
-    const fallback = 'https://via.placeholder.com/600'
+    const fallback = '/placeholder-product.svg'
     return [fallback, fallback, fallback, fallback]
   }
   
@@ -1412,8 +1412,7 @@ const scrollSellerProducts = (direction: 'left' | 'right') => {
 }
 
 const goToProduct = (id: number) => {
-  // Force reload of the page/component since we are already on the detail page
-  window.location.href = `/products/${id}`
+  router.push(`/products/${id}`)
 }
 
 // Reviews Logic

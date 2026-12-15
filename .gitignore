@@ -12,10 +12,9 @@ build/
 
 # Environment variables
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
+!.env.production.example
 
 # Logs
 *.log
@@ -77,10 +76,25 @@ posts_details.txt
 # OS files
 Thumbs.db
 
-# Database
+# Database & Dumps
 *.sqlite
 *.db
+*.sql
 dump.rdb
+users_dump.json
+*_dump.json
+*_parsed.json
+*_diagnostic.json
+
+# Reverse Proxy & Temp
+npm_data/
+npm_letsencrypt/
+tmp/
+dev-dist/
+.vite/
+.eslintcache
+lint_*.txt
+type_check_*.txt
 
 # Uploads
 uploads/

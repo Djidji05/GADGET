@@ -6,6 +6,11 @@ import sequelize from '../config/database.js';
 // Cache pour les utilisateurs (évite de taper la DB à chaque requête)
 const userCache = new Map();
 const USER_CACHE_TTL = 60 * 1000; // 1 minute
+const USER_CACHE_MAX_SIZE = 1000;
+
+export const invalidateUserCache = (userId) => {
+  if (userId) userCache.delete(userId);
+};
 
 /**
  * Middleware d'authentification JWT
@@ -16,8 +21,11 @@ export const authenticateToken = async (req, res, next) => {
     const token = (authHeader && authHeader.split(' ')[1]) || req.cookies.token;
 
     if (!token) {
-      console.log('❌ Auth Middleware: No token provided');
       return res.status(401).json({ error: 'Accès refusé', message: 'Token requis' });
+    }
+
+    if (!process.env.JWT_SECRET) {
+      throw new Error('JWT_SECRET is not configured');
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
@@ -26,42 +34,53 @@ export const authenticateToken = async (req, res, next) => {
     // Vérifier l'inactivité (60 minutes)
     const INACTIVITY_TIMEOUT = 60 * 60 * 1000;
     if (decoded.lastActivity && (Date.now() - decoded.lastActivity > INACTIVITY_TIMEOUT)) {
-      console.log('❌ Auth Middleware: Session timeout');
       return res.status(401).json({ error: 'Session expirée', message: 'Inactivité prolongée', code: 'SESSION_TIMEOUT' });
     }
 
     // Vérifier le cache
     const cached = userCache.get(userId);
     if (cached && (Date.now() - cached.timestamp < USER_CACHE_TTL)) {
+      if (cached.user.status && cached.user.status !== 'Actif') {
+        userCache.delete(userId);
+        return res.status(403).json({ error: 'Compte désactivé', message: 'Ce compte a été fermé ou suspendu.' });
+      }
       req.user = cached.user;
       return next();
     }
 
     // Sinon, charger depuis la DB
     const user = await User.findByPk(userId, {
-      attributes: { exclude: ['password'] }
+      attributes: { exclude: ['password', 'resetPasswordToken', 'two_factor_code'] }
     });
 
     if (!user) {
-      console.log('❌ Auth Middleware: User not found', userId);
       return res.status(401).json({ error: 'Accès refusé', message: 'Utilisateur non trouvé' });
     }
 
-    let permissions = cached?.permissions || [];
-
-    if (!cached || !cached.permissions) {
-      try {
-        const roleName = user.role || 'customer'; // Re-get for clarity
-        const roleData = await Role.findOne({
-          where: { name: roleName }
-        });
-        if (roleData) {
-          permissions = roleData.permissions || [];
-        }
-      } catch (roleError) {
-        console.error('Error fetching role permissions:', roleError);
-      }
+    if (user.status && user.status !== 'Actif') {
+      userCache.delete(userId);
+      return res.status(403).json({ error: 'Compte désactivé', message: 'Ce compte a été fermé ou suspendu.' });
     }
+
+    let permissions = [];
+    try {
+      const roleName = user.role || 'customer';
+      const roleData = await Role.findOne({
+        where: { name: roleName }
+      });
+      if (roleData) {
+        permissions = roleData.permissions || [];
+      }
+    } catch (roleError) {
+      console.error('Error fetching role permissions:', roleError);
+    }
+
+    if (userCache.size >= USER_CACHE_MAX_SIZE) {
+      const oldestKey = userCache.keys().next().value;
+      if (oldestKey !== undefined) userCache.delete(oldestKey);
+    }
+
+    user.permissions = permissions;
 
     // Mettre en cache avec permissions
     userCache.set(userId, {
@@ -69,8 +88,6 @@ export const authenticateToken = async (req, res, next) => {
       permissions,
       timestamp: Date.now()
     });
-
-    user.permissions = permissions;
 
     req.user = user;
     next();
@@ -138,10 +155,23 @@ export const requireAdmin = (req, res, next) => {
 };
 
 /**
- * Middleware pour vérifier le rôle vendeur
+ * Middleware réservé strictement au Super Administrateur (role === 'admin')
+ */
+export const requireSuperAdmin = (req, res, next) => {
+  if (!req.user || req.user.role !== 'admin') {
+    return res.status(403).json({
+      error: 'Accès refusé',
+      message: 'Action réservée au Super Administrateur.'
+    });
+  }
+  next();
+};
+
+/**
+ * Middleware pour vérifier le rôle vendeur (ou admin/gestionnaire)
  */
 export const isSeller = (req, res, next) => {
-  if (!req.user || (req.user.role !== 'seller' && req.user.role !== 'admin')) {
+  if (!req.user || !['seller', 'admin', 'gestionnaire'].includes(req.user.role)) {
     return res.status(403).json({
       error: 'Accès refusé',
       message: 'Compte vendeur requis'
@@ -161,8 +191,8 @@ export const checkStoreActive = async (req, res, next) => {
 
     const store = await Store.findOne({ where: { userId: req.user.id } });
 
-    // Les admins peuvent tout faire, mais on attache quand même le store s'il existe
-    if (req.user.role === 'admin') {
+    // Les admins et gestionnaires peuvent gérer le catalogue, tout en attachant le store s'il existe
+    if (req.user.role === 'admin' || req.user.role === 'gestionnaire') {
       if (store) req.store = store;
       return next();
     }
@@ -211,10 +241,10 @@ export const optionalAuth = async (req, res, next) => {
     if (token) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
       const user = await User.findByPk(decoded.userId, {
-        attributes: { exclude: ['password'] }
+        attributes: { exclude: ['password', 'resetPasswordToken', 'two_factor_code'] }
       });
 
-      if (user) {
+      if (user && (!user.status || user.status === 'Actif')) {
         req.user = user;
       }
     }

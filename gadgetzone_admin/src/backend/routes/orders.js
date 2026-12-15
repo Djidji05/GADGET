@@ -44,7 +44,7 @@ router.put('/:id/cancel', authenticateToken, orderController.cancelOrder);
  * PUT /api/orders/:id
  * Update an order (status, etc.)
  */
-router.put('/:id', authenticateToken, orderController.updateOrder);
+router.put('/:id', authenticateToken, requireAdmin, orderController.updateOrder);
 
 /**
  * DELETE /api/orders/:id

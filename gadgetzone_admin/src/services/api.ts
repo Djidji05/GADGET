@@ -24,9 +24,6 @@ export const api = axios.create({
   },
 })
 
-const isRefreshing = false
-const refreshPromise: Promise<string> | null = null
-
 // Intercepteur pour ajouter le token JWT et vérifier l'inactivité
 api.interceptors.request.use(
   async (config) => {
@@ -284,7 +281,6 @@ export const authService = {
   logout() {
     localStorage.removeItem('auth_token')
     localStorage.removeItem('user_data')
-    window.location.href = '/signin'
   },
   isAuthenticated() {
     return !!localStorage.getItem('auth_token')
@@ -341,30 +337,13 @@ export const productService = {
 // Services pour les utilisateurs
 export const userService = {
   getAll: async (): Promise<User[]> => {
-    try {
-      const response = await api.get('/clients', { params: { limit: 1000 } })
-      // L'API retourne { clients: [...] } au lieu de directement le tableau
-      return response.data.clients || response.data || []
-    } catch {
-      console.warn('API not available, returning mock data')
-      // Données de démonstration temporaires
-      return [
-        { id: 1, name: 'Jean Dupont', email: 'jean.dupont@example.com', role: 'customer', created_at: '2023-01-01', updated_at: '2023-01-01' },
-        { id: 2, name: 'Marie Martin', email: 'marie.martin@example.com', role: 'customer', created_at: '2023-01-01', updated_at: '2023-01-01' },
-        { id: 3, name: 'Pierre Durand', email: 'pierre.durand@example.com', role: 'customer', created_at: '2023-01-01', updated_at: '2023-01-01' },
-      ]
-    }
+    const response = await api.get('/clients', { params: { limit: 1000 } })
+    return response.data.clients || response.data || []
   },
 
   getById: async (id: number): Promise<User> => {
-    try {
-      const response = await api.get(`/clients/${id}`)
-      console.log('📡 userService.getById response:', response.data)
-      return response.data
-    } catch (error) {
-      console.error('❌ userService.getById error:', error)
-      throw error
-    }
+    const response = await api.get(`/clients/${id}`)
+    return response.data
   },
 
   search: async (query: string, role?: string): Promise<any> => {
@@ -372,123 +351,48 @@ export const userService = {
     return response.data
   },
 
-
   create: async (user: Omit<User, 'id' | 'created_at' | 'updated_at'> & { password: string }): Promise<number> => {
-    try {
-      const response = await api.post('/users', user)
-      return response.data.id
-    } catch {
-      console.warn('API not available, simulating creation')
-      return Math.floor(Math.random() * 1000) + 1
-    }
+    const response = await api.post('/users', user)
+    return response.data.id ?? response.data.user?.id
   },
 
   update: async (id: number, user: Partial<User> & { password?: string }): Promise<void> => {
-    try {
-      await api.put(`/users/${id}`, user)
-    } catch {
-      console.warn('API not available, simulating update')
-    }
+    await api.put(`/users/${id}`, user)
   },
 
   delete: async (id: number): Promise<void> => {
-    try {
-      await api.delete(`/users/${id}`)
-    } catch {
-      console.warn('API not available, simulating delete')
-    }
+    await api.delete(`/users/${id}`)
   },
-
 }
 
 // Services pour les commandes
 export const orderService = {
   getAll: async (): Promise<Order[]> => {
-    try {
-      const response = await api.get('/orders')
-      // L'API retourne { orders: [], pagination: {...} } au lieu de directement le tableau
-      return response.data.orders || response.data || []
-    } catch {
-      console.warn('API not available, returning mock data')
-      // Données de démonstration temporaires
-      return [
-        { id: 1, user_id: 1, user_name: 'Jean Dupont', user_email: 'jean.dupont@example.com', total_amount: 150, status: 'pending', created_at: '2023-01-01', updated_at: '2023-01-01', items: [] },
-        { id: 2, user_id: 2, user_name: 'Marie Martin', user_email: 'marie.martin@example.com', total_amount: 75, status: 'processing', created_at: '2023-01-01', updated_at: '2023-01-01', items: [] },
-        { id: 3, user_id: 3, user_name: 'Pierre Durand', user_email: 'pierre.durand@example.com', total_amount: 200, status: 'delivered', created_at: '2023-01-01', updated_at: '2023-01-01', items: [] },
-        { id: 4, user_id: 1, user_name: 'Jean Dupont', user_email: 'jean.dupont@example.com', total_amount: 100, status: 'shipped', created_at: '2023-01-01', updated_at: '2023-01-01', items: [] },
-        { id: 5, user_id: 2, user_name: 'Marie Martin', user_email: 'marie.martin@example.com', total_amount: 50, status: 'cancelled', created_at: '2023-01-01', updated_at: '2023-01-01', items: [] },
-      ]
-    }
+    const response = await api.get('/orders')
+    return response.data.orders || response.data || []
   },
 
   // Alias pour getAll avec format de réponse paginé
   getOrders: async (): Promise<{ orders: Order[], pagination?: any }> => {
-    try {
-      const response = await api.get('/orders', { params: { limit: 1000 } })
-      // Retourner le format attendu avec orders et pagination
-      return {
-        orders: response.data.orders || response.data || [],
-        pagination: response.data.pagination
-      }
-    } catch {
-      console.warn('API not available, returning mock data')
-      const mockOrders: Order[] = [
-        { id: 1, user_id: 1, total_amount: 45000, status: 'pending', created_at: '2024-12-06T10:30:00', updated_at: '2024-12-06T10:30:00', user: { id: 1, name: 'Jean Dupont', email: 'jean.dupont@example.com', phone: '0123456789', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 2, user_id: 2, total_amount: 78500, status: 'processing', created_at: '2024-12-06T09:15:00', updated_at: '2024-12-06T09:15:00', user: { id: 2, name: 'Marie Martin', email: 'marie.martin@example.com', phone: '0123456790', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 3, user_id: 3, total_amount: 125000, status: 'delivered', created_at: '2024-12-05T14:20:00', updated_at: '2024-12-05T14:20:00', user: { id: 3, name: 'Pierre Durand', email: 'pierre.durand@example.com', phone: '0123456791', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 4, user_id: 4, total_amount: 95000, status: 'shipped', created_at: '2024-12-05T11:45:00', updated_at: '2024-12-05T11:45:00', user: { id: 4, name: 'Sophie Bernard', email: 'sophie.bernard@example.com', phone: '0123456792', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 5, user_id: 5, total_amount: 32000, status: 'cancelled', created_at: '2024-12-04T16:30:00', updated_at: '2024-12-04T16:30:00', user: { id: 5, name: 'Luc Petit', email: 'luc.petit@example.com', phone: '0123456793', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 6, user_id: 6, total_amount: 156000, status: 'delivered', created_at: '2024-12-04T08:00:00', updated_at: '2024-12-04T08:00:00', user: { id: 6, name: 'Claire Robert', email: 'claire.robert@example.com', phone: '0123456794', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 7, user_id: 7, total_amount: 67000, status: 'processing', created_at: '2024-12-03T13:25:00', updated_at: '2024-12-03T13:25:00', user: { id: 7, name: 'Thomas Richard', email: 'thomas.richard@example.com', phone: '0123456795', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 8, user_id: 8, total_amount: 89000, status: 'shipped', created_at: '2024-12-03T10:10:00', updated_at: '2024-12-03T10:10:00', user: { id: 8, name: 'Emma Dubois', email: 'emma.dubois@example.com', phone: '0123456796', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 9, user_id: 9, total_amount: 43000, status: 'pending', created_at: '2024-12-02T15:40:00', updated_at: '2024-12-02T15:40:00', user: { id: 9, name: 'Lucas Moreau', email: 'lucas.moreau@example.com', phone: '0123456797', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 10, user_id: 10, total_amount: 112000, status: 'delivered', created_at: '2024-12-02T09:30:00', updated_at: '2024-12-02T09:30:00', user: { id: 10, name: 'Chloé Laurent', email: 'chloe.laurent@example.com', phone: '0123456798', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 11, user_id: 11, total_amount: 54000, status: 'processing', created_at: '2024-12-01T14:15:00', updated_at: '2024-12-01T14:15:00', user: { id: 11, name: 'Hugo Simon', email: 'hugo.simon@example.com', phone: '0123456799', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 12, user_id: 12, total_amount: 198000, status: 'delivered', created_at: '2024-11-30T11:20:00', updated_at: '2024-11-30T11:20:00', user: { id: 12, name: 'Léa Michel', email: 'lea.michel@example.com', phone: '0123456800', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 13, user_id: 13, total_amount: 76000, status: 'shipped', created_at: '2024-11-29T16:45:00', updated_at: '2024-11-29T16:45:00', user: { id: 13, name: 'Nathan Lefebvre', email: 'nathan.lefebvre@example.com', phone: '0123456801', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 14, user_id: 14, total_amount: 28000, status: 'cancelled', created_at: '2024-11-28T10:00:00', updated_at: '2024-11-28T10:00:00', user: { id: 14, name: 'Camille Leroy', email: 'camille.leroy@example.com', phone: '0123456802', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 15, user_id: 15, total_amount: 145000, status: 'delivered', created_at: '2024-11-27T13:30:00', updated_at: '2024-11-27T13:30:00', user: { id: 15, name: 'Louis Roux', email: 'louis.roux@example.com', phone: '0123456803', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 16, user_id: 16, total_amount: 62000, status: 'processing', created_at: '2024-11-26T09:15:00', updated_at: '2024-11-26T09:15:00', user: { id: 16, name: 'Manon David', email: 'manon.david@example.com', phone: '0123456804', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 17, user_id: 17, total_amount: 91000, status: 'shipped', created_at: '2024-11-25T15:20:00', updated_at: '2024-11-25T15:20:00', user: { id: 17, name: 'Arthur Bertrand', email: 'arthur.bertrand@example.com', phone: '0123456805', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 18, user_id: 18, total_amount: 38000, status: 'pending', created_at: '2024-11-24T11:40:00', updated_at: '2024-11-24T11:40:00', user: { id: 18, name: 'Inès Morel', email: 'ines.morel@example.com', phone: '0123456806', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 19, user_id: 19, total_amount: 167000, status: 'delivered', created_at: '2024-11-23T14:50:00', updated_at: '2024-11-23T14:50:00', user: { id: 19, name: 'Gabriel Fournier', email: 'gabriel.fournier@example.com', phone: '0123456807', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 20, user_id: 20, total_amount: 73000, status: 'processing', created_at: '2024-11-22T10:25:00', updated_at: '2024-11-22T10:25:00', user: { id: 20, name: 'Jade Girard', email: 'jade.girard@example.com', phone: '0123456808', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 21, user_id: 21, total_amount: 104000, status: 'delivered', created_at: '2024-11-21T16:10:00', updated_at: '2024-11-21T16:10:00', user: { id: 21, name: 'Raphaël Bonnet', email: 'raphael.bonnet@example.com', phone: '0123456809', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 22, user_id: 22, total_amount: 51000, status: 'shipped', created_at: '2024-11-20T12:35:00', updated_at: '2024-11-20T12:35:00', user: { id: 22, name: 'Alice Dupuis', email: 'alice.dupuis@example.com', phone: '0123456810', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 23, user_id: 23, total_amount: 87000, status: 'processing', created_at: '2024-11-19T09:45:00', updated_at: '2024-11-19T09:45:00', user: { id: 23, name: 'Tom Lambert', email: 'tom.lambert@example.com', phone: '0123456811', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 24, user_id: 24, total_amount: 134000, status: 'delivered', created_at: '2024-11-18T15:15:00', updated_at: '2024-11-18T15:15:00', user: { id: 24, name: 'Rose Fontaine', email: 'rose.fontaine@example.com', phone: '0123456812', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-        { id: 25, user_id: 25, total_amount: 46000, status: 'cancelled', created_at: '2024-11-17T11:00:00', updated_at: '2024-11-17T11:00:00', user: { id: 25, name: 'Jules Rousseau', email: 'jules.rousseau@example.com', phone: '0123456813', role: 'user', created_at: '2024-01-01', updated_at: '2024-01-01' } },
-      ]
-      return { orders: mockOrders }
+    const response = await api.get('/orders', { params: { limit: 1000 } })
+    return {
+      orders: response.data.orders || response.data || [],
+      pagination: response.data.pagination
     }
   },
 
   getById: async (id: number): Promise<Order> => {
-    try {
-      const response = await api.get(`/orders/${id}`)
-      return response.data
-    } catch {
-      console.warn('API not available, returning mock data')
-      return { id: id, user_id: 1, user_name: 'Jean Dupont', user_email: 'jean.dupont@example.com', total_amount: 100, status: 'pending', created_at: '2023-01-01', updated_at: '2023-01-01', items: [] }
-    }
+    const response = await api.get(`/orders/${id}`)
+    return response.data
   },
 
   create: async (order: Omit<Order, 'id' | 'created_at' | 'updated_at'> & { items: Omit<OrderItem, 'id' | 'order_id'>[] }): Promise<number> => {
-    try {
-      const response = await api.post('/orders', order)
-      return response.data.id
-    } catch {
-      console.warn('API not available, simulating creation')
-      return Math.floor(Math.random() * 1000) + 1
-    }
+    const response = await api.post('/orders', order)
+    return response.data.id
   },
 
   update: async (id: number, order: Partial<Order>): Promise<void> => {
-    try {
-      await api.put(`/orders/${id}`, order)
-    } catch {
-      console.warn('API not available, simulating update')
-    }
+    await api.put(`/orders/${id}`, order)
   },
 
   // Alias pour update
@@ -497,11 +401,7 @@ export const orderService = {
   },
 
   delete: async (id: number): Promise<void> => {
-    try {
-      await api.delete(`/orders/${id}`)
-    } catch {
-      console.warn('API not available, simulating delete')
-    }
+    await api.delete(`/orders/${id}`)
   },
 
   // Alias pour delete
@@ -842,8 +742,8 @@ export const reviewService = {
     const response = await api.get('/reviews/pending')
     return response.data
   },
-  moderate: async (id: number, status: 'approved' | 'rejected', comment?: string) => {
-    const response = await api.post(`/reviews/${id}/moderate`, { status, comment })
+  moderate: async (id: number, status: 'approved' | 'rejected') => {
+    const response = await api.patch(`/reviews/${id}/status`, { status })
     return response.data
   },
   updateStatus: async (id: number, status: 'approved' | 'rejected') => {

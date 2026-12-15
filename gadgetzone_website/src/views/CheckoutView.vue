@@ -533,6 +533,7 @@ const settingsStore = useSettingsStore()
 const savedAddresses = ref<Address[]>([])
 const selectedAddressId = ref<number | 'new'>('new')
 const isPlacingOrder = ref(false)
+const pendingOrder = ref<{ id: number; totalAmount: number } | null>(null)
 const saveAddress = ref(true)
 const showMobileSummary = ref(false) // Toggle mobile order summary details
 const showShippingForm = ref(true)  // Toggle shipping address form (unfolded by default)
@@ -737,6 +738,11 @@ const placeOrder = async () => {
       return acc
     }, [] as { productId: number; offerId?: number; quantity: number }[])
 
+    const sanitizedPaymentDetails =
+      paymentMethod.value === 'visa'
+        ? {}
+        : { mobileNumber: paymentDetails.value.mobileNumber }
+
     const orderData: CreateOrderData = {
       userId: authStore.customer?.id || 0,
       items: aggregatedItems,
@@ -751,12 +757,14 @@ const placeOrder = async () => {
       referencePoint: shippingInfo.value.referencePoint,
       paymentMethod: {
         type: paymentMethod.value as 'moncashwise' | 'visa',
-        details: paymentDetails.value,
+        details: sanitizedPaymentDetails,
       },
+      promoCode: cartStore.cart?.promoInfo?.code || undefined,
       pointsToUse: pointsToUse.value,
     }
 
-    const order = await ordersService.createOrder(orderData)
+    const order = pendingOrder.value || await ordersService.createOrder(orderData)
+    pendingOrder.value = { id: order.id, totalAmount: order.totalAmount }
 
     if (paymentMethod.value === 'moncashwise') {
       try {

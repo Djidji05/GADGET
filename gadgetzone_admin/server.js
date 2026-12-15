@@ -1,10 +1,10 @@
+import './src/backend/config/env.js';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
 import compression from 'compression';
 import cookieParser from 'cookie-parser';
 import morgan from 'morgan';
-import dotenv from 'dotenv';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
@@ -13,77 +13,104 @@ import { initDatabase } from './src/backend/config/database.js';
 import apiRoutes from './src/backend/routes/index.js';
 import { advancedLogger, asyncErrorLogger, logError, healthCheck } from './src/backend/middleware/logging.js';
 import { generalLimiter } from './src/backend/middleware/rateLimiter.js';
+import { authenticateToken, requireAdmin } from './src/backend/middleware/auth.js';
 import { swaggerSpec, swaggerUi } from './src/backend/config/swagger.js';
 import { initSentry, sentryRequestHandler, sentryTracingHandler, sentryErrorHandler } from './src/backend/config/sentry.js';
-
-// Background Workers
-import './src/backend/workers/emailWorker.js';
-import './src/backend/workers/notificationWorker.js';
-import './src/backend/workers/paymentReconciliationWorker.js';
-import startAbandonedCartCron from './src/backend/scripts/abandoned_cart_cron.js';
-import startMonCashExpirationCron from './src/backend/scripts/moncash_expiration_cron.js';
-import { startPaymentTimeoutCron } from './src/backend/workers/paymentTimeoutCron.js';
-import { repairProductDescriptions } from './src/backend/scripts/repairProductDescriptions.js';
 
 // Configuration
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-// Basic environment configuration
-dotenv.config();
-dotenv.config({ path: '.env.backend' });
 
 // Global Error Handlers for process stability
-process.on('unhandledRejection', (reason, promise) => {
+process.on('unhandledRejection', (reason) => {
   console.error('🔥 UNHANDLED REJECTION:', reason);
-  // Optional: Capture in Sentry or a log file
 });
 
 process.on('uncaughtException', (error) => {
   console.error('💥 UNCAUGHT EXCEPTION:', error);
-  // Give some time for logs to flush before exiting
   setTimeout(() => process.exit(1), 1000);
 });
 
 const app = express();
+app.set('trust proxy', 1);
 
 // --- CONFIGURATION CORS (DOIT ÊTRE EN PREMIER) ---
-app.use(cors({
+const buildAllowedOrigins = () => {
+  const origins = new Set([
+    'https://panyem.com',
+    'https://www.panyem.com',
+    'https://manage.panyem.com'
+  ]);
+
+  if (process.env.FRONTEND_URL) {
+    try {
+      origins.add(new URL(process.env.FRONTEND_URL).origin);
+    } catch {
+      origins.add(process.env.FRONTEND_URL.replace(/\/+$/, ''));
+    }
+  }
+
+  if (process.env.ALLOWED_ORIGINS) {
+    for (const raw of process.env.ALLOWED_ORIGINS.split(',')) {
+      const trimmed = raw.trim().replace(/\/+$/, '');
+      if (trimmed) origins.add(trimmed);
+    }
+  }
+
+  if (process.env.NODE_ENV !== 'production') {
+    [
+      'http://localhost:5173',
+      'http://localhost:5174',
+      'http://localhost:3000',
+      'http://localhost:3001',
+      'http://127.0.0.1:5173',
+      'http://127.0.0.1:5174'
+    ].forEach((o) => origins.add(o));
+  }
+
+  return origins;
+};
+
+const corsOptions = {
   origin: function (origin, callback) {
     if (!origin) return callback(null, true);
-    
-    const frontendUrl = process.env.FRONTEND_URL;
-    const allowedOriginsEnv = process.env.ALLOWED_ORIGINS 
-      ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim()) 
-      : [];
 
-    const isAllowed = origin.includes('panyem.com') ||
-                      origin.includes('netlify.app') || 
-                      origin.includes('localhost') || 
-                      origin.includes('127.0.0.1') ||
-                      origin.includes('ngrok') ||
-                      (frontendUrl && origin.startsWith(frontendUrl)) ||
-                      allowedOriginsEnv.some(allowed => origin.includes(allowed));
+    let normalizedOrigin = origin;
+    try {
+      normalizedOrigin = new URL(origin).origin;
+    } catch {
+      return callback(new Error('Invalid origin'));
+    }
 
-    if (isAllowed) {
+    const allowedOrigins = buildAllowedOrigins();
+    if (allowedOrigins.has(normalizedOrigin)) {
       return callback(null, true);
     }
-    // Par précaution en production, autoriser avec le header d'origine pour éviter tout blocage d'API
-    return callback(null, true);
+
+    if (process.env.NODE_ENV !== 'production' && /^https:\/\/[a-z0-9-]+\.ngrok(-free)?\.(app|dev|io)$/i.test(normalizedOrigin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error(`Origin ${normalizedOrigin} not allowed by CORS`));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'X-CSRF-Token', 'ngrok-skip-browser-warning', 'Cache-Control', 'Pragma', 'Accept'],
-  exposedHeaders: ['*']
-}));
+  exposedHeaders: ['Content-Disposition']
+};
+
+app.use(cors(corsOptions));
 
 // Gérer explicitement les requêtes OPTIONS (Preflight)
-app.options('*', cors());
+app.options('*', cors(corsOptions));
 
-// Middleware pour bypass l'avertissement ngrok
-app.use((req, res, next) => {
-  res.setHeader('ngrok-skip-browser-warning', 'true');
-  next();
-});
+// Middleware pour bypass l'avertissement ngrok en dev uniquement
+if (process.env.NODE_ENV !== 'production') {
+  app.use((req, res, next) => {
+    res.setHeader('ngrok-skip-browser-warning', 'true');
+    next();
+  });
+}
 // ------------------------------------------------
 
 // Passport Config
@@ -110,63 +137,47 @@ app.use(morgan('dev', {
 app.use(advancedLogger);
 
 const PORT = process.env.BACKEND_PORT || 3001;
-app.use(express.json({ 
+app.use(express.json({
   limit: '10mb',
   verify: (req, res, buf) => {
-    if (req.originalUrl && req.originalUrl.includes('/webhooks/stripe')) {
+    if (req.originalUrl && (req.originalUrl.includes('/webhooks/stripe') || req.originalUrl.includes('/webhooks/moncash'))) {
       req.rawBody = buf;
     }
   }
 }));
-app.use(express.urlencoded({ extended: true }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Apply rate limiting to all API routes
 app.use('/api', generalLimiter);
 
-// Serve static files from public directory
-app.use('/uploads', express.static(path.join(__dirname, 'public/uploads')));
+// Serve static files from public directory with safe headers against stored XSS
+app.use('/uploads', (req, res, next) => {
+  res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  next();
+}, express.static(path.join(__dirname, 'public/uploads')));
 
-// Swagger API Documentation
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
-  customCss: '.swagger-ui .topbar { display: none }',
-  customSiteTitle: 'Panyem API Documentation'
-}));
+// Swagger API Documentation (disabled publicly in production; requires admin auth in prod)
+if (process.env.NODE_ENV !== 'production') {
+  app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+    customCss: '.swagger-ui .topbar { display: none }',
+    customSiteTitle: 'Panyem API Documentation'
+  }));
+} else {
+  app.use('/api-docs', authenticateToken, requireAdmin, swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
+    customCss: '.swagger-ui .topbar { display: none }',
+    customSiteTitle: 'Panyem API Documentation'
+  }));
+}
 
 // Servir les fichiers statiques du frontend en production
 if (process.env.NODE_ENV === 'production') {
   app.use(express.static(path.join(__dirname, 'dist')));
 }
 
-// Routes API
-app.use('/api/v1', apiRoutes);
-app.use('/api', apiRoutes);
-
-// Middleware de gestion des erreurs
-app.use(asyncErrorLogger);
-
-// Sentry error handler (must be before other error handlers)
-app.use(sentryErrorHandler());
-
-// Gestionnaire d'erreurs global
-app.use((err, req, res, next) => {
-  logError(err, req, { type: 'Global Error Handler' });
-
-  const statusCode = err.statusCode || 500;
-  const message = process.env.NODE_ENV === 'production'
-    ? 'Erreur serveur interne'
-    : err.message;
-
-  res.status(statusCode).json({
-    error: 'Erreur serveur',
-    message,
-    ...(process.env.NODE_ENV !== 'production' && { stack: err.stack })
-  });
-});
-
 // Route de santé
 app.get('/health', async (req, res) => {
   try {
-    const { healthCheck } = await import('./src/backend/middleware/logging.js');
     const health = await healthCheck();
     res.json({
       status: 'OK',
@@ -182,6 +193,15 @@ app.get('/health', async (req, res) => {
   }
 });
 
+// Routes API
+app.use('/api/v1', apiRoutes);
+app.use('/api', apiRoutes);
+
+// 404 JSON pour toute route API inconnue
+app.all('/api/*', (req, res) => {
+  res.status(404).json({ error: 'Endpoint API introuvable' });
+});
+
 // Catch-all handler pour SPA
 app.get('*', (req, res) => {
   if (process.env.NODE_ENV === 'production') {
@@ -191,11 +211,38 @@ app.get('*', (req, res) => {
   }
 });
 
+// Middlewares de gestion des erreurs (DOIVENT ÊTRE EN DERNIER)
+app.use(asyncErrorLogger);
+app.use(sentryErrorHandler());
+
+app.use((err, req, res, next) => {
+  logError(err, req, { type: 'Global Error Handler' });
+
+  const statusCode = err.statusCode || (err.message?.includes('not allowed by CORS') ? 403 : 500);
+  const message = process.env.NODE_ENV === 'production' && statusCode >= 500
+    ? 'Erreur serveur interne'
+    : err.message;
+
+  res.status(statusCode).json({
+    error: statusCode === 403 ? 'Accès refusé' : 'Erreur serveur',
+    message,
+    ...(process.env.NODE_ENV !== 'production' && { stack: err.stack })
+  });
+});
+
 // Démarrage du serveur
 const startServer = async () => {
   try {
+    // Initialiser les workers & crons hors environnement de test
+    await import('./src/backend/workers/emailWorker.js');
+    await import('./src/backend/workers/notificationWorker.js');
+    await import('./src/backend/workers/paymentReconciliationWorker.js');
+    const { default: startAbandonedCartCron } = await import('./src/backend/scripts/abandoned_cart_cron.js');
+    const { startPaymentTimeoutCron } = await import('./src/backend/workers/paymentTimeoutCron.js');
+    const { repairProductDescriptions } = await import('./src/backend/scripts/repairProductDescriptions.js');
+
     // Initialiser la base de données
-    const dbInitialized = await initDatabase().catch(err => {
+    await initDatabase().catch(err => {
       console.error('⚠️ DB Connection Delay:', err.message);
       return false;
     });
@@ -204,10 +251,9 @@ const startServer = async () => {
       console.log(`🚀 Backend server running on port ${PORT}`);
       console.log(`📊 API available at: http://localhost:${PORT}/api`);
       console.log(`🏥 Health check: http://localhost:${PORT}/health`);
-      
+
       // Lancer les CRON de manière sécurisée
       try { startAbandonedCartCron(); } catch (e) { console.warn('Cron cart error:', e.message); }
-      try { startMonCashExpirationCron(); } catch (e) { console.warn('Cron moncash error:', e.message); }
       try { startPaymentTimeoutCron(); } catch (e) { console.warn('Cron payment error:', e.message); }
 
       // Lancer la correction des descriptions en arrière-plan (non bloquant)
@@ -224,6 +270,5 @@ if (process.env.NODE_ENV !== 'test') {
   startServer();
 }
 
-// Force nodemon restart to load Stripe keys
 export default app;
 

@@ -266,6 +266,10 @@ const router = createRouter({
     {
       path: '/seller',
       component: () => import('../layouts/SellerLayout.vue'),
+      meta: {
+        requiresAuth: true,
+        requiresSeller: true
+      },
       children: [
         {
           path: 'dashboard',
@@ -548,9 +552,16 @@ router.beforeEach(async (to, from, next) => {
     document.title = to.meta.title as string
   }
 
-  // Check authentication requirements
+  // Hydrate auth synchronously if needed
+  if (!authStore.isAuthenticated) {
+    authStore.initAuth()
+  }
+
+  // Check authentication & role requirements
   if (to.meta.requiresAuth && !authStore.isAuthenticated) {
     next({ name: 'login', query: { redirect: to.fullPath } })
+  } else if (to.meta.requiresSeller && !['seller', 'admin'].includes(authStore.customer?.role?.toLowerCase() || '')) {
+    next({ name: 'become-seller' })
   } else if (to.meta.guestOnly && authStore.isAuthenticated) {
     next({ name: 'home' })
   } else {

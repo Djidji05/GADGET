@@ -47,7 +47,7 @@
           <h1 class="text-3xl font-bold text-gray-900 mb-6 leading-tight">{{ post.title }}</h1>
 
           <!-- Content -->
-          <div class="prose max-w-none text-gray-700 leading-relaxed" v-html="post.content"></div>
+          <div class="prose max-w-none text-gray-700 leading-relaxed" v-html="sanitizeHtml(post.content)"></div>
         </div>
       </article>
     </div>
@@ -58,6 +58,7 @@
 import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import api from '@/services/api'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 const route = useRoute()
 const isLoading = ref(true)

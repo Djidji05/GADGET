@@ -124,16 +124,16 @@ export const disputeService = {
 
 export const ambassadorService = {
   getStats: async () => {
-    const response = await api.get('/ambassador/stats')
+    const response = await api.get('/ambassadors/stats')
     return response.data
   },
   apply: async () => {
-    const response = await api.post('/ambassador/apply')
+    const response = await api.post('/ambassadors/apply')
     return response.data
   },
   getReferrals: async () => {
-    const response = await api.get('/ambassador/referrals')
-    return response.data
+    const response = await api.get('/ambassadors/stats')
+    return response.data?.referrals || []
   }
 }
 
@@ -182,11 +182,20 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem('customer_token')
-      localStorage.removeItem('customer_data')
+      const requestUrl = String(error.config?.url || '')
+      const isAuthAction =
+        requestUrl.includes('/auth/login') ||
+        requestUrl.includes('/auth/verify-2fa') ||
+        requestUrl.includes('/auth/register')
 
-      if (!window.location.pathname.includes('/login')) {
-        window.location.href = '/login'
+      if (!isAuthAction) {
+        localStorage.removeItem('customer_token')
+        localStorage.removeItem('customer_data')
+
+        const pathname = window.location.pathname
+        if (!pathname.includes('/login') && !pathname.includes('/register')) {
+          window.location.href = '/login'
+        }
       }
       return Promise.reject(error)
     }

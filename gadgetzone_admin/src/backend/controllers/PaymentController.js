@@ -1,6 +1,28 @@
 import PaymentService from '../services/PaymentService.js';
 import crypto from 'crypto';
 
+const getFrontendBaseUrl = () => (process.env.FRONTEND_URL || 'https://panyem.com').replace(/\/+$/, '');
+
+const sanitizeReturnUrl = (rawUrl, defaultPath = '/payment/success') => {
+    const fallback = `${getFrontendBaseUrl()}${defaultPath}`;
+    if (!rawUrl || typeof rawUrl !== 'string') return fallback;
+    try {
+        const parsed = new URL(rawUrl);
+        const allowedHosts = new Set([new URL(getFrontendBaseUrl()).origin]);
+        if (process.env.ALLOWED_ORIGINS) {
+            process.env.ALLOWED_ORIGINS.split(',').forEach((o) => {
+                try { allowedHosts.add(new URL(o.trim()).origin); } catch {}
+            });
+        }
+        if (process.env.NODE_ENV !== 'production') {
+            ['http://localhost:5173', 'http://localhost:5174', 'http://127.0.0.1:5173'].forEach((o) => allowedHosts.add(o));
+        }
+        return allowedHosts.has(parsed.origin) ? parsed.toString() : fallback;
+    } catch {
+        return fallback;
+    }
+};
+
 class PaymentController {
     constructor() {
         this.paymentService = new PaymentService();
@@ -9,61 +31,101 @@ class PaymentController {
     initMonCash = async (req, res) => {
         try {
             const { orderId, amount, returnUrl } = req.body;
-            if (!orderId || amount === undefined || amount === null) {
-                return res.status(400).json({ error: 'OrderId and amount are required' });
+            if (!orderId) {
+                return res.status(400).json({ error: 'OrderId is required' });
             }
 
-            if (Number(amount) <= 0) {
-                // Validation immédiate pour les commandes gratuites
-                const { Order } = await import('../models/index.js');
-                const targetOrder = await Order.findByPk(orderId);
-                if (targetOrder) {
-                    const orderGroup = await Order.findAll({
-                        where: targetOrder.payment_group_id ? { payment_group_id: targetOrder.payment_group_id } : { id: targetOrder.id },
-                        include: ['items']
-                    });
-                    const { sequelize } = await import('../models/index.js');
-                    await sequelize.transaction(async (t) => {
-                        for (const o of orderGroup) {
-                            await this.paymentService.finalizePayment(o, 'FREE_ORDER', t);
-                        }
-                    });
-                }
-                return res.json({ redirectUrl: null });
+            const userId = req.user?.id;
+            if (!userId) {
+                return res.status(401).json({ error: 'Authentification requise' });
             }
 
-            const userId = req.user?.id; // Récupéré via authenticateToken
-            
-            // === LOGIQUE DE FRACTIONNEMENT MONCASH ===
-            let finalAmount = Number(amount);
+            const safeReturnUrl = sanitizeReturnUrl(returnUrl);
             const isBoost = String(orderId).startsWith('BOOST_');
             const isQR = String(orderId).startsWith('QR_');
 
-            if (!isBoost && !isQR) {
-                const { Order } = await import('../models/index.js');
-                const order = await Order.findByPk(orderId);
-                if (order) {
-                    const totalPaid = Number(order.total_paid || 0);
-                    const totalAmount = Number(order.total_amount);
-                    const remaining = totalAmount - totalPaid;
-                    
-                    if (finalAmount > remaining && remaining > 0) {
-                        finalAmount = remaining;
-                    }
-                    
-                    // Si la commande est nouvelle, on met son statut en partially_paid si elle dépasse 100k
-                    if (totalAmount > 100000 && order.status === 'pending') {
-                        await order.update({ status: 'partially_paid' });
-                    }
+            let finalAmount = 0;
+
+            if (isBoost) {
+                const { Boost, Store } = await import('../models/index.js');
+                const boostId = String(orderId).replace(/^BOOST_/, '');
+                const boost = await Boost.findByPk(boostId, {
+                    include: [{ model: Store, as: 'store' }]
+                });
+                if (!boost) return res.status(404).json({ error: 'Boost introuvable' });
+                if (boost.store && boost.store.userId !== userId && req.user.role !== 'admin') {
+                    return res.status(403).json({ error: 'Action interdite' });
+                }
+                finalAmount = Number(boost.amount);
+            } else if (isQR) {
+                const { QRPayment } = await import('../models/index.js');
+                const rawRef = String(orderId);
+                const strippedRef = rawRef.replace(/^QR_/, '');
+                const qrPayment = await QRPayment.findOne({ where: { ref: rawRef } })
+                    || await QRPayment.findOne({ where: { ref: strippedRef } });
+                if (!qrPayment) return res.status(404).json({ error: 'Paiement QR introuvable' });
+                if (qrPayment.status !== 'pending') {
+                    return res.status(400).json({ error: 'Ce paiement QR a déjà été traité' });
+                }
+                finalAmount = Number(qrPayment.amount);
+            } else {
+                const { Order, sequelize } = await import('../models/index.js');
+                const targetOrder = await Order.findByPk(orderId);
+                if (!targetOrder) {
+                    return res.status(404).json({ error: 'Commande introuvable' });
+                }
+
+                if (targetOrder.user_id !== userId && req.user.role !== 'admin') {
+                    return res.status(403).json({ error: 'Action interdite : Cette commande ne vous appartient pas.' });
+                }
+
+                const orderGroup = await Order.findAll({
+                    where: targetOrder.payment_group_id
+                        ? { payment_group_id: targetOrder.payment_group_id, user_id: targetOrder.user_id }
+                        : { id: targetOrder.id },
+                    include: ['items']
+                });
+
+                const groupTotal = orderGroup.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+                const groupPaid = orderGroup.reduce((sum, o) => sum + Number(o.total_paid || 0), 0);
+                const remaining = Math.max(0, groupTotal - groupPaid);
+
+                // Commande gratuite uniquement si le montant DB dû est <= 0
+                if (groupTotal <= 0) {
+                    await sequelize.transaction(async (t) => {
+                        for (const o of orderGroup) {
+                            await this.paymentService.finalizePayment(o, 'FREE_ORDER', 'Free', t);
+                        }
+                    });
+                    return res.json({ redirectUrl: null, amountProcessed: 0 });
+                }
+
+                if (remaining <= 0.01) {
+                    return res.status(400).json({ error: 'Cette commande est déjà intégralement payée.' });
+                }
+
+                const requested = Number(amount);
+                if (Number.isFinite(requested) && requested > 0) {
+                    finalAmount = Math.min(requested, remaining);
+                } else {
+                    finalAmount = remaining;
+                }
+
+                if (groupTotal > 100000 && targetOrder.status === 'pending') {
+                    await targetOrder.update({ status: 'partially_paid' });
                 }
             }
 
-            // Plafond strict MonCash
+            if (!Number.isFinite(finalAmount) || finalAmount <= 0) {
+                return res.status(400).json({ error: 'Montant de paiement invalide' });
+            }
+
+            // Plafond strict MonCash (100 000 HTG par transaction)
             if (finalAmount > 100000) {
                 finalAmount = 100000;
             }
 
-            const redirectUrl = await this.paymentService.initiateMonCashPayment(orderId, finalAmount, userId, returnUrl);
+            const redirectUrl = await this.paymentService.initiateMonCashPayment(orderId, finalAmount, userId, safeReturnUrl);
             res.json({ redirectUrl, amountProcessed: finalAmount });
         } catch (error) {
             console.error('❌ Controller Error [initMonCash]:', error);
@@ -73,13 +135,70 @@ class PaymentController {
 
     initStripe = async (req, res) => {
         try {
-            const { orderId, amount, returnUrl } = req.body;
-            if (!orderId || amount === undefined || amount === null) {
-                return res.status(400).json({ error: 'OrderId and amount are required' });
+            const { orderId, returnUrl } = req.body;
+            if (!orderId) {
+                return res.status(400).json({ error: 'OrderId is required' });
             }
 
-            const userId = req.user?.id; // Récupéré via authenticateToken
-            const redirectUrl = await this.paymentService.initiateStripePayment(orderId, amount, userId, returnUrl);
+            const userId = req.user?.id;
+            if (!userId) {
+                return res.status(401).json({ error: 'Authentification requise' });
+            }
+
+            const safeReturnUrl = sanitizeReturnUrl(returnUrl, '/payment/success?session_id={CHECKOUT_SESSION_ID}');
+            const isBoost = String(orderId).startsWith('BOOST_');
+            const isQR = String(orderId).startsWith('QR_');
+
+            let authoritativeAmount = 0;
+
+            if (isBoost) {
+                const { Boost, Store } = await import('../models/index.js');
+                const boostId = String(orderId).replace(/^BOOST_/, '');
+                const boost = await Boost.findByPk(boostId, {
+                    include: [{ model: Store, as: 'store' }]
+                });
+                if (!boost) return res.status(404).json({ error: 'Boost introuvable' });
+                if (boost.store && boost.store.userId !== userId && req.user.role !== 'admin') {
+                    return res.status(403).json({ error: 'Action interdite' });
+                }
+                authoritativeAmount = Number(boost.amount);
+            } else if (isQR) {
+                const { QRPayment } = await import('../models/index.js');
+                const rawRef = String(orderId);
+                const strippedRef = rawRef.replace(/^QR_/, '');
+                const qrPayment = await QRPayment.findOne({ where: { ref: rawRef } })
+                    || await QRPayment.findOne({ where: { ref: strippedRef } });
+                if (!qrPayment) return res.status(404).json({ error: 'Paiement QR introuvable' });
+                if (qrPayment.status !== 'pending') {
+                    return res.status(400).json({ error: 'Ce paiement QR a déjà été traité' });
+                }
+                authoritativeAmount = Number(qrPayment.amount);
+            } else {
+                const { Order } = await import('../models/index.js');
+                const targetOrder = await Order.findByPk(orderId);
+                if (!targetOrder) {
+                    return res.status(404).json({ error: 'Commande introuvable' });
+                }
+
+                if (targetOrder.user_id !== userId && req.user.role !== 'admin') {
+                    return res.status(403).json({ error: 'Action interdite : Cette commande ne vous appartient pas.' });
+                }
+
+                const orderGroup = await Order.findAll({
+                    where: targetOrder.payment_group_id
+                        ? { payment_group_id: targetOrder.payment_group_id, user_id: targetOrder.user_id }
+                        : { id: targetOrder.id }
+                });
+                const groupTotal = orderGroup.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+                const groupPaid = orderGroup.reduce((sum, o) => sum + Number(o.total_paid || 0), 0);
+                authoritativeAmount = Math.max(0, groupTotal - groupPaid);
+            }
+
+            if (!Number.isFinite(authoritativeAmount) || authoritativeAmount <= 0) {
+                return res.status(400).json({ error: 'Montant à payer invalide ou commande déjà soldée' });
+            }
+
+            const redirectUrl = await this.paymentService.initiateStripePayment(orderId, authoritativeAmount, userId, safeReturnUrl);
             res.json({ redirectUrl });
         } catch (error) {
             console.error('❌ Controller Error [initStripe]:', error);
@@ -89,31 +208,30 @@ class PaymentController {
 
     handleMonCashWebhook = async (req, res) => {
         try {
-            // 🛡️ SÉCURITÉ : Vérification de signature HMAC-SHA256 (Recommandé par Starbee)
             const webhookSecret = process.env.STARBEE_WEBHOOK_SECRET;
             const signature = req.headers['x-starbee-signature'] || req.headers['signature'] || req.headers['x-webhook-signature'];
 
-            if (webhookSecret && webhookSecret !== 'COLLEZ_LE_SECRET_DU_WEBHOOK_ICI' && signature) {
-                // Le payload doit souvent être un string pour le HMAC
-                const payload = JSON.stringify(req.body);
-                const expectedSignature = crypto.createHmac('sha256', webhookSecret).update(payload).digest('hex');
-                
-                if (signature !== expectedSignature) {
-                    console.warn(`🛑 Invalid Starbee Webhook Signature from IP: ${req.ip}`);
-                    return res.status(403).json({ error: 'Forbidden: Invalid HMAC signature' });
-                }
-            } else {
-                // Fallback (Ancienne méthode Digicel : le paramètre secret doit être présent dans l'URL)
-                const legacySecret = req.query.secret;
-                const EXPECTED_LEGACY = 'GADGET_X_MONCASH_SECURE'; 
-                
-                if (!legacySecret || legacySecret !== EXPECTED_LEGACY) {
-                    console.warn(`🛑 Unauthorized Legacy Webhook Attempt from IP: ${req.ip}`);
-                    return res.status(403).json({ error: 'Forbidden: Missing or invalid secret key' });
-                }
+            if (!webhookSecret || webhookSecret === 'COLLEZ_LE_SECRET_DU_WEBHOOK_ICI') {
+                console.error('🛑 STARBEE_WEBHOOK_SECRET is not configured');
+                return res.status(503).json({ error: 'Webhook secret not configured' });
             }
 
-            // MonCash sends payload in body
+            if (!signature || typeof signature !== 'string') {
+                console.warn(`🛑 Missing Starbee Webhook Signature from IP: ${req.ip}`);
+                return res.status(403).json({ error: 'Forbidden: Missing HMAC signature' });
+            }
+
+            const payloadBuffer = req.rawBody || Buffer.from(JSON.stringify(req.body), 'utf8');
+            const expectedSignature = crypto.createHmac('sha256', webhookSecret).update(payloadBuffer).digest('hex');
+
+            const sigBuf = Buffer.from(signature.trim(), 'utf8');
+            const expBuf = Buffer.from(expectedSignature, 'utf8');
+
+            if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+                console.warn(`🛑 Invalid Starbee Webhook Signature from IP: ${req.ip}`);
+                return res.status(403).json({ error: 'Forbidden: Invalid HMAC signature' });
+            }
+
             const success = await this.paymentService.processMonCashWebhook(req.body);
             if (success) {
                 res.sendStatus(200);
@@ -135,17 +253,21 @@ class PaymentController {
 
             const { Setting } = await import('../models/index.js');
             const keySetting = await Setting.findOne({ where: { category: 'payment', key: 'stripe_secret_key' } });
-            const secretKey = (keySetting && keySetting.value) || process.env.STRIPE_SECRET_KEY || 'sk_test_placeholder_key_panyem';
+            const secretKey = (keySetting && keySetting.value) || process.env.STRIPE_SECRET_KEY;
 
             const webhookSetting = await Setting.findOne({ where: { category: 'payment', key: 'stripe_webhook_secret' } });
-            const webhookSecret = (webhookSetting && webhookSetting.value) || process.env.STRIPE_WEBHOOK_SECRET || 'whsec_placeholder_webhook_secret';
+            const webhookSecret = (webhookSetting && webhookSetting.value) || process.env.STRIPE_WEBHOOK_SECRET;
+
+            if (!secretKey || secretKey.includes('placeholder') || !webhookSecret || webhookSecret.includes('placeholder')) {
+                console.error('🛑 Stripe keys or webhook secret not configured');
+                return res.status(503).send('Stripe webhook not configured');
+            }
 
             const { default: Stripe } = await import('stripe');
             const stripe = new Stripe(secretKey);
 
             let event;
             try {
-                // Utiliser req.rawBody pour la vérification de signature Stripe
                 event = stripe.webhooks.constructEvent(req.rawBody || req.body, sig, webhookSecret);
             } catch (err) {
                 console.error('❌ Stripe Webhook Signature Verification Failed:', err.message);
@@ -156,47 +278,83 @@ class PaymentController {
 
             if (event.type === 'checkout.session.completed') {
                 const session = event.data.object;
+                if (session.payment_status !== 'paid') {
+                    return res.json({ received: true });
+                }
+
                 const orderId = session.metadata?.orderId;
                 const transactionId = session.payment_intent || session.id;
+                const paidCents = Number(session.amount_total || 0);
+                const exchangeRate = Number(session.metadata?.exchangeRate) || 135;
+
+                const verifyExpectedCents = (expectedHTG) => {
+                    const expectedCents = Math.max(50, Math.round((Number(expectedHTG) / exchangeRate) * 100));
+                    return Math.abs(paidCents - expectedCents) <= 5;
+                };
 
                 if (orderId) {
                     const isBoost = String(orderId).startsWith('BOOST_');
                     const isQR = String(orderId).startsWith('QR_');
 
                     if (isBoost) {
+                        const { Boost } = await import('../models/index.js');
                         const boostId = orderId.replace('BOOST_', '');
+                        const boost = await Boost.findByPk(boostId);
+                        if (!boost || !verifyExpectedCents(boost.amount)) {
+                            console.error(`❌ Stripe Amount Mismatch [Boost ${boostId}]: paid ${paidCents} cents`);
+                            return res.status(400).json({ error: 'Amount mismatch' });
+                        }
                         await this.paymentService.finalizeBoostPayment(boostId, transactionId);
                     } else if (isQR) {
-                        const { QRPayment, Wallet, Store } = await import('../models/index.js');
-                        const ref = orderId.replace(/^QR_/, '');
-                        const qrPayment = await QRPayment.findOne({ where: { ref } });
-                        if (qrPayment && qrPayment.status !== 'paid') {
-                            qrPayment.status = 'paid';
-                            qrPayment.transaction_id = transactionId;
-                            await qrPayment.save();
-                            const store = await Store.findByPk(qrPayment.store_id);
+                        const { QRPayment, Wallet, Store, sequelize } = await import('../models/index.js');
+                        const rawRef = String(orderId);
+                        const strippedRef = rawRef.replace(/^QR_/, '');
+                        await sequelize.transaction(async (t) => {
+                            const qrPayment = (await QRPayment.findOne({ where: { ref: rawRef }, transaction: t, lock: t.LOCK.UPDATE }))
+                                || (await QRPayment.findOne({ where: { ref: strippedRef }, transaction: t, lock: t.LOCK.UPDATE }));
+                            if (!qrPayment || qrPayment.status === 'paid') return;
+                            if (!verifyExpectedCents(qrPayment.amount)) {
+                                throw new Error(`Stripe Amount Mismatch [QR ${qrPayment.ref}]`);
+                            }
+                            await qrPayment.update({ status: 'paid', transaction_id: transactionId }, { transaction: t });
+
+                            const store = await Store.findByPk(qrPayment.store_id, { transaction: t });
                             if (store) {
                                 const [wallet] = await Wallet.findOrCreate({
                                     where: { storeId: qrPayment.store_id },
-                                    defaults: { available_balance: 0, pending_balance: 0 }
+                                    defaults: { available_balance: 0, pending_balance: 0, total_earned: 0 },
+                                    transaction: t,
+                                    lock: t.LOCK.UPDATE
                                 });
-                                wallet.available_balance = Number(wallet.available_balance) + Number(qrPayment.amount);
-                                wallet.total_earned = Number(wallet.total_earned) + Number(qrPayment.amount);
-                                await wallet.save();
+                                await wallet.update({
+                                    available_balance: Number(wallet.available_balance) + Number(qrPayment.amount),
+                                    total_earned: Number(wallet.total_earned || 0) + Number(qrPayment.amount)
+                                }, { transaction: t });
                             }
-                        }
+                        });
                     } else {
-                        const { Order } = await import('../models/index.js');
+                        const { Order, sequelize } = await import('../models/index.js');
                         const targetOrder = await Order.findByPk(orderId);
                         if (targetOrder) {
                             const orderGroup = await Order.findAll({
-                                where: targetOrder.payment_group_id ? { payment_group_id: targetOrder.payment_group_id } : { id: targetOrder.id },
+                                where: targetOrder.payment_group_id
+                                    ? { payment_group_id: targetOrder.payment_group_id, user_id: targetOrder.user_id }
+                                    : { id: targetOrder.id },
                                 include: ['items']
                             });
 
-                            const { sequelize } = await import('../models/index.js');
+                            const expectedDueHTG = orderGroup.reduce(
+                                (sum, o) => sum + Math.max(0, Number(o.total_amount || 0) - Number(o.total_paid || 0)),
+                                0
+                            );
+                            if (expectedDueHTG > 0 && !verifyExpectedCents(expectedDueHTG)) {
+                                console.error(`❌ Stripe Amount Mismatch [Order ${orderId}]: expected ~${expectedDueHTG} HTG, paid ${paidCents} cents`);
+                                return res.status(400).json({ error: 'Amount mismatch' });
+                            }
+
                             await sequelize.transaction(async (t) => {
                                 for (const o of orderGroup) {
+                                    await o.update({ total_paid: Number(o.total_amount) }, { transaction: t });
                                     await this.paymentService.finalizePayment(o, transactionId, 'Stripe', t);
                                 }
                             });
@@ -219,8 +377,8 @@ class PaymentController {
                 return res.status(400).json({ error: 'Missing transaction_id' });
             }
 
-            const result = await this.paymentService.verifyPaymentByTransactionId(transactionId);
-            
+            const result = await this.paymentService.verifyPaymentByTransactionId(transactionId, req.user);
+
             if (result && result.success) {
                 res.json({ success: true, orderId: result.orderId });
             } else {
@@ -234,7 +392,7 @@ class PaymentController {
 
     verifyPayment = async (req, res) => {
         try {
-            const success = await this.paymentService.verifyPaymentStatic(req.params.orderId);
+            const success = await this.paymentService.verifyPaymentStatic(req.params.orderId, req.user);
             res.json({ success });
         } catch (error) {
             console.error('❌ Controller Error [verifyPayment]:', error);
@@ -242,9 +400,7 @@ class PaymentController {
         }
     };
 
-    // Stats and List delegates (Mocked or using repository)
     getStats = async (req, res) => {
-        // Rediriger vers un service de stats global ou implémenter ici
         res.status(501).json({ message: 'Use integrated Stats API' });
     };
 }

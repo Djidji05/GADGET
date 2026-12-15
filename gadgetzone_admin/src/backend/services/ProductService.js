@@ -2,6 +2,7 @@ import BaseService from './BaseService.js';
 import ProductRepository from '../repositories/ProductRepository.js';
 import { applyPromotionsToProducts, applyPromotionsToProduct } from '../utils/promotionHelper.js';
 import { getCache, setCache, delCache, delCacheByPattern } from '../config/redis.js';
+import { clearCache } from '../middleware/cacheMiddleware.js';
 import searchService from './SearchService.js';
 import OfferRepository from '../repositories/OfferRepository.js';
 import { Product, Offer, Store, User } from '../models/index.js';
@@ -258,10 +259,11 @@ export default class ProductService extends BaseService {
     async invalidateProductCache(id = null) {
         if (id) {
             await delCache(`product:${id}:public`);
-            await delCache(`product:${id}admin`);
+            await delCache(`product:${id}:admin`);
         }
         await delCacheByPattern('products:search:*');
         await delCache('products:featured');
+        clearCache('/products');
     }
 
     async updateStock(productId, quantityChange) {

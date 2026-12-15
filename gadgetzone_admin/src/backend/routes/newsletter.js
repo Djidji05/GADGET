@@ -117,4 +117,32 @@ router.get('/stats', authenticateToken, requireAdmin, async (req, res) => {
     }
 });
 
+// Export subscribers as CSV (admin only)
+router.get('/export', authenticateToken, requireAdmin, async (req, res) => {
+    try {
+        const subscribers = await Newsletter.findAll({
+            where: { isActive: true },
+            order: [['subscribedAt', 'DESC']]
+        });
+
+        const escapeCsv = (val) => {
+            let s = String(val ?? '');
+            if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+            return `"${s.replace(/"/g, '""')}"`;
+        };
+
+        let csv = 'ID,Email,DateInscription\n';
+        subscribers.forEach(s => {
+            csv += `${s.id},${escapeCsv(s.email)},${escapeCsv(s.subscribedAt)}\n`;
+        });
+
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="newsletter_subscribers.csv"');
+        res.send(csv);
+    } catch (error) {
+        console.error('Export newsletter error:', error);
+        res.status(500).json({ message: 'Erreur lors de l\'exportation des abonnés' });
+    }
+});
+
 export default router;

@@ -52,7 +52,7 @@
           <tbody class="divide-y divide-gray-50">
             <tr v-for="course in filteredCourses" :key="course.id" class="hover:bg-blue-50/30 transition-colors group cursor-pointer" @dblclick="openEditModal(course)">
               <td class="py-4 px-6">
-                <div class="w-14 h-10 rounded-lg bg-gray-100 bg-cover bg-center shadow-sm relative overflow-hidden" :style="{ backgroundImage: `url(${course.thumbnail || 'https://via.placeholder.com/150'})` }">
+                <div class="w-14 h-10 rounded-lg bg-gray-100 bg-cover bg-center shadow-sm relative overflow-hidden" :style="{ backgroundImage: `url(${course.thumbnail || '/images/logo/logo-panyem.png'})` }">
                      <div v-if="course.type === 'video'" class="absolute inset-0 bg-black/20 flex items-center justify-center"><i class="fas fa-play text-white text-[10px]"></i></div>
                 </div>
               </td>

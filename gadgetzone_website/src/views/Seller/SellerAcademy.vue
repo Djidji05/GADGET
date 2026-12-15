@@ -140,7 +140,7 @@
                                   </span>
                               </div>
                               <h4 class="font-bold text-lg text-gray-900 leading-tight mb-1.5 group-hover:text-purple-600 transition-colors">{{ article.title }}</h4>
-                              <p class="text-[13px] text-gray-500 line-clamp-2 leading-relaxed" v-html="article.description || article.excerpt"></p>
+                              <p class="text-[13px] text-gray-500 line-clamp-2 leading-relaxed" v-html="sanitizeHtml(article.description || article.excerpt)"></p>
                           </div>
                       </div>
                   </div>
@@ -292,10 +292,10 @@
               
               <!-- Article Content -->
               <div class="p-6 lg:p-10 overflow-y-auto flex-1 bg-white scrollbar-hide">
-                  <p class="text-xl text-gray-500 font-medium leading-relaxed mb-8 italic" v-html="selectedArticle.description || selectedArticle.excerpt">
+                  <p class="text-xl text-gray-500 font-medium leading-relaxed mb-8 italic" v-html="sanitizeHtml(selectedArticle.description || selectedArticle.excerpt)">
                   </p>
                   
-                  <div class="prose prose-blue max-w-none text-gray-700" v-html="selectedArticle.content">
+                  <div class="prose prose-blue max-w-none text-gray-700" v-html="sanitizeHtml(selectedArticle.content)">
                   </div>
                   
                   <div class="mt-12 pt-8 border-t border-gray-100 flex justify-between items-center">
@@ -316,6 +316,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useUiStore } from '@/stores/ui';
 import api from '@/services/api';
+import { sanitizeHtml } from '@/utils/sanitizeHtml';
 
 const uiStore = useUiStore();
 const activeCategory = ref('Toutes');

@@ -47,7 +47,7 @@
               <!-- Body -->
               <div class="px-6 py-4">
                 <slot>
-                  <div v-if="content" class="text-gray-600" v-html="content"></div>
+                  <div v-if="content" class="text-gray-600" v-html="sanitizeHtml(content)"></div>
                 </slot>
               </div>
 
@@ -65,6 +65,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
+import { sanitizeHtml } from '@/utils/sanitizeHtml'
 
 interface Props {
   isOpen: boolean

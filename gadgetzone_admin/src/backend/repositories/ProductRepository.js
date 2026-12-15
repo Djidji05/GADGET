@@ -69,8 +69,25 @@ export default class ProductRepository extends BaseRepository {
             lng,
             sortBy = 'relevance',
             limit = 10,
-            offset = 0
+            page,
+            offset
         } = filters;
+
+        const parsedLat = lat !== undefined && lat !== '' ? Number(lat) : NaN;
+        const parsedLng = lng !== undefined && lng !== '' ? Number(lng) : NaN;
+        const hasValidGeo =
+            Number.isFinite(parsedLat) &&
+            Number.isFinite(parsedLng) &&
+            parsedLat >= -90 &&
+            parsedLat <= 90 &&
+            parsedLng >= -180 &&
+            parsedLng <= 180;
+
+        const safeLimit = Math.min(Math.max(parseInt(limit, 10) || 10, 1), 100);
+        const safePage = Math.max(parseInt(page, 10) || 1, 1);
+        const safeOffset = offset !== undefined && offset !== '' && !isNaN(Number(offset))
+            ? Math.max(parseInt(offset, 10), 0)
+            : (safePage - 1) * safeLimit;
 
         const conditions = [];
 
@@ -189,13 +206,15 @@ export default class ProductRepository extends BaseRepository {
             where: whereClause,
             attributes: [
                 'id',
-                ...(lat && lng ? [
+                ...(hasValidGeo ? [
                     [
                         Sequelize.literal(`
                         6371 * acos(
-                            cos(radians(${lat})) * cos(radians("store".latitude)) * 
-                            cos(radians("store".longitude) - radians(${lng})) + 
-                            sin(radians(${lat})) * sin(radians("store".latitude))
+                            LEAST(1, GREATEST(-1,
+                                cos(radians(${parsedLat})) * cos(radians("store".latitude)) * 
+                                cos(radians("store".longitude) - radians(${parsedLng})) + 
+                                sin(radians(${parsedLat})) * sin(radians("store".latitude))
+                            ))
                         )
                         `),
                         'distance'
@@ -203,7 +222,7 @@ export default class ProductRepository extends BaseRepository {
                 ] : [])
             ],
             include: [
-                ...(storeNameCondition || (lat && lng) ? [{
+                ...(storeNameCondition || hasValidGeo ? [{
                     model: Store,
                     as: 'store',
                     attributes: [],
@@ -216,9 +235,9 @@ export default class ProductRepository extends BaseRepository {
                     required: storeNameCondition ? true : false
                 }] : [])
             ],
-            limit: parseInt(limit),
-            offset: parseInt(offset),
-            order: this._getOrderClause(sortBy, lat && lng),
+            limit: safeLimit,
+            offset: safeOffset,
+            order: this._getOrderClause(sortBy, hasValidGeo),
             raw: true,
             subQuery: false
         });

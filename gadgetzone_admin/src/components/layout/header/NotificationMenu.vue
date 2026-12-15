@@ -208,39 +208,43 @@ const formatTime = (dateString) => {
   return date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 }
 
+let pollInterval = null
+
+const startPolling = () => {
+  if (pollInterval) clearInterval(pollInterval)
+  pollInterval = setInterval(() => {
+    if (authStore.isAuthenticated) {
+      loadNotifications(true)
+    }
+  }, 60000)
+}
+
+const stopPolling = () => {
+  if (pollInterval) {
+    clearInterval(pollInterval)
+    pollInterval = null
+  }
+}
+
 // Watcher pour charger les notifications quand l'utilisateur se connecte
 watch(() => authStore.isAuthenticated, (isAuth) => {
   if (isAuth) {
     loadNotifications()
+    startPolling()
   } else {
-    // Réinitialiser les notifications à la déconnexion
+    stopPolling()
     notifications.value = []
     unreadCount.value = 0
   }
-})
+}, { immediate: true })
 
 onMounted(() => {
   document.addEventListener('click', handleClickOutside)
-  
-  // Charger les notifications si déjà authentifié
-  if (authStore.isAuthenticated) {
-    loadNotifications()
-    
-    // Rafraîchir toutes les 30 secondes (en mode silencieux)
-    const interval = setInterval(() => {
-      if (authStore.isAuthenticated) {
-        loadNotifications(true)
-      }
-    }, 60000)
-    
-    onUnmounted(() => {
-      clearInterval(interval)
-    })
-  }
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', handleClickOutside)
+  stopPolling()
 })
 </script>
 

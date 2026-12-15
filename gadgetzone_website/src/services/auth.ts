@@ -39,6 +39,12 @@ export interface AuthResponse {
   token: string
 }
 
+export interface TwoFactorChallenge {
+  require2FA: true
+  email: string
+  message?: string
+}
+
 export const authService = {
   // Inscription
   // Inscription
@@ -51,8 +57,11 @@ export const authService = {
   },
 
   // Connexion
-  login: async (credentials: LoginCredentials): Promise<AuthResponse> => {
+  login: async (credentials: LoginCredentials): Promise<AuthResponse | TwoFactorChallenge> => {
     const response = await api.post('/auth/login', credentials)
+    if (response.data?.require2FA) {
+      return response.data as TwoFactorChallenge
+    }
     return {
       customer: response.data.user,
       token: response.data.token

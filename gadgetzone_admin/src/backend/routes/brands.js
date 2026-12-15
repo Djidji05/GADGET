@@ -9,6 +9,9 @@ import { clearCache } from '../middleware/cacheMiddleware.js';
 const router = express.Router();
 
 // Configuration multer pour les logos de marques avec création automatique du dossier
+const ALLOWED_BRAND_EXTS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif']);
+const ALLOWED_BRAND_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif']);
+
 const storage = multer.diskStorage({
     destination: (req, file, cb) => {
         const uploadDir = 'public/uploads/brands/';
@@ -18,11 +21,23 @@ const storage = multer.diskStorage({
         cb(null, uploadDir);
     },
     filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname || '').toLowerCase();
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + path.extname(file.originalname));
+        cb(null, uniqueSuffix + (ALLOWED_BRAND_EXTS.has(ext) ? ext : ''));
     }
 });
-const upload = multer({ storage });
+const upload = multer({
+    storage,
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter: (req, file, cb) => {
+        const ext = path.extname(file.originalname || '').toLowerCase();
+        if (ALLOWED_BRAND_MIMES.has(file.mimetype) && ALLOWED_BRAND_EXTS.has(ext)) {
+            cb(null, true);
+        } else {
+            cb(new Error('Format de logo invalide (JPG, PNG, WebP, GIF uniquement).'), false);
+        }
+    }
+});
 
 // GET /api/brands - Récupérer toutes les marques
 router.get('/', async (req, res) => {

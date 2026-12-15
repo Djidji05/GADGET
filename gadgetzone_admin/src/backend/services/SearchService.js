@@ -61,9 +61,18 @@ class SearchService {
                 limit: options.limit || 10
             };
 
-            if (options?.lat && options?.lng) {
+            const parsedLat = options?.lat !== undefined ? Number(options.lat) : NaN;
+            const parsedLng = options?.lng !== undefined ? Number(options.lng) : NaN;
+            if (
+                Number.isFinite(parsedLat) &&
+                Number.isFinite(parsedLng) &&
+                parsedLat >= -90 &&
+                parsedLat <= 90 &&
+                parsedLng >= -180 &&
+                parsedLng <= 180
+            ) {
                 // Meilisearch geo-sort: prioritize distance
-                searchOptions.sort = [`_geoPoint(${options.lat}, ${options.lng}):asc`];
+                searchOptions.sort = [`_geoPoint(${parsedLat}, ${parsedLng}):asc`];
             }
 
             const results = await this.client.index(this.indexName).search(query, searchOptions);

@@ -33,7 +33,7 @@ const router = createRouter({
     {
       path: '/ajouter-client',
       name: 'AjouterClient',
-      redirect: () => ({ path: '/liste-clients', query: { action: 'add' } }),
+      redirect: () => ({ path: '/clients', query: { action: 'add' } }),
       meta: {
         title: 'Ajouter un client',
       },
@@ -41,7 +41,7 @@ const router = createRouter({
     {
       path: '/modifier-client/:id',
       name: 'ModifierClient',
-      redirect: (to) => ({ path: '/liste-clients', query: { action: 'edit', id: to.params.id } }),
+      redirect: (to) => ({ path: '/clients', query: { action: 'edit', id: to.params.id } }),
       meta: {
         title: 'Modifier un client',
       },
@@ -179,42 +179,6 @@ const router = createRouter({
       },
     },
     {
-      path: '/form-elements',
-      name: 'Form Elements',
-      component: () => import('../views/Forms/FormElements.vue'),
-      meta: {
-        title: 'Form Elements',
-      },
-    },
-    {
-      path: '/basic-tables',
-      name: 'Basic Tables',
-      component: () => import('../views/Tables/BasicTables.vue'),
-      meta: {
-        title: 'Basic Tables',
-      },
-    },
-    {
-      path: '/line-chart',
-      name: 'Line Chart',
-      component: () => import('../views/Chart/LineChart/LineChart.vue'),
-    },
-    {
-      path: '/bar-chart',
-      name: 'Bar Chart',
-      component: () => import('../views/Chart/BarChart/BarChart.vue'),
-    },
-
-    {
-      path: '/blank',
-      name: 'Blank',
-      component: () => import('../views/Pages/BlankPage.vue'),
-      meta: {
-        title: 'Blank',
-      },
-    },
-
-    {
       path: '/error-404',
       name: '404 Error',
       component: () => import('../views/Errors/FourZeroFour.vue'),
@@ -248,6 +212,7 @@ const router = createRouter({
       meta: {
         title: 'Gestion SEO',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     // Utilisateurs & Rôles
@@ -258,6 +223,7 @@ const router = createRouter({
       meta: {
         title: 'Ajouter un utilisateur',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     {
@@ -267,6 +233,7 @@ const router = createRouter({
       meta: {
         title: 'Modifier un utilisateur',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     {
@@ -276,6 +243,7 @@ const router = createRouter({
       meta: {
         title: 'Liste des utilisateurs',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     // Notifications
@@ -340,6 +308,7 @@ const router = createRouter({
       meta: {
         title: 'Rôles & Permissions',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     // Paramètres
@@ -350,6 +319,7 @@ const router = createRouter({
       meta: {
         title: 'Paramètres généraux',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     {
@@ -359,6 +329,7 @@ const router = createRouter({
       meta: {
         title: 'Paramètres de sécurité',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     {
@@ -368,6 +339,7 @@ const router = createRouter({
       meta: {
         title: 'Paramètres email',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     {
@@ -377,6 +349,7 @@ const router = createRouter({
       meta: {
         title: 'Paramètres de paiement',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     {
@@ -386,6 +359,7 @@ const router = createRouter({
       meta: {
         title: 'Gestion des commissions',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     {
@@ -395,6 +369,7 @@ const router = createRouter({
       meta: {
         title: 'Documentation API',
         requiresAdmin: true,
+        requiresSuperAdmin: true,
       },
     },
     // Support
@@ -538,7 +513,13 @@ const router = createRouter({
       path: '/parametres/pages/edit/:slug',
       name: 'PageEdit',
       component: () => import('../views/Parametres/PageEdit.vue'),
-      meta: { title: 'Modifier la Page', requiresAdmin: true },
+      meta: { title: 'Modifier la Page', requiresAdmin: true, requiresSuperAdmin: true },
+    },
+    {
+      path: '/:pathMatch(.*)*',
+      name: 'NotFound',
+      component: () => import('../views/Errors/FourZeroFour.vue'),
+      meta: { title: 'Page introuvable' },
     },
   ],
   scrollBehavior(to, from, savedPosition) {
@@ -580,7 +561,6 @@ router.beforeEach(async (to, from, next) => {
 
   if (!isPublic && authStore.isAuthenticated) {
     if (!authStore.isAdmin) {
-      console.log("Accès refusé au panel Admin: Rôle insuffisant (" + authStore.userRole + ")");
       await authStore.logout()
       next({
         path: '/signin',
@@ -588,20 +568,18 @@ router.beforeEach(async (to, from, next) => {
       })
       return
     }
-  }
 
-  /* 
-  // Old check only for specific routes
-  if (to.meta.requiresAdmin && !authStore.isAdmin) {
-      // ...
+    if (to.meta.requiresSuperAdmin && authStore.userRole.toLowerCase() !== 'admin') {
+      next('/')
+      return
+    }
   }
-  */
 
   // Si l'utilisateur est connecté et va sur une page d'auth
   if (authStore.isAuthenticated && (to.path.startsWith('/signin') || to.path.startsWith('/signup'))) {
-    // Rediriger vers le dashboard
-    const redirect = (to.query.redirect as string) || '/'
-    next(redirect)
+    const rawRedirect = (to.query.redirect as string) || '/'
+    const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
+    next(safeRedirect)
     return
   }
 

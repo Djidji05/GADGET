@@ -3,9 +3,10 @@ import { ref, computed } from 'vue'
 import { authService, type Customer, type AuthResponse } from '@/services/auth'
 
 export const useAuthStore = defineStore('auth', () => {
-  // State
-  const customer = ref<Customer | null>(null)
-  const token = ref<string | null>(null)
+  // State — hydrate synchronously from localStorage so navigation guards work on hard refresh
+  const initialAuth = authService.getStoredAuthData()
+  const customer = ref<Customer | null>(initialAuth?.customer || null)
+  const token = ref<string | null>(initialAuth?.token || null)
   const isLoading = ref(false)
   const error = ref<string | null>(null)
   const isFirstLogin = ref(false)
@@ -33,15 +34,16 @@ export const useAuthStore = defineStore('auth', () => {
       const response = await authService.login({ email, password })
 
       // Handle 2FA requirement
-      if ((response as any).require2FA) {
+      if ('require2FA' in response && response.require2FA) {
         return response
       }
 
-      customer.value = response.customer
-      token.value = response.token
-      authService.saveAuthData(response)
+      const authData = response as AuthResponse
+      customer.value = authData.customer
+      token.value = authData.token
+      authService.saveAuthData(authData)
 
-      return response
+      return authData
     } catch (err: any) {
       error.value = err.response?.data?.message || 'Erreur de connexion'
       throw err
@@ -118,6 +120,10 @@ export const useAuthStore = defineStore('auth', () => {
     } finally {
       customer.value = null
       token.value = null
+      try {
+        const { useCartStore } = await import('@/stores/cart')
+        useCartStore().clearCart()
+      } catch {}
     }
   }
 

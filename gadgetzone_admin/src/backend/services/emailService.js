@@ -4,9 +4,12 @@ import { Resend } from 'resend';
  * Service d'envoi d'emails professionnels via Resend
  */
 
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
-const FROM_EMAIL = process.env.RESEND_FROM_EMAIL || 'notifications@panyem.com';
-
+const getResendClient = () => {
+    const apiKey = process.env.RESEND_API_KEY;
+    if (!apiKey || apiKey === 're_your_api_key_here') return null;
+    return new Resend(apiKey);
+};
+const getFromEmail = () => process.env.RESEND_FROM_EMAIL || 'notifications@panyem.com';
 const SITE_URL = process.env.FRONTEND_URL || 'https://panyem.com';
 
 /**
@@ -98,7 +101,8 @@ export const sendEmail = async (to, subject, textContent, htmlContent = null) =>
     }
 
     // Mode simulation si pas de clé API valide
-    if (!process.env.RESEND_API_KEY || process.env.RESEND_API_KEY === 're_your_api_key_here') {
+    const resend = getResendClient();
+    if (!resend) {
         console.log(`\n📧 [RESEND SIMULATION] (Clé API non configurée)`);
         console.log(`   Destinataire: ${to}`);
         console.log(`   Sujet: ${finalSubject}`);
@@ -108,7 +112,7 @@ export const sendEmail = async (to, subject, textContent, htmlContent = null) =>
 
     try {
         const { data, error } = await resend.emails.send({
-            from: `Panyem <${FROM_EMAIL}>`,
+            from: `Panyem <${getFromEmail()}>`,
             to: [to],
             subject: finalSubject,
             text: finalText || '',

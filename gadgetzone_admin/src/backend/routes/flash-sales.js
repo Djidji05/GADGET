@@ -51,28 +51,41 @@ router.get('/', authenticateToken, requireAdmin, async (req, res) => {
 /**
  * POST /api/flash-sales — Créer une vente flash (vendeur ou admin)
  */
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, isSeller, checkStoreActive, async (req, res) => {
     try {
         const { product_id, flash_price, start_at, end_at, stock_limit } = req.body;
-        if (!product_id || !flash_price || !start_at || !end_at) {
+        if (!product_id || flash_price === undefined || flash_price === null || !start_at || !end_at) {
             return res.status(400).json({ error: 'Champs requis : product_id, flash_price, start_at, end_at' });
+        }
+
+        const parsedFlashPrice = Number(flash_price);
+        if (!Number.isFinite(parsedFlashPrice) || parsedFlashPrice <= 0) {
+            return res.status(400).json({ error: 'Le prix flash doit être strictement positif' });
+        }
+
+        const startDate = new Date(start_at);
+        const endDate = new Date(end_at);
+        if (isNaN(startDate.getTime()) || isNaN(endDate.getTime()) || endDate <= startDate) {
+            return res.status(400).json({ error: 'Plage de dates invalide (end_at doit être postérieur à start_at)' });
         }
 
         const product = await Product.findByPk(product_id);
         if (!product) return res.status(404).json({ error: 'Produit non trouvé' });
 
         const original_price = Number(product.price);
-        const discount_percentage = Math.round(((original_price - Number(flash_price)) / original_price) * 100);
+        if (parsedFlashPrice >= original_price) {
+            return res.status(400).json({ error: 'Le prix flash doit être inférieur au prix original' });
+        }
+
+        const discount_percentage = Math.round(((original_price - parsedFlashPrice) / original_price) * 100);
 
         if (discount_percentage <= 0) {
-            return res.status(400).json({ error: 'Le prix flash doit être inférieur au prix original' });
+            return res.status(400).json({ error: 'La remise doit être supérieure à 0%' });
         }
 
         // Vérifier que le vendeur possède ce produit
         if (req.user.role === 'seller') {
-            const { Store } = await import('../models/index.js');
-            const store = await Store.findOne({ where: { userId: req.user.id } });
-            if (!store || product.storeId !== store.id) {
+            if (!req.store || product.storeId !== req.store.id) {
                 return res.status(403).json({ error: 'Ce produit ne vous appartient pas' });
             }
         }
@@ -81,13 +94,13 @@ router.post('/', authenticateToken, async (req, res) => {
             product_id,
             store_id: req.user.role === 'seller' ? product.storeId : null,
             original_price,
-            flash_price: Number(flash_price),
+            flash_price: parsedFlashPrice,
             discount_percentage,
-            start_at: new Date(start_at),
-            end_at: new Date(end_at),
+            start_at: startDate,
+            end_at: endDate,
             stock_limit: stock_limit || null,
             current_stock: stock_limit || null,
-            status: new Date(start_at) <= new Date() ? 'active' : 'scheduled'
+            status: startDate <= new Date() ? 'active' : 'scheduled'
         });
 
         res.status(201).json({ message: 'Vente flash créée', flash_sale: sale });

@@ -42,7 +42,10 @@ class ProductController {
             res.json(result);
         } catch (error) {
             console.error('❌ Controller Error [getAllProducts]:', error);
-            res.status(500).json({ error: 'Failed to fetch products', message: error.message, stack: error.stack });
+            res.status(500).json({
+                error: 'Failed to fetch products',
+                ...(process.env.NODE_ENV !== 'production' && { message: error.message })
+            });
         }
     };
 

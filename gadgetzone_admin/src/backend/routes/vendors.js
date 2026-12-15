@@ -66,6 +66,12 @@ router.post('/apply', authenticateToken, async (req, res) => {
                     message: 'Votre compte vendeur est déjà actif.'
                 });
             }
+            if (existingStore.status === 'suspended') {
+                return res.status(403).json({
+                    error: 'Store suspended',
+                    message: 'Votre boutique est suspendue. Contactez le support pour toute réactivation.'
+                });
+            }
 
             // Si la précédente candidature était annulée ou refusée, on la met à jour et relance en statut pending
             let slug = slugify(storeName);
@@ -196,6 +202,13 @@ router.put('/apply', authenticateToken, async (req, res) => {
         const store = await Store.findOne({ where: { userId } });
         if (!store) {
             return res.status(404).json({ message: 'Aucune candidature trouvée à mettre à jour.' });
+        }
+
+        if (store.status === 'suspended' || store.status === 'active') {
+            return res.status(403).json({
+                error: 'Forbidden',
+                message: 'Impossible de modifier une candidature pour une boutique active ou suspendue.'
+            });
         }
 
         store.name = storeName || store.name;
@@ -751,6 +764,26 @@ router.patch('/me/orders/:id', authenticateToken, isSeller, checkStoreActive, as
             });
         }
 
+        const allowedStatuses = ['processing', 'shipped', 'cancelled'];
+        if (!status || !allowedStatuses.includes(status)) {
+            return res.status(400).json({
+                error: 'Statut invalide',
+                message: status === 'delivered'
+                    ? 'La validation de livraison nécessite obligatoirement le scan du QR code client.'
+                    : `Statut non autorisé pour un vendeur (${allowedStatuses.join(', ')}).`
+            });
+        }
+
+        // Prevent shipping an unpaid order
+        if ((status === 'processing' || status === 'shipped') && (order.status === 'payment_pending' || order.status === 'pending')) {
+            return res.status(400).json({
+                error: 'Paiement requis',
+                message: 'Impossible de traiter ou expédier une commande non confirmée par un paiement.'
+            });
+        }
+
+        const oldStatus = order.status;
+
         // Update Order Status
         const updateData = {
             status,
@@ -758,28 +791,24 @@ router.patch('/me/orders/:id', authenticateToken, isSeller, checkStoreActive, as
         };
 
         const now = new Date();
-        if (status === 'confirmed' && !order.confirmed_at) updateData.confirmed_at = now;
         if (status === 'shipped' && !order.shipped_at) updateData.shipped_at = now;
-        if (status === 'delivered') {
-            updateData.delivered_at = now;
-            if (!order.delivered_at) updateData.delivered_at = now;
-        }
+        if (status === 'cancelled' && !order.cancelled_at) updateData.cancelled_at = now;
 
         await order.update(updateData);
 
         // CREATE ORDER LOG
-        if (status !== order.status) {
+        if (status !== oldStatus) {
             await OrderLog.create({
                 order_id: order.id,
                 user_id: req.user.id, // Authenticated Vendor
                 action: 'status_change',
-                old_status: order.status,
+                old_status: oldStatus,
                 new_status: status,
                 details: `Statut mis à jour par le vendeur ${req.store ? req.store.name : ''}`
             });
 
             // Notify customer
-            await notifyOrderStatusChange(order, order.status, status);
+            await notifyOrderStatusChange(order, oldStatus, status);
         }
 
         // Update All Items (Legacy support / Consistency)
@@ -1427,26 +1456,7 @@ router.get('/me/transactions', authenticateToken, isSeller, checkStoreActive, as
     }
 });
 
-/**
- * GET /api/vendors/me/products
- * Lister les produits du vendeur (pour sélection boost)
- */
-router.get('/me/products', authenticateToken, isSeller, checkStoreActive, async (req, res) => {
-    try {
-        const storeId = req.store.id;
-        const products = await Product.findAll({
-            where: { storeId, status: 'active' },
-            attributes: ['id', 'name', 'image_url', 'price'],
-            order: [['created_at', 'DESC']],
-            limit: 100, // ⚡ Sécurité: ne pas charger tout le catalogue sans pagination
-            raw: true
-        });
-        res.json(products);
-    } catch (error) {
-        console.error('Get seller products error:', error);
-        res.status(500).json({ error: 'Erreur serveur' });
-    }
-});
+// Duplicate GET /me/products removed (defined at line 453)
 
 /**
  * POST /api/vendors/me/boost
@@ -1488,8 +1498,9 @@ router.post('/me/boost', authenticateToken, isSeller, checkStoreActive, async (r
         });
 
         const paymentService = new PaymentService();
-        const returnUrl = `http://localhost:5173/seller/boost?success=true`;
-        const redirectUrl = await paymentService.initiateMonCashPayment(`BOOST_${boost.id}`, pkg.price, returnUrl);
+        const frontendUrl = (process.env.FRONTEND_URL || 'https://panyem.com').replace(/\/+$/, '');
+        const returnUrl = `${frontendUrl}/seller/boost?success=true`;
+        const redirectUrl = await paymentService.initiateMonCashPayment(`BOOST_${boost.id}`, pkg.price, req.user.id, returnUrl);
 
 
         res.json({ redirectUrl, boostId: boost.id });

@@ -33,7 +33,7 @@ export default class OrderService extends BaseService {
         const points_to_use = data.points_to_use || data.pointsToUse;
 
 
-        return await sequelize.transaction(async (t) => {
+        const result = await sequelize.transaction(async (t) => {
             const user = await User.findByPk(user_id, { transaction: t });
             if (!user) throw new Error('User not found');
 
@@ -52,8 +52,12 @@ export default class OrderService extends BaseService {
                     throw new Error(`Quantité invalide pour le produit ${actualProductId}. La quantité doit être un nombre entier positif.`);
                 }
 
-                const product = await Product.findByPk(actualProductId, { transaction: t });
+                const product = await Product.findByPk(actualProductId, { transaction: t, lock: t.LOCK.UPDATE });
                 if (!product) throw new Error(`Produit ${actualProductId} introuvable`);
+
+                if (Number(product.stock) < item.quantity) {
+                    throw new Error(`Stock insuffisant pour le produit ${product.name} (Disponible : ${product.stock}).`);
+                }
 
                 if (!product.storeId) {
                     throw new Error(`Le produit ${product.name} n'a pas de vendeur attribué (storeId manquant).`);
@@ -281,8 +285,7 @@ export default class OrderService extends BaseService {
         // 📡 SSE : Notifier chaque vendeur concerné en temps réel (après commit transaction)
         setImmediate(async () => {
             try {
-                // Récupérer les vendeurs liés aux boutiques de la commande
-                const storeIds = [...new Set(items.map(i => i.storeId).filter(Boolean))];
+                const storeIds = [...new Set((items || []).map(i => i.storeId).filter(Boolean))];
                 for (const storeId of storeIds) {
                     const store = await Store.findByPk(storeId, { include: [{ model: User, as: 'owner', attributes: ['id'] }] });
                     if (store?.owner?.id) {
@@ -296,9 +299,16 @@ export default class OrderService extends BaseService {
                 console.error('❌ SSE [new_order]:', err.message);
             }
         });
+
+        return result;
     }
 
     async updateStatus(id, newStatus, userId) {
+        const allowedStatuses = ['pending', 'payment_pending', 'partially_paid', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'];
+        if (!allowedStatuses.includes(newStatus)) {
+            throw new Error(`Statut de commande invalide : ${newStatus}`);
+        }
+
         return await sequelize.transaction(async (t) => {
             // 🔒 VERROUILLAGE ATOMIQUE : Bloquer la ligne en base jusqu'à la fin de la transaction.
             const order = await Order.findByPk(id, { transaction: t, lock: t.LOCK.UPDATE });
@@ -406,29 +416,37 @@ export default class OrderService extends BaseService {
         });
     }
 
-    async cancelOrder(id, userId, role) {
-        const order = await this.getOrderDetails(id);
-        if (!order) throw new Error('Order not found');
-        if (order.user_id !== userId && role !== 'admin') throw new Error('Unauthorized');
-        // Autoriser l'annulation si la commande n'est pas encore expédiée ou livrée
-        const cancellableStatuses = ['payment_pending', 'pending', 'confirmed'];
-        if (!cancellableStatuses.includes(order.status)) {
-            throw new Error(`Impossible d'annuler une commande au statut '${order.status}'.`);
-        }
-        
-        // 🔑 Capturer le statut actuel AVANT la transaction pour la logique financière
-        const oldStatus = order.status;
+    async cancelOrder(id, userId, role, externalT = null) {
+        const execute = async (t) => {
+            const order = await Order.findByPk(id, {
+                include: ['items'],
+                transaction: t,
+                lock: t.LOCK.UPDATE
+            });
+            if (!order) throw new Error('Order not found');
+            if (order.user_id !== userId && role !== 'admin' && role !== 'system') {
+                throw new Error('Unauthorized');
+            }
 
-        return await sequelize.transaction(async (t) => {
-            for (const item of order.items) {
-                await Product.increment('stock', { where: { id: item.product_id }, by: item.quantity, transaction: t });
-                
-                // 📦 RÉAPPROVISIONNEMENT DU STOCK VENDEUR (OFFRE)
-                if (item.offer_id) {
-                    await Offer.increment('stock', { where: { id: item.offer_id }, by: item.quantity, transaction: t });
+            const cancellableStatuses = ['payment_pending', 'pending', 'partially_paid', 'confirmed'];
+            if (!cancellableStatuses.includes(order.status)) {
+                throw new Error(`Impossible d'annuler une commande au statut '${order.status}'.`);
+            }
+
+            const oldStatus = order.status;
+            // Le stock principal n'est décompté qu'à la confirmation de paiement (finalizePayment)
+            const stockWasDecremented = oldStatus === 'confirmed';
+
+            for (const item of (order.items || [])) {
+                if (stockWasDecremented) {
+                    await Product.increment('stock', { where: { id: item.product_id }, by: item.quantity, transaction: t });
+
+                    if (item.offer_id) {
+                        await Offer.increment('stock', { where: { id: item.offer_id }, by: item.quantity, transaction: t });
+                    }
                 }
 
-                // ⚡ RÉAPPROVISIONNEMENT DE LA VENTE FLASH SI EXISTANTE ET ACTIVE
+                // ⚡ RÉAPPROVISIONNEMENT DE LA VENTE FLASH (réservée dès createOrder)
                 const activeFlashSale = await FlashSale.findOne({
                     where: {
                         product_id: item.product_id,
@@ -454,7 +472,11 @@ export default class OrderService extends BaseService {
                 transaction: t
             });
             if (loyaltyTx && loyaltyTx.points_spent > 0) {
-                const loyaltyAccount = await LoyaltyAccount.findOne({ where: { user_id: order.user_id }, transaction: t });
+                const loyaltyAccount = await LoyaltyAccount.findOne({
+                    where: { user_id: order.user_id },
+                    transaction: t,
+                    lock: t.LOCK.UPDATE
+                });
                 if (loyaltyAccount) {
                     await loyaltyAccount.increment('points_balance', { by: loyaltyTx.points_spent, transaction: t });
                     await LoyaltyTransaction.create({
@@ -467,27 +489,25 @@ export default class OrderService extends BaseService {
                 }
             }
 
-            // 💸 RÉVERSION FINANCIÈRE (Pending Balance)
-            if (oldStatus === 'confirmed' || oldStatus === 'pending') {
-                const orderItems = await OrderItem.findAll({ 
+            // 💸 RÉVERSION FINANCIÈRE (Pending Balance) uniquement si le paiement avait été confirmé
+            if (oldStatus === 'confirmed') {
+                const orderItems = await OrderItem.findAll({
                     where: { order_id: id },
                     include: [{ model: Product, as: 'product' }],
                     transaction: t
                 });
-                
-                if (orderItems.length > 0) {
+
+                if (orderItems.length > 0 && orderItems[0].product) {
                     const storeId = orderItems[0].product.storeId;
-                    const wallet = await Wallet.findOne({ where: { storeId }, transaction: t });
-                    
+                    const wallet = await Wallet.findOne({ where: { storeId }, transaction: t, lock: t.LOCK.UPDATE });
+
                     if (wallet) {
-                        // 💸 RÉVERSION VIA SNAPSHOT : On utilise le montant net enregistré
                         const netToRevert = Number(order.seller_net_amount) > 0
                             ? Number(order.seller_net_amount)
-                            : (orderItems.reduce((sum, i) => sum + (Number(i.price) * i.quantity), 0) * (1 - (order.seller_commission_rate || 0)/100));
+                            : (orderItems.reduce((sum, i) => sum + (Number(i.price) * i.quantity), 0) * (1 - (order.seller_commission_rate || 0) / 100));
 
-                        // 🛡️ SÉCURITÉ PENDING : Vérifier que le solde est suffisant pour annuler
                         if (Number(wallet.pending_balance) < netToRevert) {
-                            console.warn(`⚠️ Nettoyage financier : Solde en attente insuffisant pour l'ordre #${id}. Mise à zéro du solde au lieu d'un débit négatif.`);
+                            console.warn(`⚠️ Nettoyage financier : Solde en attente insuffisant pour l'ordre #${id}. Mise à zéro du solde.`);
                             await wallet.update({ pending_balance: 0 }, { transaction: t });
                         } else {
                             await wallet.decrement('pending_balance', { by: netToRevert, transaction: t });
@@ -496,7 +516,7 @@ export default class OrderService extends BaseService {
                 }
             }
 
-            const updated = await order.update({ status: 'cancelled' }, { transaction: t });
+            const updated = await order.update({ status: 'cancelled', cancelled_at: new Date() }, { transaction: t });
 
             await OrderLog.create({
                 order_id: id,
@@ -504,12 +524,15 @@ export default class OrderService extends BaseService {
                 action: 'cancelled',
                 old_status: oldStatus,
                 new_status: 'cancelled',
-                details: 'Order cancelled by user/admin. Stock and Referral reverted.'
+                details: role === 'system' ? 'Abandoned order auto-cancelled.' : 'Order cancelled by user/admin. Stock and Referral reverted.'
             }, { transaction: t });
 
             notifyOrderStatusChange(updated, oldStatus, 'cancelled').catch(console.error);
             return updated;
-        });
+        };
+
+        if (externalT) return await execute(externalT);
+        return await sequelize.transaction(execute);
     }
 
     /**

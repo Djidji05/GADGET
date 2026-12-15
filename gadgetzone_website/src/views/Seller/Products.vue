@@ -78,7 +78,7 @@
             
             <!-- Product Image -->
             <div class="w-24 h-24 rounded-xl overflow-hidden bg-gray-50 flex-shrink-0 border border-gray-100 relative">
-                <img alt="" :src="product.image_url || 'https://via.placeholder.com/100'" class="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500" />
+                <img alt="" :src="product.image_url || '/placeholder-product.svg'" class="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500" />
                 <div v-if="product.status === 'deleted'" class="absolute inset-0 bg-gray-900/50 flex items-center justify-center backdrop-blur-[1px]">
                     <i class="fas fa-ban text-white text-xl"></i>
                 </div>

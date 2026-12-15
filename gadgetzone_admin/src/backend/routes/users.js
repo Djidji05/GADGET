@@ -2,7 +2,7 @@ import express from 'express';
 import { Op } from 'sequelize';
 import bcrypt from 'bcrypt';
 import { User, Store } from '../models/index.js';
-import { authenticateToken, hasPermission } from '../middleware/auth.js';
+import { authenticateToken, requireAdmin, hasPermission, requireSuperAdmin, invalidateUserCache } from '../middleware/auth.js';
 import { notifyNewSystemUser } from '../utils/notificationHelper.js';
 
 const router = express.Router();
@@ -58,7 +58,7 @@ router.get('/', authenticateToken, hasPermission('manage_users'), async (req, re
  * POST /api/users
  * Create a new admin or gestionnaire
  */
-router.post('/', authenticateToken, hasPermission('manage_users'), async (req, res) => {
+router.post('/', authenticateToken, requireSuperAdmin, async (req, res) => {
     try {
         const { firstName, lastName, email, password, role, phone } = req.body;
 
@@ -120,6 +120,27 @@ router.post('/', authenticateToken, hasPermission('manage_users'), async (req, r
     }
 });
 
+router.get('/search', authenticateToken, requireAdmin, async (req, res) => {
+    try {
+        const { q = '' } = req.query;
+        const users = await User.findAll({
+            where: q ? {
+                [Op.or]: [
+                    { name: { [Op.iLike]: `%${q}%` } },
+                    { email: { [Op.iLike]: `%${q}%` } }
+                ]
+            } : {},
+            attributes: { exclude: ['password', 'resetPasswordToken', 'two_factor_code'] },
+            order: [['created_at', 'DESC']],
+            limit: 50
+        });
+        res.json(users);
+    } catch (error) {
+        console.error('Error searching users:', error);
+        res.status(500).json({ error: 'Internal server error' });
+    }
+});
+
 /**
  * GET /api/users/:id
  * Get user by ID
@@ -152,7 +173,7 @@ router.get('/:id', authenticateToken, hasPermission('manage_users'), async (req,
  * PUT /api/users/:id
  * Update an existing user
  */
-router.put('/:id', authenticateToken, hasPermission('manage_users'), async (req, res) => {
+router.put('/:id', authenticateToken, requireSuperAdmin, async (req, res) => {
     try {
         const { firstName, lastName, email, role, phone, password } = req.body;
         const userId = req.params.id;
@@ -189,8 +210,14 @@ router.put('/:id', authenticateToken, hasPermission('manage_users'), async (req,
         }
 
         await user.update(updates);
+        invalidateUserCache(user.id);
 
-        res.json({ message: 'Utilisateur mis à jour avec succès', user });
+        const safeUser = user.toJSON();
+        delete safeUser.password;
+        delete safeUser.resetPasswordToken;
+        delete safeUser.two_factor_code;
+
+        res.json({ message: 'Utilisateur mis à jour avec succès', user: safeUser });
     } catch (error) {
         console.error('Error updating user:', error);
         res.status(500).json({ error: 'Internal server error' });
@@ -201,7 +228,7 @@ router.put('/:id', authenticateToken, hasPermission('manage_users'), async (req,
  * DELETE /api/users/:id
  * Delete a user
  */
-router.delete('/:id', authenticateToken, hasPermission('manage_users'), async (req, res) => {
+router.delete('/:id', authenticateToken, requireSuperAdmin, async (req, res) => {
     try {
         const user = await User.findByPk(req.params.id);
 

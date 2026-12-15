@@ -8,7 +8,7 @@ dotenv.config();
 const stripeInstances = {};
 
 async function getStripeKey() {
-  let secretKey = process.env.STRIPE_SECRET_KEY || 'sk_test_placeholder_key_panyem';
+  let secretKey = process.env.STRIPE_SECRET_KEY || null;
   try {
     const keySetting = await Setting.findOne({ where: { category: 'payment', key: 'stripe_secret_key' } });
     if (keySetting && keySetting.value) {
@@ -22,6 +22,9 @@ async function getStripeKey() {
 
 async function getStripeInstance() {
   const secretKey = await getStripeKey();
+  if (!secretKey || secretKey.includes('placeholder') || secretKey.trim() === '') {
+    throw new Error('Stripe secret key is not configured');
+  }
   if (!stripeInstances[secretKey]) {
     stripeInstances[secretKey] = new Stripe(secretKey);
   }
@@ -64,16 +67,18 @@ const stripeService = {
       const successUrl = returnUrl || `${frontendUrl}/payment/success?session_id={CHECKOUT_SESSION_ID}`;
       const cancelUrl = `${frontendUrl}/payment/cancelled`;
 
-      // 4. Détecter si la clé Stripe est un placeholder (ou absente) pour basculer en mode Mock
+      // 4. Vérifier la configuration de la clé Stripe (mode mock strictement réservé aux tests)
       const secretKey = await getStripeKey();
       if (!secretKey || secretKey.includes('placeholder') || secretKey.trim() === '') {
-        const mockSessionId = `cs_mock_${orderId}_${Math.random().toString(36).substring(2, 9)}`;
-        const finalSuccessUrl = successUrl.replace('{CHECKOUT_SESSION_ID}', mockSessionId);
-        console.log(`[Stripe MOCK] Détecté clé placeholder. Redirection simulée vers : ${finalSuccessUrl}`);
-        return {
-          redirectUrl: finalSuccessUrl,
-          token: mockSessionId
-        };
+        if (process.env.NODE_ENV === 'test') {
+          const mockSessionId = `cs_mock_${orderId}_${Math.random().toString(36).substring(2, 9)}`;
+          const finalSuccessUrl = successUrl.replace('{CHECKOUT_SESSION_ID}', mockSessionId);
+          return {
+            redirectUrl: finalSuccessUrl,
+            token: mockSessionId
+          };
+        }
+        throw new Error('Stripe payment gateway is not configured');
       }
 
       console.log(`Creating Stripe Checkout Session for order ${orderId}: ${amountHTG} HTG -> ${amountUSD.toFixed(2)} USD (Taux: ${exchangeRateNum})`);
@@ -130,6 +135,10 @@ const stripeService = {
   retrieveSession: async (sessionId) => {
     try {
       if (sessionId && sessionId.startsWith('cs_mock_')) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.warn('🛑 Rejected cs_mock_ Stripe session outside test environment');
+          return null;
+        }
         const parts = sessionId.split('_');
         const orderId = parts[2];
         return {

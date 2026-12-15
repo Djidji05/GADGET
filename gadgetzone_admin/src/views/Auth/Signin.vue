@@ -94,19 +94,28 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import FullScreenLayout from '@/components/layout/FullScreenLayout.vue'
 
-const apiUrl = import.meta.env.VITE_API_URL
-
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
 
 const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
+
+onMounted(() => {
+  const errCode = route.query.error as string | undefined
+  const reason = route.query.reason as string | undefined
+  if (errCode === 'access_denied_admin_only') {
+    authStore.error = 'Accès refusé : panneau réservé aux administrateurs.'
+  } else if (reason === 'inactivity' || reason === 'timeout') {
+    authStore.error = 'Votre session a expiré pour cause d\'inactivité. Veuillez vous reconnecter.'
+  }
+})
 
 const togglePasswordVisibility = () => {
   showPassword.value = !showPassword.value
@@ -121,8 +130,9 @@ const handleSubmit = async () => {
   })
 
   if (result.success) {
-    const redirect = router.currentRoute.value.query.redirect as string || '/'
-    router.push(redirect)
+    const rawRedirect = (route.query.redirect as string) || '/'
+    const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
+    router.push(safeRedirect)
   }
 }
 

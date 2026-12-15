@@ -1,6 +1,6 @@
 {
-  "name": "HTFasil",
-  "short_name": "HTFasil",
+  "name": "Panyem",
+  "short_name": "Panyem",
   "description": "La marketplace #1 en Haïti — Achetez et vendez en toute confiance",
   "start_url": "/",
   "display": "standalone",
@@ -27,7 +27,7 @@
   "shortcuts": [
     {
       "name": "Mes Commandes",
-      "url": "/account/orders",
+      "url": "/orders",
       "icons": [{ "src": "/pwa-192x192.png", "sizes": "192x192" }]
     },
     {

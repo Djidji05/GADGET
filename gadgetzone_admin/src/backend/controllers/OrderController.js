@@ -1,4 +1,3 @@
-import fs from 'fs';
 import OrderService from '../services/OrderService.js';
 import { User, Order, sequelize } from '../models/index.js';
 import { Op } from 'sequelize';
@@ -52,7 +51,10 @@ class OrderController {
             });
         } catch (error) {
             console.error('❌ Controller Error [getAllOrders]:', error);
-            res.status(500).json({ error: 'Failed to fetch orders', message: error.message, stack: error.stack });
+            res.status(500).json({
+                error: 'Failed to fetch orders',
+                ...(process.env.NODE_ENV !== 'production' && { message: error.message })
+            });
         }
     };
 
@@ -75,9 +77,6 @@ class OrderController {
 
     createOrder = async (req, res) => {
         try {
-            console.log('📦 Create Order Request:', JSON.stringify(req.body, null, 2));
-            fs.appendFileSync('C:\\Users\\ndjiv\\OneDrive\\Desktop\\Gadget\\panyem_admin\\scratch\\debug.log', '📦 Create Order Request: ' + JSON.stringify(req.body) + '\n');
-            
             // 🛡️ SÉCURISATION : Forcer l'ID utilisateur à celui de la session pour éviter l'usurpation
             const orderData = {
                 ...req.body,
@@ -87,11 +86,8 @@ class OrderController {
             const order = await this.orderService.createOrder(orderData);
             res.status(201).json(order);
         } catch (error) {
-            console.error('❌ Controller Error [createOrder]:', error); // Log full error object (includes stack)
-            try {
-                fs.appendFileSync('C:\\Users\\ndjiv\\OneDrive\\Desktop\\Gadget\\panyem_admin\\scratch\\debug.log', '❌ Controller Error [createOrder]: ' + error.message + '\n' + error.stack + '\n');
-            } catch (e) {}
-            res.status(400).json({ error: error.message, stack: error.stack });
+            console.error('❌ Controller Error [createOrder]:', error);
+            res.status(400).json({ error: error.message });
         }
 
     };
@@ -137,10 +133,16 @@ class OrderController {
             const { orderNumber } = req.params;
             if (!orderNumber) return res.status(400).json({ error: 'Order number is required' });
 
-            // On utilise le service pour trouver par numéro public
+            const cleaned = String(orderNumber).trim().replace(/^#/, '').replace(/^ORD-/i, '');
+            const isNumeric = /^\d+$/.test(cleaned);
+
+            const whereClause = isNumeric
+                ? { [Op.or]: [{ id: parseInt(cleaned, 10) }, { tracking_number: orderNumber }, { transaction_id: orderNumber }] }
+                : { [Op.or]: [{ tracking_number: orderNumber }, { transaction_id: orderNumber }] };
+
             const order = await Order.findOne({
-                where: { order_number: orderNumber },
-                attributes: ['id', 'order_number', 'status', 'created_at', 'delivered_at', 'shipped_at']
+                where: whereClause,
+                attributes: ['id', 'status', 'tracking_number', 'carrier_name', 'created_at', 'delivered_at', 'shipped_at']
             });
 
             if (!order) return res.status(404).json({ error: 'Commande introuvable' });

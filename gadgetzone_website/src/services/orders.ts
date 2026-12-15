@@ -131,6 +131,7 @@ export const ordersService = {
       shipping_coordinates: data.shippingCoordinates,
       reference_point: data.referencePoint,
       payment_method: data.paymentMethod,
+      promo_code: data.promoCode,
       points_to_use: data.pointsToUse
     }
 
@@ -164,7 +165,7 @@ export const ordersService = {
 
   // Mettre à jour le statut de la commande (admin only)
   updateOrderStatus: async (id: number, status: Order['status']): Promise<Order> => {
-    const response = await api.put(`/orders/${id}/status`, { status })
+    const response = await api.put(`/orders/${id}`, { status })
     return mapOrderResponse(response.data)
   },
 

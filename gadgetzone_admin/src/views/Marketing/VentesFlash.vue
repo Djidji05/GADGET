@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <div class="p-4 sm:p-6 space-y-6">
     <!-- Header -->
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -157,7 +157,7 @@
                 <label class="text-sm font-semibold text-gray-700 dark:text-gray-300">Produit <span class="text-red-500">*</span></label>
                 <div class="relative">
                   <Search class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
-                  <input v-model="productSearch" type="text" placeholder="Rechercher un produit..." class="w-full pl-9 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl dark:bg-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-red-500" @focus="showProductDropdown = true" @blur="setTimeout(() => { showProductDropdown = false }, 200)" />
+                  <input v-model="productSearch" type="text" placeholder="Rechercher un produit..." class="w-full pl-9 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl dark:bg-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-red-500" @focus="showProductDropdown = true" @blur="handleProductBlur" />
                   <div v-if="showProductDropdown && filteredProducts.length > 0" class="absolute z-20 top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl overflow-hidden max-h-52 overflow-y-auto">
                     <button v-for="p in filteredProducts" :key="p.id" type="button" @click="selectProduct(p)" class="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-left">
                       <img :src="p.image_url || '/placeholder.png'" class="w-8 h-8 rounded-lg object-cover border border-gray-100 dark:border-gray-700" />
@@ -178,8 +178,8 @@
               <div class="space-y-1.5">
                 <label class="text-sm font-semibold text-gray-700 dark:text-gray-300">Prix Flash (HTG) <span class="text-red-500">*</span></label>
                 <input v-model.number="form.flash_price" type="number" min="1" step="0.01" placeholder="ex: 5000" class="w-full px-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl dark:bg-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-red-500" required />
-                <p v-if="form.selectedProduct && form.flash_price > 0 && form.flash_price < form.selectedProduct.price" class="text-xs text-green-600 dark:text-green-400 font-bold">Remise de {{ computedDiscount }}% — economie de {{ formatPrice(form.selectedProduct.price - form.flash_price) }} HTG</p>
-                <p v-else-if="form.selectedProduct && form.flash_price >= form.selectedProduct.price" class="text-xs text-red-500 font-semibold">Le prix flash doit etre inferieur au prix original ({{ formatPrice(form.selectedProduct.price) }} HTG)</p>
+                <p v-if="form.selectedProduct && Number(form.flash_price) > 0 && Number(form.flash_price) < form.selectedProduct.price" class="text-xs text-green-600 dark:text-green-400 font-bold">Remise de {{ computedDiscount }}% — economie de {{ formatPrice(form.selectedProduct.price - Number(form.flash_price)) }} HTG</p>
+                <p v-else-if="form.selectedProduct && Number(form.flash_price) >= form.selectedProduct.price" class="text-xs text-red-500 font-semibold">Le prix flash doit etre inferieur au prix original ({{ formatPrice(form.selectedProduct.price) }} HTG)</p>
               </div>
               <!-- Date Range -->
               <div class="grid grid-cols-2 gap-3">
@@ -241,6 +241,12 @@ const productSearch = ref('')
 const showProductDropdown = ref(false)
 const now = ref(Date.now())
 let ticker: ReturnType<typeof setInterval> | null = null
+let blurTimeout: ReturnType<typeof setTimeout> | null = null
+
+const handleProductBlur = () => {
+  if (blurTimeout) clearTimeout(blurTimeout)
+  blurTimeout = setTimeout(() => { showProductDropdown.value = false }, 200)
+}
 
 const form = ref({
   selectedProduct: null as any,
@@ -374,7 +380,10 @@ onMounted(async () => {
   ticker = setInterval(() => { now.value = Date.now() }, 1_000)
 })
 
-onUnmounted(() => { if (ticker) clearInterval(ticker) })
+onUnmounted(() => {
+  if (ticker) clearInterval(ticker)
+  if (blurTimeout) clearTimeout(blurTimeout)
+})
 </script>
 
 <style scoped>

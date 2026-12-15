@@ -112,12 +112,12 @@ router.get('/overview', authenticateToken, requireAdmin, cacheMiddleware(5), asy
 
       // 5. Nouveaux clients (actuel)
       sequelize.query(`
-        SELECT COUNT(*) as count FROM users WHERE created_at >= :startDate AND role = 'user'
+        SELECT COUNT(*) as count FROM users WHERE created_at >= :startDate AND role IN ('customer', 'user')
       `, { replacements: { startDate }, type: sequelize.QueryTypes.SELECT }),
 
       // 6. Nouveaux clients (précédent)
       sequelize.query(`
-        SELECT COUNT(*) as count FROM users WHERE created_at >= :previousStartDate AND created_at < :previousEndDate AND role = 'user'
+        SELECT COUNT(*) as count FROM users WHERE created_at >= :previousStartDate AND created_at < :previousEndDate AND role IN ('customer', 'user')
       `, { replacements: { previousStartDate, previousEndDate }, type: sequelize.QueryTypes.SELECT })
     ]);
 
@@ -155,7 +155,7 @@ router.get('/overview', authenticateToken, requireAdmin, cacheMiddleware(5), asy
 
     // --- GLOBAL TOTALS (Optimized: Individual queries are faster in PG than 6 subqueries in one row) ---
     const [[{ count: totalUsers }], [{ count: totalProducts }], [{ count: totalOrders }], [{ count: totalSellers }], [{ revenue: totalRevenue }], [{ revenue: totalBoostsRevenue }]] = await Promise.all([
-      sequelize.query("SELECT COUNT(*) as count FROM users WHERE role IN ('user', 'seller') AND created_at >= :startDate", { replacements: { startDate }, type: sequelize.QueryTypes.SELECT }),
+      sequelize.query("SELECT COUNT(*) as count FROM users WHERE role IN ('customer', 'user', 'seller') AND created_at >= :startDate", { replacements: { startDate }, type: sequelize.QueryTypes.SELECT }),
       sequelize.query("SELECT COUNT(*) as count FROM products WHERE created_at >= :startDate", { replacements: { startDate }, type: sequelize.QueryTypes.SELECT }),
       sequelize.query("SELECT COUNT(*) as count FROM orders WHERE created_at >= :startDate", { replacements: { startDate }, type: sequelize.QueryTypes.SELECT }),
       sequelize.query("SELECT COUNT(*) as count FROM stores WHERE status = 'active' AND created_at >= :startDate", { replacements: { startDate }, type: sequelize.QueryTypes.SELECT }),
@@ -202,7 +202,7 @@ router.get('/notifications-count', cacheMiddleware(1), async (req, res) => {
       sequelize.query("SELECT COUNT(*) as count FROM orders WHERE status = 'pending'", { type: sequelize.QueryTypes.SELECT }),
       
       // 2. Nouveaux clients (24h)
-      sequelize.query("SELECT COUNT(*) as count FROM users WHERE role = 'user' AND created_at >= NOW() - INTERVAL '1 DAY'", { type: sequelize.QueryTypes.SELECT }),
+      sequelize.query("SELECT COUNT(*) as count FROM users WHERE role IN ('customer', 'user') AND created_at >= NOW() - INTERVAL '1 DAY'", { type: sequelize.QueryTypes.SELECT }),
       
       // 3. Nouveaux produits (24h)
       sequelize.query("SELECT COUNT(*) as count FROM products WHERE created_at >= NOW() - INTERVAL '1 DAY'", { type: sequelize.QueryTypes.SELECT }),
@@ -928,21 +928,10 @@ router.get('/customer-demographics', cacheMiddleware(5), async (req, res) => {
 });
 
 /**
- * GET /api/stats/monthly-sales
- * Ventes mensuelles (graphique barres simple)
- */
-router.get('/monthly-sales', cacheMiddleware(5), async (req, res) => {
-  try {
-    const { year = new Date().getFullYear() } = req.query;
-    const targetYear = parseInt(year);
-
-    console.log(`📊 Generating monthly sales for year: ${targetYear}`);
-
-/**
  * GET /api/stats/security-alerts
  * Récupérer les 10 dernières alertes de sécurité critiques ou élevées
  */
-router.get('/security-alerts', cacheMiddleware(1), async (req, res) => {
+router.get('/security-alerts', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const alerts = await SecurityLog.findAll({
       where: {
@@ -954,8 +943,7 @@ router.get('/security-alerts', cacheMiddleware(1), async (req, res) => {
       order: [['created_at', 'DESC']],
       limit: 10
     });
-    
-    // Total d'alertes non lues pour badger
+
     const count = await SecurityLog.count({
       where: { status: 'unread' }
     });
@@ -971,12 +959,12 @@ router.get('/security-alerts', cacheMiddleware(1), async (req, res) => {
  * PUT /api/stats/security-alerts/:id/resolve
  * Marquer une alerte comme résolue
  */
-router.put('/security-alerts/:id/resolve', async (req, res) => {
+router.put('/security-alerts/:id/resolve', authenticateToken, requireAdmin, async (req, res) => {
   try {
     const { id } = req.params;
     const alert = await SecurityLog.findByPk(id);
     if (!alert) return res.status(404).json({ error: 'Alerte non trouvée' });
-    
+
     await alert.update({ status: 'resolved' });
     res.json({ success: true, message: 'Alerte résolue' });
   } catch (error) {
@@ -984,6 +972,17 @@ router.put('/security-alerts/:id/resolve', async (req, res) => {
     res.status(500).json({ error: 'Erreur lors de la résolution de l\'alerte' });
   }
 });
+
+/**
+ * GET /api/stats/monthly-sales
+ * Ventes mensuelles (graphique barres simple)
+ */
+router.get('/monthly-sales', cacheMiddleware(5), async (req, res) => {
+  try {
+    const { year = new Date().getFullYear() } = req.query;
+    const targetYear = parseInt(year);
+
+    console.log(`📊 Generating monthly sales for year: ${targetYear}`);
 
     const stats = await sequelize.query(`
       WITH months AS (

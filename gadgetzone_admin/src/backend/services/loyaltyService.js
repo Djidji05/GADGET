@@ -58,13 +58,13 @@ export const loyaltyService = {
             account.lifetime_points = Number(account.lifetime_points) + points;
             await account.save({ transaction: t });
 
-            // Enregistrer la transaction
+            // Enregistrer la transaction (colonnes alignées avec le modèle LoyaltyTransaction)
             const tx = await LoyaltyTransaction.create({
                 user_id: userId,
-                loyalty_account_id: account.id,
-                type: 'earn',
-                points,
-                description
+                points_earned: points,
+                points_spent: 0,
+                reason: 'manual_credit',
+                description: description || `Crédit de ${points} points`
             }, { transaction: t });
 
             // Mettre à jour le niveau

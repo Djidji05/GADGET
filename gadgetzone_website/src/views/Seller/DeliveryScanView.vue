@@ -218,7 +218,7 @@ const validateToken = async (deliveryTokenValue: string) => {
     statusType.value = '';
 
     // Utilisation d'un client axios propre pour cette page publique
-    const backendUrl = import.meta.env.VITE_API_URL || 'http://localhost:3003/api';
+    const backendUrl = import.meta.env.VITE_API_URL || (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' ? '/api' : 'http://localhost:3001/api');
     
     const response = await axios.post(`${backendUrl}/delivery/runner-verify`, {
       sessionToken: sessionToken.value,

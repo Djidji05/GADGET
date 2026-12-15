@@ -146,7 +146,7 @@ const sendMessage = async (text: string) => {
 
   try {
     const token = localStorage.getItem('customer_token')
-    const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:3003/api'
+    const API_URL = import.meta.env.VITE_API_URL || (window.location.hostname !== 'localhost' && window.location.hostname !== '127.0.0.1' ? '/api' : 'http://localhost:3001/api')
 
     // Historique pour Gemini (sans le dernier message user qu'on vient d'ajouter)
     const history = messages.value.slice(0, -1).map(m => ({

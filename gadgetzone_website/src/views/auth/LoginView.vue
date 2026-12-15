@@ -144,7 +144,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -157,6 +157,15 @@ const googleAuthUrl = `${apiBaseUrl}/auth/google`
 
 const isLoading = ref(false)
 const error = ref('')
+
+onMounted(() => {
+  const errParam = route.query.error as string | undefined
+  if (errParam === 'auth_failed' || errParam === 'facebook_failed') {
+    error.value = (route.query.message as string) || 'Échec de l\'authentification sociale.'
+  } else if (errParam === 'not_configured') {
+    error.value = 'Ce mode de connexion n\'est pas configuré sur le serveur.'
+  }
+})
 const form = ref({
   email: '',
   password: '',

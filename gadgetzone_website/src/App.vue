@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, computed, watch } from 'vue'
+import { onMounted, onUnmounted, ref, computed, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppNavbar from '@/components/layout/AppNavbar.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
@@ -112,6 +112,28 @@ const installApp = async () => {
 
 import { statsService } from '@/services/api'
 
+let refreshTimer: ReturnType<typeof setInterval> | null = null
+let inactivityInterval: ReturnType<typeof setInterval> | null = null
+let throttleTimer: number | undefined
+const inactivityEvents = ['mousedown', 'keydown', 'touchstart', 'scroll']
+
+const resetActivity = () => {
+  localStorage.setItem('lastActivity', Date.now().toString())
+}
+
+const throttledReset = () => {
+  if (!throttleTimer) {
+    resetActivity()
+    throttleTimer = window.setTimeout(() => { throttleTimer = undefined }, 1000)
+  }
+}
+
+const handleBeforeInstallPrompt = (e: Event) => {
+  e.preventDefault()
+  deferredPrompt.value = e
+  showInstallPrompt.value = true
+}
+
 // Initialize auth on app load
 onMounted(() => {
   authStore.initAuth()
@@ -119,57 +141,49 @@ onMounted(() => {
   personalizationStore.loadAds()
   settingsStore.fetchGeneralSettings()
   window.addEventListener('scroll', handleScroll)
-  handleScroll() // Vérifier la position initiale
+  handleScroll()
 
-  // Analytics: Enregistrer la visite
   statsService.track({
     path: route.path,
     referrer: document.referrer || 'Direct'
   })
-  
-  // Handle PWA Installation
-  window.addEventListener('beforeinstallprompt', (e) => {
-    console.log('PWA avant l\'installation (beforeinstallprompt) interceptée.');
-    e.preventDefault();
-    deferredPrompt.value = e;
-    showInstallPrompt.value = true;
-  });
-  
-  // Inactivity tracking (24h)
+
+  window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+
   setupInactivityTracking()
 
-  // Periodic Profile Refresh (every 5 minutes) as a safety net for role changes
-  const REFRESH_INTERVAL = 5 * 60 * 1000 // 5 minutes
-  const refreshTimer = setInterval(() => {
+  const REFRESH_INTERVAL = 5 * 60 * 1000
+  refreshTimer = setInterval(() => {
     if (authStore.isAuthenticated) {
-      authStore.fetchUserProfile().catch(() => { /* silent error */ })
+      authStore.fetchUserProfile().catch(() => {})
     }
   }, REFRESH_INTERVAL)
-  
-  // Cleanup on unmount (App.vue rarely unmounts, but good practice)
-  return () => {
-    window.removeEventListener('scroll', handleScroll)
-    clearInterval(refreshTimer)
-    sseStore.disconnect()
-  }
+})
+
+onUnmounted(() => {
+  window.removeEventListener('scroll', handleScroll)
+  window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt)
+  inactivityEvents.forEach((event) => {
+    window.removeEventListener(event, throttledReset)
+  })
+  if (refreshTimer) clearInterval(refreshTimer)
+  if (inactivityInterval) clearInterval(inactivityInterval)
+  if (throttleTimer) clearTimeout(throttleTimer)
+  sseStore.disconnect()
 })
 
 // Connecter SSE quand l'utilisateur se connecte
 watch(() => authStore.isAuthenticated, (isAuth) => {
   if (isAuth) {
     sseStore.connect()
-    // Configurer les notifications push PWA
     notificationsStore.setupPushNotifications()
-    // Écouter les points gagnés
-    setTimeout(() => {
-      sseStore.onEvent('points_earned', (data) => {
-        loyaltyStore.addPendingPoints(data.points)
-        uiStore.showToast(`🌟 +${data.points} points fidélité gagnés !`, 'success')
-      })
-      sseStore.onEvent('new_order', (data) => {
-        uiStore.showToast('📦 Nouvelle commande reçue !', 'success')
-      })
-    }, 1500)
+    sseStore.onEvent('points_earned', (data) => {
+      loyaltyStore.addPendingPoints(data.points)
+      uiStore.showToast(`🌟 +${data.points} points fidélité gagnés !`, 'success')
+    })
+    sseStore.onEvent('new_order', () => {
+      uiStore.showToast('📦 Nouvelle commande reçue !', 'success')
+    })
   } else {
     sseStore.disconnect()
   }
@@ -177,53 +191,22 @@ watch(() => authStore.isAuthenticated, (isAuth) => {
 
 const setupInactivityTracking = () => {
   const INACTIVITY_LIMIT = 6 * 60 * 60 * 1000 // 6 hours
-  let activityTimer: number | undefined
-
-  const resetActivity = () => {
-    localStorage.setItem('lastActivity', Date.now().toString())
-  }
 
   const checkInactivity = () => {
     const lastActivity = parseInt(localStorage.getItem('lastActivity') || '0', 10)
     if (lastActivity && Date.now() - lastActivity > INACTIVITY_LIMIT) {
       if (authStore.isAuthenticated) {
         authStore.logout()
-        // Optional: Redirect to login or show message
-        // window.location.href = '/login' 
       }
     }
   }
 
-  // Events to track
-  const events = ['mousedown', 'keydown', 'touchstart', 'scroll']
-  events.forEach(event => {
-    window.addEventListener(event, () => {
-      resetActivity()
-      // Optional: Debounce strictly if needed, but simple reset is usually fine for local storage if not spamming it too hard.
-      // Actually, writing to LS on every scroll is bad performance. Let's throttle it.
-    }, { passive: true })
-  })
-  
-  // Throttle wrapper for resetActivity to avoid excessive LS writes
-  let throttleTimer: number | undefined
-  const throttledReset = () => {
-    if (!throttleTimer) {
-        resetActivity()
-        throttleTimer = window.setTimeout(() => throttleTimer = undefined, 1000)
-    }
-  }
-  
-  // Remove old listeners and add throttled ones
-  events.forEach(event => {
-    window.removeEventListener(event, resetActivity as any) // Cleanup potential previous (none here but good practice)
+  inactivityEvents.forEach((event) => {
     window.addEventListener(event, throttledReset, { passive: true })
   })
 
-  // Check immediately
   checkInactivity()
-
-  // Periodic check
-  setInterval(checkInactivity, 60000) // Check every minute
+  inactivityInterval = setInterval(checkInactivity, 60000)
 }
 </script>
 

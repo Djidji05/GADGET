@@ -1,16 +1,38 @@
 import { defineStore } from 'pinia'
-import { ref, computed } from 'vue'
-import api from '@/services/api'
+import { ref } from 'vue'
 import { useAuthStore } from './auth'
 
 export const useSSEStore = defineStore('sse', () => {
     const eventSource = ref<EventSource | null>(null)
     const isConnected = ref(false)
+    let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+    let manualDisconnect = false
+
+    const listeners = new Map<string, Set<(data: any) => void>>()
+    const boundHandlers = new Map<string, (e: MessageEvent) => void>()
+
+    const bindListenerToSource = (es: EventSource, eventName: string) => {
+        if (boundHandlers.has(eventName)) return
+        const handler = (e: MessageEvent) => {
+            try {
+                const parsed = JSON.parse(e.data)
+                listeners.get(eventName)?.forEach((cb) => cb(parsed))
+            } catch {}
+        }
+        boundHandlers.set(eventName, handler)
+        es.addEventListener(eventName, handler)
+    }
 
     const connect = () => {
         const authStore = useAuthStore()
         if (!authStore.isAuthenticated || !authStore.token) return
-        if (eventSource.value) return // Déjà connecté
+        if (eventSource.value) return
+
+        manualDisconnect = false
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer)
+            reconnectTimer = null
+        }
 
         const token = authStore.token
         const baseUrl = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
@@ -18,34 +40,53 @@ export const useSSEStore = defineStore('sse', () => {
 
         const es = new EventSource(url)
         eventSource.value = es
+        boundHandlers.clear()
+
+        // Re-bind all registered event listeners to the new EventSource
+        for (const eventName of listeners.keys()) {
+            bindListenerToSource(es, eventName)
+        }
 
         es.addEventListener('connected', () => {
             isConnected.value = true
-            console.log('📡 SSE connecté')
         })
 
         es.onerror = () => {
             isConnected.value = false
             es.close()
             eventSource.value = null
-            // Reconnexion automatique après 10 secondes
-            setTimeout(connect, 10_000)
+            boundHandlers.clear()
+            if (!manualDisconnect) {
+                reconnectTimer = setTimeout(connect, 10_000)
+            }
         }
     }
 
     const disconnect = () => {
+        manualDisconnect = true
+        if (reconnectTimer) {
+            clearTimeout(reconnectTimer)
+            reconnectTimer = null
+        }
         eventSource.value?.close()
         eventSource.value = null
+        boundHandlers.clear()
         isConnected.value = false
     }
 
     const onEvent = (eventName: string, callback: (data: any) => void) => {
-        if (!eventSource.value) return () => {}
-        const handler = (e: MessageEvent) => {
-            try { callback(JSON.parse(e.data)) } catch {}
+        if (!listeners.has(eventName)) {
+            listeners.set(eventName, new Set())
         }
-        eventSource.value.addEventListener(eventName, handler)
-        return () => eventSource.value?.removeEventListener(eventName, handler)
+        listeners.get(eventName)!.add(callback)
+
+        if (eventSource.value) {
+            bindListenerToSource(eventSource.value, eventName)
+        }
+
+        return () => {
+            listeners.get(eventName)?.delete(callback)
+        }
     }
 
     return { isConnected, connect, disconnect, onEvent, eventSource }

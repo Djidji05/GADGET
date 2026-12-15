@@ -4,13 +4,15 @@ FROM node:20-alpine AS build-stage
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN npm ci
 
 COPY . .
 
-# Injection de l'URL de l'API pour le site client (personnalisable via --build-arg)
+# Injection des URLs pour le site client (personnalisable via --build-arg)
 ARG VITE_API_URL=https://manage.panyem.com/api
+ARG VITE_SITE_URL=https://panyem.com
 ENV VITE_API_URL=$VITE_API_URL
+ENV VITE_SITE_URL=$VITE_SITE_URL
 
 RUN npm run build-only
 

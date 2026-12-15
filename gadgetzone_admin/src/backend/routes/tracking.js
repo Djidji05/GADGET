@@ -79,6 +79,27 @@ router.post('/:orderId/update', authenticateToken, async (req, res) => {
             return res.status(403).json({ error: 'Accès interdit. Seul le vendeur ou l\'administrateur peut modifier le suivi.' });
         }
 
+        if (status === 'delivered') {
+            return res.status(400).json({
+                error: 'Scan-to-Confirm requis',
+                message: 'La transition vers "Livré" nécessite obligatoirement la validation par scan du QR code client.'
+            });
+        }
+
+        if (status === 'confirmed' && (!isAdmin || !order.transaction_id)) {
+            return res.status(400).json({
+                error: 'Paiement requis',
+                message: 'La confirmation d\'une commande nécessite une validation de paiement.'
+            });
+        }
+
+        if (status === 'shipped' && (order.status === 'payment_pending' || order.status === 'pending')) {
+            return res.status(400).json({
+                error: 'Paiement requis',
+                message: 'Impossible d\'expédier une commande non confirmée.'
+            });
+        }
+
         // Créer l'étape de suivi
         const tracking = await OrderTracking.create({
             order_id: orderId,
@@ -88,15 +109,11 @@ router.post('/:orderId/update', authenticateToken, async (req, res) => {
         });
 
         // Synchroniser le statut de la commande si valide
-        const validStatuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
+        const validStatuses = ['processing', 'shipped', 'cancelled'];
         if (validStatuses.includes(status)) {
             order.status = status;
             if (status === 'shipped') {
                 order.shipped_at = new Date();
-            } else if (status === 'delivered') {
-                order.delivered_at = new Date();
-            } else if (status === 'confirmed') {
-                order.confirmed_at = new Date();
             } else if (status === 'cancelled') {
                 order.cancelled_at = new Date();
             }
@@ -140,11 +157,11 @@ router.post('/:orderId/location', authenticateToken, async (req, res) => {
             return res.status(404).json({ error: 'Commande non trouvée' });
         }
 
-        // Vérification des droits (Admin, vendeur ou livreur)
+        // Vérification des droits (Admin, vendeur propriétaire ou livreur)
         const isAdmin = req.user.role === 'admin';
         const isSeller = order.store && order.store.userId === req.user.id;
 
-        if (!isAdmin && !isSeller && req.user.role !== 'delivery' && req.user.role !== 'vendor') {
+        if (!isAdmin && !isSeller && req.user.role !== 'delivery') {
             return res.status(403).json({ error: 'Non autorisé à mettre à jour la localisation GPS' });
         }
 

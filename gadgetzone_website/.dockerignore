@@ -1,0 +1,13 @@
+node_modules
+dist
+dev-dist
+.env
+.env.*
+!.env.example
+.git
+.vite
+.vscode
+.eslintcache
+*.log
+*.txt
+website_parsed.json

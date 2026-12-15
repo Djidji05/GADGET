@@ -1,15 +1,9 @@
 import axios from 'axios';
-import dotenv from 'dotenv';
 import { Order } from '../models/index.js';
-import https from 'https';
-
-dotenv.config();
-
-const httpsAgent = new https.Agent({ rejectUnauthorized: false });
 
 const API_URL = 'https://gateway.starbee.dev';
-const MERCHANT_ID = process.env.STARBEE_MERCHANT_ID || 'dummy_merchant_id';
-const SECRET_KEY = process.env.STARBEE_SECRET_KEY || 'dummy_secret_key';
+const MERCHANT_ID = process.env.STARBEE_MERCHANT_ID || '';
+const SECRET_KEY = process.env.STARBEE_SECRET_KEY || '';
 
 const monCashService = {
   /**
@@ -20,7 +14,7 @@ const monCashService = {
       const response = await axios.post(`${API_URL}/api/merchant/token/`, {
         merchant_id: MERCHANT_ID,
         secret_key: SECRET_KEY
-      }, { httpsAgent });
+      });
 
       if (response.data && response.data.success && response.data.data) {
         return response.data.data.token;
@@ -46,7 +40,7 @@ const monCashService = {
       let customerEmail = 'client@panyem.com';
       let customerName = 'Client Panyem';
       
-      if (!String(orderId).startsWith('BOOST_')) {
+      if (!String(orderId).startsWith('BOOST_') && !String(orderId).startsWith('QR_')) {
           try {
              const order = await Order.findByPk(orderId, { include: ['user'] });
              if (order && order.user) {
@@ -73,8 +67,7 @@ const monCashService = {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
-        },
-        httpsAgent
+        }
       });
 
       if (response.data && response.data.success && response.data.data) {
@@ -105,8 +98,7 @@ const monCashService = {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'
-        },
-        httpsAgent
+        }
       });
       
       if (response.data && response.data.success && response.data.data) {

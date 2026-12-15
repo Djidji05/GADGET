@@ -39,21 +39,24 @@ router.get('/conversations', authenticateToken, async (req, res) => {
             order: [['lastMessageAt', 'DESC']]
         });
 
-        // Format for frontend
-        const formattedConversations = conversations.map(conv => {
-            const otherParticipant = conv.participant1Id === userId ? conv.participant2 : conv.participant1;
-            return {
-                id: conv.id,
-                otherParticipant: {
-                    id: otherParticipant.id,
-                    name: otherParticipant.store?.name || otherParticipant.name,
-                    role: otherParticipant.role,
-                    logoUrl: otherParticipant.store?.logoUrl
-                },
-                lastMessage: conv.lastMessage,
-                lastMessageAt: conv.lastMessageAt
-            };
-        });
+        // Format for frontend (guard against deleted participant)
+        const formattedConversations = conversations
+            .map(conv => {
+                const otherParticipant = conv.participant1Id === userId ? conv.participant2 : conv.participant1;
+                if (!otherParticipant) return null;
+                return {
+                    id: conv.id,
+                    otherParticipant: {
+                        id: otherParticipant.id,
+                        name: otherParticipant.store?.name || otherParticipant.name,
+                        role: otherParticipant.role,
+                        logoUrl: otherParticipant.store?.logoUrl
+                    },
+                    lastMessage: conv.lastMessage,
+                    lastMessageAt: conv.lastMessageAt
+                };
+            })
+            .filter(Boolean);
 
         res.json(formattedConversations);
     } catch (error) {

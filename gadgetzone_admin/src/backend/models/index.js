@@ -291,9 +291,7 @@ Offer.afterCreate(async (offer) => { await updateProductBuyBox(offer.productId);
 Offer.afterUpdate(async (offer) => { await updateProductBuyBox(offer.productId); });
 Offer.afterDestroy(async (offer) => { await updateProductBuyBox(offer.productId); });
 
-// Hooks OrderItem -> Product.sales_count
-OrderItem.afterCreate(async (item) => { await updateProductSalesCount(item.product_id); });
-OrderItem.afterUpdate(async (item) => { await updateProductSalesCount(item.product_id); });
+// Hooks OrderItem -> Product.sales_count uniquement à la suppression/mise à jour (le décompte initial se fait au paiement confirmé)
 OrderItem.afterDestroy(async (item) => { await updateProductSalesCount(item.product_id); });
 
 const db = {
@@ -346,6 +344,7 @@ const db = {
   LoyaltyAccount,
   LoyaltyTransaction,
   PushSubscription,
+  ReviewVote,
   Achievement,
   UserAchievement,
   QRPayment,

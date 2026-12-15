@@ -100,12 +100,22 @@ router.post('/:ref/pay', authenticateToken, async (req, res) => {
         const PaymentServiceClass = (await import('../services/PaymentService.js')).default;
         const paymentService = new PaymentServiceClass();
 
-        const defaultReturnUrl = returnUrl || `${process.env.FRONTEND_URL || 'http://localhost:5173'}/payment/success`;
+        const frontendBase = (process.env.FRONTEND_URL || 'https://panyem.com').replace(/\/+$/, '');
+        let safeReturnUrl = `${frontendBase}/payment/success`;
+        if (returnUrl && typeof returnUrl === 'string') {
+            try {
+                const parsed = new URL(returnUrl);
+                if (parsed.origin === new URL(frontendBase).origin) {
+                    safeReturnUrl = parsed.toString();
+                }
+            } catch {}
+        }
+
         const redirectUrl = await paymentService.initiateMonCashPayment(
-            `QR_${ref}`,
+            ref,
             qrPayment.amount,
             req.user.id,
-            defaultReturnUrl
+            safeReturnUrl
         );
 
         res.json({ success: true, redirectUrl });

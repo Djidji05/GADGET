@@ -8,12 +8,13 @@
   },
   "scripts": {
     "dev": "vite",
-    "dev:backend": "cd ../htfasil_admin && npm run dev:backend",
+    "dev:backend": "cd ../gadgetzone_admin && npm run dev:backend",
     "build": "run-p type-check \"build-only {@}\" --",
     "preview": "vite preview",
     "build-only": "vite build",
     "type-check": "vue-tsc --build",
-    "lint": "eslint . --fix --cache",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix --cache",
     "format": "prettier --write src/",
     "analyze": "vue-mess-detector analyze"
   },

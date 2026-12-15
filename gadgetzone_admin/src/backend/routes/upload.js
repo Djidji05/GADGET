@@ -1,6 +1,7 @@
 import express from 'express';
 import upload from '../middleware/upload.js';
 import { authenticateToken } from '../middleware/auth.js';
+import { uploadLimiter } from '../middleware/rateLimiter.js';
 import s3Service from '../services/S3Service.js';
 import cloudinaryService from '../services/CloudinaryService.js';
 import fs from 'fs';
@@ -25,7 +26,7 @@ const isCloudinaryConfigured = () => {
  * Upload multiple files (max 5)
  * Strategy: Cloudinary (if configured) > Supabase (if configured) > S3 (if configured) > Local
  */
-router.post('/', authenticateToken, (req, res, next) => {
+router.post('/', authenticateToken, uploadLimiter, (req, res, next) => {
     // Handle both images (max 5) and video (max 1) fields
     upload.fields([
         { name: 'images', maxCount: 5 },
@@ -33,7 +34,7 @@ router.post('/', authenticateToken, (req, res, next) => {
     ])(req, res, (err) => {
         if (err) {
             console.error('[Upload Route] Multer Error:', err);
-            return res.status(500).json({ error: err.message });
+            return res.status(400).json({ error: err.message });
         }
         next();
     });
@@ -47,10 +48,10 @@ router.post('/', authenticateToken, (req, res, next) => {
 
     try {
         const useCloudinary = isCloudinaryConfigured();
-        const backendUrl = process.env.BACKEND_URL || `http://localhost:${process.env.BACKEND_PORT || 3003}`;
+        const backendUrl = process.env.BACKEND_URL || `http://localhost:${process.env.BACKEND_PORT || 3001}`;
 
         const uploadFileHelper = async (file, folder) => {
-            // Compress images using Sharp to WebP format for optimal performance
+            // Valider et compresser les images avec Sharp en WebP (rejette les fichiers corrompus / faux MIME)
             if (file.mimetype.startsWith('image/')) {
                 try {
                     const ext = path.extname(file.filename);
@@ -64,12 +65,13 @@ router.post('/', authenticateToken, (req, res, next) => {
                         .toFile(webpPath);
 
                     if (fs.existsSync(webpPath) && webpPath !== file.path) {
-                        try { fs.unlinkSync(file.path); } catch (e) {}
+                        try { fs.unlinkSync(file.path); } catch {}
                         file.filename = webpFilename;
                         file.path = webpPath;
                     }
                 } catch (sharpErr) {
-                    console.warn('⚠️ [Upload Route] Sharp image compression skipped:', sharpErr.message);
+                    try { fs.unlinkSync(file.path); } catch {}
+                    throw new Error('Fichier image invalide ou corrompu');
                 }
             }
 
@@ -110,7 +112,8 @@ router.post('/', authenticateToken, (req, res, next) => {
         });
     } catch (error) {
         console.error('[Upload Route] Hybrid Local Error:', error.message);
-        res.status(500).json({ error: 'Erreur lors du traitement hybride local des fichiers.' });
+        const status = error.message?.includes('invalide') ? 400 : 500;
+        res.status(status).json({ error: error.message || 'Erreur lors du traitement hybride local des fichiers.' });
     }
 });
 

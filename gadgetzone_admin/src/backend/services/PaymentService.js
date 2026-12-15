@@ -18,10 +18,11 @@ export default class PaymentService extends BaseService {
     async initiateMonCashPayment(orderId, amount, userId, returnUrl = null) {
         // Redirection logic for regular orders
         const isBoost = String(orderId).startsWith('BOOST_');
+        const isQR = String(orderId).startsWith('QR_');
 
         let redirectUrl;
         let paymentToken;
-        if (!isBoost) {
+        if (!isBoost && !isQR) {
             const order = await this.repository.findById(orderId);
             if (!order) throw new Error('Order not found');
 
@@ -35,8 +36,6 @@ export default class PaymentService extends BaseService {
             redirectUrl = result.redirectUrl;
             paymentToken = result.token;
         } else {
-            // Pour les boosts, la vérification peut être faite si nécessaire 
-            // (mais le boostId est généralement créé par le vendeur lui-même au moment t)
             const result = await monCashService.createPayment(orderId, amount, returnUrl);
             redirectUrl = result.redirectUrl;
             paymentToken = result.token;
@@ -48,6 +47,18 @@ export default class PaymentService extends BaseService {
             if (isBoost) {
                 const boostId = orderId.replace('BOOST_', '');
                 await Boost.update({ payment_token: token }, { where: { id: boostId } });
+            } else if (isQR) {
+                const { QRPayment } = await import('../models/index.js');
+                const rawRef = String(orderId);
+                const strippedRef = rawRef.replace(/^QR_/, '');
+                await QRPayment.update(
+                    { transaction_id: token },
+                    { where: { ref: rawRef } }
+                );
+                await QRPayment.update(
+                    { transaction_id: token },
+                    { where: { ref: strippedRef } }
+                );
             } else {
                 const order = await this.repository.findById(orderId);
                 // 🔗 PROPAGATION DU TOKEN : Si la commande fait partie d'un groupe (multi-vendeurs)
@@ -95,6 +106,7 @@ export default class PaymentService extends BaseService {
      */
     async initiateStripePayment(orderId, amount, userId, returnUrl = null) {
         const isBoost = String(orderId).startsWith('BOOST_');
+        const isQR = String(orderId).startsWith('QR_');
         
         // 1. Récupérer le taux de change USD depuis les paramètres
         const { Setting, Boost } = await import('../models/index.js');
@@ -104,7 +116,7 @@ export default class PaymentService extends BaseService {
         let redirectUrl;
         let paymentToken;
 
-        if (!isBoost) {
+        if (!isBoost && !isQR) {
             const order = await this.repository.findById(orderId);
             if (!order) throw new Error('Order not found');
 
@@ -127,6 +139,8 @@ export default class PaymentService extends BaseService {
             if (isBoost) {
                 const boostId = orderId.replace('BOOST_', '');
                 await Boost.update({ payment_token: paymentToken }, { where: { id: boostId } });
+            } else if (isQR) {
+                // QRPayment token tracked via Stripe session metadata
             } else {
                 const order = await this.repository.findById(orderId);
                 if (order && order.payment_group_id) {
@@ -158,9 +172,9 @@ export default class PaymentService extends BaseService {
 
         // 📝 JOURNALISATION D'AUDIT : Tracer la réception brute du webhook
         try {
-            if (orderId) {
+            if (orderId && !String(orderId).startsWith('BOOST_') && !String(orderId).startsWith('QR_') && !isNaN(Number(orderId))) {
                 await OrderLog.create({
-                    order_id: String(orderId).startsWith('BOOST_') ? null : orderId,
+                    order_id: Number(orderId),
                     action: 'webhook_received',
                     details: JSON.stringify(payload)
                 });
@@ -190,59 +204,65 @@ export default class PaymentService extends BaseService {
                 
                 await this.finalizeBoostPayment(boostId, transactionId || paymentDetails.transaction_id || 'moncash_trans');
             } else if (String(orderId).startsWith('QR_')) {
-                const { QRPayment, Wallet, Store } = await import('../models/index.js');
-                let ref = orderId.replace(/^QR_/, '');
-                let qrPayment = await QRPayment.findOne({ where: { ref } });
-                if (!qrPayment) {
-                    const lastIdx = ref.lastIndexOf('_');
-                    if (lastIdx !== -1) {
-                        ref = ref.substring(0, lastIdx);
-                        qrPayment = await QRPayment.findOne({ where: { ref } });
+                const { QRPayment, Wallet, Store, sequelize } = await import('../models/index.js');
+                const rawOrderId = String(orderId);
+                let ref = rawOrderId.replace(/^QR_/, '');
+                let finalizedStoreUserId = null;
+                let finalizedQrData = null;
+
+                await sequelize.transaction(async (t) => {
+                    let qrPayment = await QRPayment.findOne({ where: { ref: rawOrderId }, transaction: t, lock: t.LOCK.UPDATE })
+                        || await QRPayment.findOne({ where: { ref }, transaction: t, lock: t.LOCK.UPDATE });
+
+                    if (!qrPayment) {
+                        const lastIdx = ref.lastIndexOf('_');
+                        if (lastIdx !== -1) {
+                            ref = ref.substring(0, lastIdx);
+                            qrPayment = await QRPayment.findOne({ where: { ref }, transaction: t, lock: t.LOCK.UPDATE });
+                        }
                     }
-                }
-                if (!qrPayment) {
-                    console.error(`❌ Webhook Error: QRPayment ${ref} not found`);
-                    return false;
-                }
+                    if (!qrPayment) {
+                        throw new Error(`QRPayment ${ref} not found`);
+                    }
+                    if (qrPayment.status === 'paid') {
+                        return;
+                    }
+                    if (Math.abs(Number(qrPayment.amount) - paidAmount) > 0.01) {
+                        throw new Error(`Webhook Amount Mismatch [QR ${ref}]: Expected ${qrPayment.amount}, got ${paidAmount}`);
+                    }
 
-                if (qrPayment.status === 'paid') {
-                    console.log(`ℹ️ Webhook: QRPayment ${ref} already marked as paid.`);
-                    return true;
-                }
-
-                // Vérification du montant pour les paiements QR
-                if (Math.abs(Number(qrPayment.amount) - paidAmount) > 0.01) {
-                    console.error(`❌ Webhook Amount Mismatch [QR ${ref}]: Expected ${qrPayment.amount}, got ${paidAmount}`);
-                    return false;
-                }
-
-                // Mettre à jour le statut
-                qrPayment.status = 'paid';
-                qrPayment.transaction_id = transactionId || paymentDetails.transaction_id || 'moncash_qr_trans';
-                await qrPayment.save();
-
-                // Créditer directement le solde disponible du vendeur
-                const store = await Store.findByPk(qrPayment.store_id);
-                if (store) {
-                    const [wallet] = await Wallet.findOrCreate({
-                        where: { storeId: qrPayment.store_id },
-                        defaults: { available_balance: 0, pending_balance: 0 }
-                    });
-
-                    wallet.available_balance = Number(wallet.available_balance) + Number(qrPayment.amount);
-                    wallet.total_earned = Number(wallet.total_earned) + Number(qrPayment.amount);
-                    await wallet.save();
-
-                    // Notification SSE temps réel
-                    const sseManager = (await import('../utils/sseManager.js')).default;
-                    sseManager.sendToUser(store.userId, 'qr_payment_received', {
-                        ref: qrPayment.ref,
-                        amount: qrPayment.amount,
+                    await qrPayment.update({
                         status: 'paid',
-                        created_at: qrPayment.updated_at
-                    });
+                        transaction_id: transactionId || paymentDetails.transaction_id || 'moncash_qr_trans'
+                    }, { transaction: t });
 
-                    console.log(`✅ QRPayment finalized. Store ${qrPayment.store_id} credited with ${qrPayment.amount} HTG.`);
+                    const store = await Store.findByPk(qrPayment.store_id, { transaction: t });
+                    if (store) {
+                        const [wallet] = await Wallet.findOrCreate({
+                            where: { storeId: qrPayment.store_id },
+                            defaults: { available_balance: 0, pending_balance: 0, total_earned: 0 },
+                            transaction: t,
+                            lock: t.LOCK.UPDATE
+                        });
+
+                        await wallet.update({
+                            available_balance: Number(wallet.available_balance) + Number(qrPayment.amount),
+                            total_earned: Number(wallet.total_earned || 0) + Number(qrPayment.amount)
+                        }, { transaction: t });
+
+                        finalizedStoreUserId = store.userId;
+                        finalizedQrData = {
+                            ref: qrPayment.ref,
+                            amount: qrPayment.amount,
+                            status: 'paid',
+                            created_at: qrPayment.updated_at
+                        };
+                    }
+                });
+
+                if (finalizedStoreUserId && finalizedQrData) {
+                    const sseManager = (await import('../utils/sseManager.js')).default;
+                    sseManager.sendToUser(finalizedStoreUserId, 'qr_payment_received', finalizedQrData);
                 }
             } else {
                 const targetOrder = await this.repository.findById(orderId);
@@ -252,69 +272,85 @@ export default class PaymentService extends BaseService {
                 }
 
                 // 📦 GESTION DES PAIEMENTS GROUPÉS (Multi-vendeurs)
-                // On récupère toutes les commandes liées par le même ID de groupe
-                const { Order } = await import('../models/index.js');
+                const { Order, sequelize, OrderPayment, OrderLog } = await import('../models/index.js');
                 const orderGroup = await Order.findAll({
-                    where: { payment_group_id: targetOrder.payment_group_id || null, payment_token: targetOrder.payment_token },
+                    where: targetOrder.payment_group_id
+                        ? { payment_group_id: targetOrder.payment_group_id, user_id: targetOrder.user_id }
+                        : { id: targetOrder.id },
                     include: ['items', 'user']
                 });
 
-                const groupTotal = orderGroup.reduce((sum, o) => sum + Number(o.total_amount), 0);
+                const txRef = transactionId || paymentDetails.transaction_id || targetOrder.payment_token || `moncash_${orderId}`;
 
-                // NOUVEAU: Gestion des paiements partiels (MonCash plafond)
-                const { sequelize, OrderPayment, OrderLog } = await import('../models/index.js');
-                
                 try {
                     await sequelize.transaction(async (t) => {
+                        // 🛡️ Idempotency: ignore duplicate webhook/verify replay for the same paid transaction
+                        const alreadyApplied = await OrderPayment.findOne({
+                            where: {
+                                order_id: targetOrder.id,
+                                transaction_id: txRef,
+                                status: 'paid'
+                            },
+                            transaction: t
+                        });
+                        if (alreadyApplied) {
+                            console.log(`ℹ️ Idempotent skip: Transaction ${txRef} already applied to Order #${targetOrder.id}`);
+                            return;
+                        }
+
                         let remainingPayment = paidAmount;
-                        
+
                         for (const o of orderGroup) {
-                            const currentTotalPaid = Number(o.total_paid || 0);
-                            const orderTotal = Number(o.total_amount);
+                            const lockedO = await Order.findByPk(o.id, {
+                                include: ['items', 'user'],
+                                transaction: t,
+                                lock: t.LOCK.UPDATE
+                            });
+                            if (!lockedO || lockedO.status === 'confirmed') continue;
+
+                            const currentTotalPaid = Number(lockedO.total_paid || 0);
+                            const orderTotal = Number(lockedO.total_amount);
                             const orderRemainingDue = orderTotal - currentTotalPaid;
-                            
+
                             if (orderRemainingDue <= 0) continue;
-                            
+
                             const amountToApplyToThisOrder = Math.min(orderRemainingDue, remainingPayment);
-                            
+
                             if (amountToApplyToThisOrder > 0) {
-                                // Mettre à jour le paiement partiel
-                                o.total_paid = currentTotalPaid + amountToApplyToThisOrder;
+                                lockedO.total_paid = currentTotalPaid + amountToApplyToThisOrder;
                                 remainingPayment -= amountToApplyToThisOrder;
-                                
-                                // Marquer les pending OrderPayment associés comme payés (ou en créer un s'il n'y en a pas)
+
                                 const pendingPayment = await OrderPayment.findOne({
-                                    where: { order_id: o.id, status: 'pending' },
+                                    where: { order_id: lockedO.id, status: 'pending' },
                                     transaction: t
                                 });
-                                
+
                                 if (pendingPayment) {
-                                    await pendingPayment.update({ status: 'paid', amount: amountToApplyToThisOrder, transaction_id: transactionId || paymentDetails.transaction_id }, { transaction: t });
+                                    await pendingPayment.update({ status: 'paid', amount: amountToApplyToThisOrder, transaction_id: txRef }, { transaction: t });
                                 } else {
                                     await OrderPayment.create({
-                                        order_id: o.id,
+                                        order_id: lockedO.id,
                                         amount: amountToApplyToThisOrder,
                                         status: 'paid',
-                                        transaction_id: transactionId || paymentDetails.transaction_id,
+                                        transaction_id: txRef,
                                         payment_method: 'MonCash'
                                     }, { transaction: t });
                                 }
-                                
-                                // Si l'ordre est totalement payé, on le finalise
-                                if (o.total_paid >= orderTotal - 0.01) {
-                                    await this.finalizePayment(o, transactionId || paymentDetails.transaction_id || 'moncash_trans', t);
+
+                                if (lockedO.total_paid >= orderTotal - 0.01) {
+                                    await lockedO.save({ transaction: t });
+                                    await this.finalizePayment(lockedO, txRef, 'MonCash', t);
                                 } else {
-                                    o.status = 'partially_paid';
-                                    await o.save({ transaction: t });
-                                    
+                                    lockedO.status = 'partially_paid';
+                                    await lockedO.save({ transaction: t });
+
                                     await OrderLog.create({
-                                        order_id: o.id,
+                                        order_id: lockedO.id,
                                         action: 'payment_partial',
-                                        details: `Paiement partiel reçu. Montant: ${amountToApplyToThisOrder} HTG. Total payé: ${o.total_paid}/${orderTotal} HTG.`
+                                        details: `Paiement partiel reçu. Montant: ${amountToApplyToThisOrder} HTG. Total payé: ${lockedO.total_paid}/${orderTotal} HTG.`
                                     }, { transaction: t });
-                                    
-                                    // Notification de paiement partiel
-                                    notifyPartialPayment(o, amountToApplyToThisOrder, orderTotal - o.total_paid).catch(e => console.error(e));
+
+                                    notifyPartialPayment(lockedO, amountToApplyToThisOrder, orderTotal - lockedO.total_paid).catch(e => console.error(e));
                                 }
                             }
                         }
@@ -322,7 +358,7 @@ export default class PaymentService extends BaseService {
                     console.log(`✅ Payment successfully processed. Total applied: ${paidAmount} HTG`);
                 } catch (groupError) {
                     console.error('❌ Error during Atomic Group Finalization:', groupError);
-                    throw groupError; // Relancer pour une nouvelle tentative du webhook
+                    throw groupError;
                 }
             }
             return true;
@@ -332,46 +368,7 @@ export default class PaymentService extends BaseService {
         return false;
     }
 
-    /**
-     * Vérifie un paiement manuellement via son ID de transaction Starbee (depuis le callback frontend)
-     */
-    async verifyPaymentByTransactionId(transactionId) {
-        try {
-            console.log(`Verifying transaction: ${transactionId}`);
-            const paymentDetails = await monCashService.retrieveOrder(transactionId);
-            
-            if (paymentDetails && (paymentDetails.status === 'completed' || paymentDetails.status === 'successful')) {
-                const ref = paymentDetails.reference_id;
-                if (!ref) {
-                    console.error('No reference_id found in Starbee payment details');
-                    return { success: false };
-                }
-
-                // Parser l'orderId (retirer le timestamp à la fin et "ORDER-")
-                let orderId = ref;
-                const lastUnderscore = orderId.lastIndexOf('_');
-                if (lastUnderscore !== -1) {
-                    orderId = orderId.substring(0, lastUnderscore);
-                }
-                orderId = orderId.replace('ORDER-', '');
-
-                // Construire le payload attendu par processMonCashWebhook
-                const webhookPayload = {
-                    orderId: orderId,
-                    transactionId: transactionId,
-                    amount: paymentDetails.amount,
-                    status: paymentDetails.status
-                };
-
-                const isSuccess = await this.processMonCashWebhook(webhookPayload);
-                return { success: isSuccess, orderId };
-            }
-            return { success: false };
-        } catch (error) {
-            console.error('Error in verifyPaymentByTransactionId:', error);
-            return { success: false };
-        }
-    }
+    // Removed duplicate verifyPaymentByTransactionId — consolidated below
 
     /**
      * Finalise le paiement d'une commande
@@ -454,7 +451,7 @@ export default class PaymentService extends BaseService {
                 if (detailedOrder.user && detailedOrder.user.email) {
                     await addJob(emailQueue, 'order-confirmation', {
                         to: detailedOrder.user.email,
-                        subject: `Confirmation de commande #${detailedOrder.order_number || detailedOrder.id}`,
+                        subject: `Confirmation de commande #${detailedOrder.id}`,
                         data: { orderId: detailedOrder.id, total: detailedOrder.total_amount, customerName: detailedOrder.user.name }
                     });
                 }
@@ -467,99 +464,112 @@ export default class PaymentService extends BaseService {
     /**
      * Vérifie manuellement un paiement (Polling)
      */
-    async verifyPaymentStatic(orderId) {
+    async verifyPaymentStatic(orderId, reqUser = null) {
         const isBoost = String(orderId).startsWith('BOOST_');
         let orderOrBoost;
 
         if (isBoost) {
             const boostId = orderId.replace('BOOST_', '');
-            orderOrBoost = await Boost.findByPk(boostId);
+            orderOrBoost = await Boost.findByPk(boostId, { include: ['store'] });
         } else {
             orderOrBoost = await this.repository.findDetailed(orderId);
         }
 
-        if (!orderOrBoost || orderOrBoost.status !== 'pending') return null;
+        if (!orderOrBoost) return null;
 
-        const paymentDetails = await monCashService.retrieveOrder(orderId);
+        if (reqUser && !isBoost && orderOrBoost.user_id !== reqUser.id && reqUser.role !== 'admin') {
+            throw new Error('Action interdite : Cette commande ne vous appartient pas.');
+        }
+
+        if (!['pending', 'payment_pending', 'partially_paid'].includes(orderOrBoost.status)) {
+            return orderOrBoost.status === 'confirmed' || orderOrBoost.status === 'active';
+        }
+
+        const lookupToken = orderOrBoost.payment_token || orderId;
+        const paymentDetails = await monCashService.retrieveOrder(lookupToken);
         if (paymentDetails && paymentDetails.status === 'successful') {
             const paidAmount = Number(paymentDetails.amount);
 
             if (isBoost) {
-                // Vérification du montant pour les boosts
                 if (Math.abs(Number(orderOrBoost.amount) - paidAmount) > 0.01) {
                     console.error(`❌ Verification Amount Mismatch [Boost ${orderOrBoost.id}]: Expected ${orderOrBoost.amount}, got ${paidAmount}`);
                     return false;
                 }
                 await this.finalizeBoostPayment(orderOrBoost.id, paymentDetails.transaction_id || 'moncash_verify');
             } else {
-                // SÉCURITÉ CRITIQUE: Vérification du montant pour les commandes
-                // 📦 Support Multi-Vendeurs dans la vérification statique
-                let totalToVerify = Number(orderOrBoost.total_amount);
+                const { Order, sequelize, OrderPayment, OrderLog } = await import('../models/index.js');
                 let ordersToFinalize = [orderOrBoost];
 
                 if (orderOrBoost.payment_group_id) {
-                    const { Order } = await import('../models/index.js');
-                    const group = await Order.findAll({
-                        where: { payment_group_id: orderOrBoost.payment_group_id, payment_token: orderOrBoost.payment_token },
+                    ordersToFinalize = await Order.findAll({
+                        where: { payment_group_id: orderOrBoost.payment_group_id, user_id: orderOrBoost.user_id },
                         include: ['items', 'user']
                     });
-                    totalToVerify = group.reduce((sum, o) => sum + Number(o.total_amount), 0);
-                    ordersToFinalize = group;
                 }
 
-                // NOUVEAU: Support des paiements partiels (MonCash) pour la vérification statique
-                const { sequelize, OrderPayment, OrderLog } = await import('../models/index.js');
-                
+                const txRef = paymentDetails.transaction_id || lookupToken;
+
                 try {
                     await sequelize.transaction(async (t) => {
+                        const alreadyApplied = await OrderPayment.findOne({
+                            where: { order_id: orderOrBoost.id, transaction_id: txRef, status: 'paid' },
+                            transaction: t
+                        });
+                        if (alreadyApplied) return;
+
                         let remainingPayment = paidAmount;
-                        
+
                         for (const o of ordersToFinalize) {
-                            const currentTotalPaid = Number(o.total_paid || 0);
-                            const orderTotal = Number(o.total_amount);
+                            const lockedO = await Order.findByPk(o.id, {
+                                include: ['items', 'user'],
+                                transaction: t,
+                                lock: t.LOCK.UPDATE
+                            });
+                            if (!lockedO || lockedO.status === 'confirmed') continue;
+
+                            const currentTotalPaid = Number(lockedO.total_paid || 0);
+                            const orderTotal = Number(lockedO.total_amount);
                             const orderRemainingDue = orderTotal - currentTotalPaid;
-                            
+
                             if (orderRemainingDue <= 0) continue;
-                            
+
                             const amountToApplyToThisOrder = Math.min(orderRemainingDue, remainingPayment);
-                            
+
                             if (amountToApplyToThisOrder > 0) {
-                                // Mettre à jour le paiement partiel
-                                o.total_paid = currentTotalPaid + amountToApplyToThisOrder;
+                                lockedO.total_paid = currentTotalPaid + amountToApplyToThisOrder;
                                 remainingPayment -= amountToApplyToThisOrder;
-                                
+
                                 const pendingPayment = await OrderPayment.findOne({
-                                    where: { order_id: o.id, status: 'pending' },
+                                    where: { order_id: lockedO.id, status: 'pending' },
                                     transaction: t
                                 });
-                                
+
                                 if (pendingPayment) {
-                                    await pendingPayment.update({ status: 'paid', amount: amountToApplyToThisOrder, transaction_id: paymentDetails.transaction_id || 'moncash_verify' }, { transaction: t });
+                                    await pendingPayment.update({ status: 'paid', amount: amountToApplyToThisOrder, transaction_id: txRef }, { transaction: t });
                                 } else {
                                     await OrderPayment.create({
-                                        order_id: o.id,
+                                        order_id: lockedO.id,
                                         amount: amountToApplyToThisOrder,
                                         status: 'paid',
-                                        transaction_id: paymentDetails.transaction_id || 'moncash_verify',
+                                        transaction_id: txRef,
                                         payment_method: 'MonCash'
                                     }, { transaction: t });
                                 }
-                                
-                                // Si l'ordre est totalement payé, on le finalise
-                                if (o.total_paid >= orderTotal - 0.01) {
-                                    await this.finalizePayment(o, paymentDetails.transaction_id || 'moncash_verify', t);
+
+                                if (lockedO.total_paid >= orderTotal - 0.01) {
+                                    await lockedO.save({ transaction: t });
+                                    await this.finalizePayment(lockedO, txRef, 'MonCash', t);
                                 } else {
-                                    o.status = 'partially_paid';
-                                    await o.save({ transaction: t });
-                                    
+                                    lockedO.status = 'partially_paid';
+                                    await lockedO.save({ transaction: t });
+
                                     await OrderLog.create({
-                                        order_id: o.id,
+                                        order_id: lockedO.id,
                                         action: 'payment_partial',
-                                        details: `Vérification statique: Paiement partiel reçu. Montant: ${amountToApplyToThisOrder} HTG. Total: ${o.total_paid}/${orderTotal} HTG.`
+                                        details: `Vérification statique: Paiement partiel reçu. Montant: ${amountToApplyToThisOrder} HTG. Total: ${lockedO.total_paid}/${orderTotal} HTG.`
                                     }, { transaction: t });
-                                    
-                                    // Notification de paiement partiel
-                                    notifyPartialPayment(o, amountToApplyToThisOrder, orderTotal - o.total_paid).catch(e => console.error(e));
+
+                                    notifyPartialPayment(lockedO, amountToApplyToThisOrder, orderTotal - lockedO.total_paid).catch(e => console.error(e));
                                 }
                             }
                         }
@@ -575,22 +585,54 @@ export default class PaymentService extends BaseService {
     }
 
     /**
-     * Vérifie le paiement via le token (transaction ID Starbee)
+     * Vérifie le paiement via le token (transaction ID Starbee ou session Stripe)
      */
-    async verifyPaymentByTransactionId(transactionId) {
+    async verifyPaymentByTransactionId(transactionId, reqUser = null) {
         // Stripe Verification Support
         if (String(transactionId).startsWith('cs_')) {
             const sessionDetails = await stripeService.retrieveSession(transactionId);
-            if (sessionDetails && sessionDetails.status === 'successful') {
-                const orderId = sessionDetails.orderId;
-                const { Order } = await import('../models/index.js');
-                const order = await Order.findByPk(orderId);
-                if (order) {
-                    await this.finalizePayment(order, sessionDetails.payment_intent || transactionId, 'Stripe');
-                }
-                return { success: true, orderId };
+            if (!sessionDetails || sessionDetails.status !== 'successful') {
+                return { success: false };
             }
-            return { success: false };
+
+            const orderId = sessionDetails.orderId;
+            if (!orderId) return { success: false };
+
+            const { Order, sequelize } = await import('../models/index.js');
+            const targetOrder = await Order.findByPk(orderId);
+            if (!targetOrder) return { success: false };
+
+            if (reqUser && targetOrder.user_id !== reqUser.id && reqUser.role !== 'admin') {
+                throw new Error('Action interdite : Cette commande ne vous appartient pas.');
+            }
+
+            const orderGroup = await Order.findAll({
+                where: targetOrder.payment_group_id
+                    ? { payment_group_id: targetOrder.payment_group_id, user_id: targetOrder.user_id }
+                    : { id: targetOrder.id },
+                include: ['items']
+            });
+
+            const exchangeRate = Number(sessionDetails.exchangeRate) || 135;
+            const expectedDueHTG = orderGroup.reduce(
+                (sum, o) => sum + Math.max(0, Number(o.total_amount || 0) - Number(o.total_paid || 0)),
+                0
+            );
+            const expectedCents = Math.max(50, Math.round((expectedDueHTG / exchangeRate) * 100));
+            const paidCents = Math.round(Number(sessionDetails.amount_total || 0) * 100);
+
+            if (expectedDueHTG > 0 && Math.abs(paidCents - expectedCents) > 5) {
+                console.error(`❌ Stripe callback amount mismatch: expected ${expectedCents}c, got ${paidCents}c`);
+                return { success: false };
+            }
+
+            await sequelize.transaction(async (t) => {
+                for (const o of orderGroup) {
+                    await o.update({ total_paid: Number(o.total_amount) }, { transaction: t });
+                    await this.finalizePayment(o, sessionDetails.payment_intent || transactionId, 'Stripe', t);
+                }
+            });
+            return { success: true, orderId };
         }
 
         const { Order } = await import('../models/index.js');
@@ -600,6 +642,9 @@ export default class PaymentService extends BaseService {
         let isBoost = false;
 
         if (order) {
+            if (reqUser && order.user_id !== reqUser.id && reqUser.role !== 'admin') {
+                throw new Error('Action interdite : Cette commande ne vous appartient pas.');
+            }
             orderOrBoost = await this.repository.findDetailed(order.id);
         } else {
             const { Boost } = await import('../models/index.js');
@@ -632,7 +677,7 @@ export default class PaymentService extends BaseService {
 
                 if (orderOrBoost.payment_group_id) {
                     const group = await Order.findAll({
-                        where: { payment_group_id: orderOrBoost.payment_group_id, payment_token: orderOrBoost.payment_token },
+                        where: { payment_group_id: orderOrBoost.payment_group_id, user_id: orderOrBoost.user_id },
                         include: ['items', 'user']
                     });
                     totalToVerify = group.reduce((sum, o) => sum + Number(o.total_amount), 0);
@@ -645,7 +690,8 @@ export default class PaymentService extends BaseService {
                 }
 
                 for (const o of ordersToFinalize) {
-                    await this.finalizePayment(o, paymentDetails.transaction_id || transactionId);
+                    await o.update({ total_paid: Number(o.total_amount) });
+                    await this.finalizePayment(o, paymentDetails.transaction_id || transactionId, 'MonCash');
                 }
             }
             return { success: true, orderId: orderOrBoost.id };
@@ -712,13 +758,18 @@ export default class PaymentService extends BaseService {
 
         for (const order of pendingOrders) {
             try {
+                if (!order.payment_token) continue;
                 // Interroger MonCash pour connaître le statut réel
-                const paymentDetails = await monCashService.retrieveOrder(order.id);
+                const paymentDetails = await monCashService.retrieveOrder(order.payment_token);
                 
                 if (paymentDetails && paymentDetails.status === 'successful') {
                     console.log(`🎯 Reconciliation SUCCESS for Order #${order.id}. Finalizing...`);
-                    // On utilise le webhook logic pour finaliser (groupés ou non)
-                    await this.processMonCashWebhook(paymentDetails);
+                    await this.processMonCashWebhook({
+                        orderId: order.id,
+                        transactionId: paymentDetails.transaction_id || order.payment_token,
+                        amount: paymentDetails.amount,
+                        status: paymentDetails.status
+                    });
                     recovered++;
                 }
             } catch (err) {

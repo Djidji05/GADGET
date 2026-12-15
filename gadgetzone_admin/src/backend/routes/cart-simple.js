@@ -1,31 +1,33 @@
 import express from 'express';
 import { Product, Promotion } from '../models/index.js';
-import fs from 'fs';
-import path from 'path';
-
-const logFile = path.resolve('debug_cart.log');
-const log = (msg) => {
-  try {
-    fs.appendFileSync(logFile, `[${new Date().toISOString()}] ${msg}\n`);
-  } catch (e) { }
-};
+import { optionalAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Stockage temporaire en mémoire (pour test)
-const tempCarts = new Map(); // sessionId -> cart data
+// Stockage temporaire en mémoire borné (clé par user_id si connecté, sinon IP)
+const tempCarts = new Map();
+const MAX_TEMP_CARTS = 5000;
 
-// Helper pour obtenir ou créer un panier
+const getCartIdentifier = (req) => {
+  if (req.user?.id) return `user_${req.user.id}`;
+  return `ip_${req.ip || 'anonymous'}`;
+};
+
 const getOrCreateCart = (identifier) => {
   let cart = tempCarts.get(identifier);
   if (!cart) {
+    if (tempCarts.size >= MAX_TEMP_CARTS) {
+      const oldestKey = tempCarts.keys().next().value;
+      if (oldestKey !== undefined) tempCarts.delete(oldestKey);
+    }
     cart = {
       id: Date.now(),
-      customerId: identifier, // Utilisé comme ID unique
+      customerId: identifier,
       items: [],
       totalAmount: 0,
       discount: 0,
       promoCode: null,
+      promoInfo: null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
@@ -34,12 +36,26 @@ const getOrCreateCart = (identifier) => {
   return cart;
 };
 
-// Obtenir le panier (publique)
-router.get('/', async (req, res) => {
+const recalculateCartTotals = (cart) => {
+  const subtotal = cart.items.reduce((total, item) => total + Number(item.subtotal || 0), 0);
+  let discountAmount = 0;
+  if (cart.promoInfo) {
+    if (cart.promoInfo.discountType === 'percentage') {
+      discountAmount = subtotal * (Math.min(Math.max(Number(cart.promoInfo.discount) || 0, 0), 100) / 100);
+    } else {
+      discountAmount = Math.max(0, Number(cart.promoInfo.discount) || 0);
+    }
+    cart.promoInfo.discountAmount = discountAmount;
+  }
+  cart.discount = discountAmount;
+  cart.totalAmount = Math.max(0, subtotal - discountAmount);
+  cart.updatedAt = new Date().toISOString();
+};
+
+// Obtenir le panier (publique ou authentifié)
+router.get('/', optionalAuth, async (req, res) => {
   try {
-    // Utiliser un identifiant de session ou IP
-    const identifier = req.ip || req.sessionID || 'anonymous';
-    const cart = getOrCreateCart(identifier);
+    const cart = getOrCreateCart(getCartIdentifier(req));
     res.json(cart);
   } catch (error) {
     console.error('Get cart error:', error);
@@ -47,95 +63,87 @@ router.get('/', async (req, res) => {
   }
 });
 
-// Ajouter un produit au panier (publique)
-router.post('/add', async (req, res) => {
+// Ajouter un produit au panier
+router.post('/add', optionalAuth, async (req, res) => {
   try {
-    const { productId: rawProductId, quantity = 1 } = req.body;
+    const { productId: rawProductId, quantity: rawQty = 1, offerId = null } = req.body;
     const productId = Number(rawProductId);
-    log(`POST /add - productId: ${productId}, quantity: ${quantity}`);
+    const quantity = Number(rawQty);
 
-    // Vérifier que le produit existe
+    if (!Number.isInteger(productId) || productId <= 0) {
+      return res.status(400).json({ message: 'Identifiant produit invalide' });
+    }
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
+      return res.status(400).json({ message: 'La quantité doit être un entier positif' });
+    }
+
     const product = await Product.findByPk(productId);
     if (!product) {
       return res.status(404).json({ message: 'Produit non trouvé' });
     }
 
-    // Utiliser un identifiant de session ou IP
-    const identifier = req.ip || req.sessionID || 'anonymous';
-    const cart = getOrCreateCart(identifier);
+    const cart = getOrCreateCart(getCartIdentifier(req));
+    const normalizedOfferId = offerId ? Number(offerId) : null;
 
-    // Vérifier si le produit est déjà dans le panier
-    let cartItem = cart.items.find(item => Number(item.productId) === productId);
+    let cartItem = cart.items.find(
+      (item) => Number(item.productId) === productId && (item.offerId || null) === normalizedOfferId
+    );
 
     if (cartItem) {
-      // Mettre à jour la quantité
       const newQuantity = cartItem.quantity + quantity;
       cartItem.quantity = newQuantity;
       cartItem.subtotal = Number(newQuantity) * Number(product.price);
     } else {
-      // Ajouter le produit au panier
       cartItem = {
-        id: Date.now(),
+        id: Date.now() + Math.floor(Math.random() * 1000),
         productId,
+        offerId: normalizedOfferId,
         quantity,
-        unitPrice: product.price,
-        subtotal: quantity * product.price,
+        unitPrice: Number(product.price),
+        subtotal: quantity * Number(product.price),
         product: {
           id: product.id,
           name: product.name,
           description: product.description,
-          price: product.price,
+          price: Number(product.price),
           image: product.image_url || (product.images && product.images.length > 0 ? product.images[0] : null)
         }
       };
       cart.items.push(cartItem);
     }
 
-    // Recalculer le total
-    const subtotal = cart.items.reduce((total, item) => total + Number(item.subtotal), 0);
-    cart.totalAmount = Math.max(0, subtotal - (cart.discount || 0));
-    cart.updatedAt = new Date().toISOString();
-
+    recalculateCartTotals(cart);
     res.json(cart);
   } catch (error) {
-    log(`Add to cart ERROR: ${error.message}`);
     console.error('Add to cart error:', error);
     res.status(500).json({ message: 'Erreur lors de l\'ajout au panier' });
   }
 });
 
-// Mettre à jour la quantité d'un article (publique)
-router.put('/items/:itemId', async (req, res) => {
+// Mettre à jour la quantité d'un article
+router.put('/items/:itemId', optionalAuth, async (req, res) => {
   try {
     const { itemId } = req.params;
-    const { quantity } = req.body;
+    const quantity = Number(req.body.quantity);
 
-    if (quantity < 1) {
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 999) {
       return res.status(400).json({ message: 'La quantité doit être supérieure à 0' });
     }
 
-    const identifier = req.ip || req.sessionID || 'anonymous';
-    const cart = getOrCreateCart(identifier);
-
-    const cartItem = cart.items.find(item => item.id === parseInt(itemId));
+    const cart = getOrCreateCart(getCartIdentifier(req));
+    const cartItem = cart.items.find((item) => item.id === parseInt(itemId, 10));
     if (!cartItem) {
       return res.status(404).json({ message: 'Article non trouvé dans le panier' });
     }
 
-
-    // Obtenir le produit pour le prix
     const product = await Product.findByPk(cartItem.productId);
     if (!product) {
       return res.status(404).json({ message: 'Produit non trouvé' });
     }
 
-    cartItem.quantity = Number(quantity);
-    cartItem.subtotal = Number(quantity) * Number(product.price);
-
-    // Recalculer le total
-    const subtotalCalc = cart.items.reduce((total, item) => total + Number(item.subtotal), 0);
-    cart.totalAmount = Math.max(0, subtotalCalc - (cart.discount || 0));
-    cart.updatedAt = new Date().toISOString();
+    cartItem.quantity = quantity;
+    cartItem.subtotal = quantity * Number(product.price);
+    recalculateCartTotals(cart);
 
     res.json(cart);
   } catch (error) {
@@ -144,25 +152,19 @@ router.put('/items/:itemId', async (req, res) => {
   }
 });
 
-// Supprimer un article du panier (publique)
-router.delete('/items/:itemId', async (req, res) => {
+// Supprimer un article du panier
+router.delete('/items/:itemId', optionalAuth, async (req, res) => {
   try {
     const { itemId } = req.params;
+    const cart = getOrCreateCart(getCartIdentifier(req));
 
-    const identifier = req.ip || req.sessionID || 'anonymous';
-    const cart = getOrCreateCart(identifier);
-
-    const itemIndex = cart.items.findIndex(item => item.id === parseInt(itemId));
+    const itemIndex = cart.items.findIndex((item) => item.id === parseInt(itemId, 10));
     if (itemIndex === -1) {
       return res.status(404).json({ message: 'Article non trouvé dans le panier' });
     }
 
     cart.items.splice(itemIndex, 1);
-
-    // Recalculer le total
-    const subtotalCalc = cart.items.reduce((total, item) => total + Number(item.subtotal), 0);
-    cart.totalAmount = Math.max(0, subtotalCalc - (cart.discount || 0));
-    cart.updatedAt = new Date().toISOString();
+    recalculateCartTotals(cart);
 
     res.json(cart);
   } catch (error) {
@@ -171,12 +173,10 @@ router.delete('/items/:itemId', async (req, res) => {
   }
 });
 
-// Vider le panier (publique)
-router.delete('/clear', async (req, res) => {
+// Vider le panier
+router.delete('/clear', optionalAuth, async (req, res) => {
   try {
-    const identifier = req.ip || req.sessionID || 'anonymous';
-    tempCarts.delete(identifier);
-
+    tempCarts.delete(getCartIdentifier(req));
     res.json({ message: 'Panier vidé avec succès' });
   } catch (error) {
     console.error('Clear cart error:', error);
@@ -184,25 +184,23 @@ router.delete('/clear', async (req, res) => {
   }
 });
 
-// Appliquer un code promo (publique)
-router.post('/promo', async (req, res) => {
+// Appliquer un code promo
+router.post('/promo', optionalAuth, async (req, res) => {
   try {
     const { code } = req.body;
-
-    const identifier = req.ip || req.sessionID || 'anonymous';
-    const cart = getOrCreateCart(identifier);
+    const cart = getOrCreateCart(getCartIdentifier(req));
 
     if (!code) {
       cart.discount = 0;
       cart.promoCode = null;
-      const subtotalCalc = cart.items.reduce((total, item) => total + Number(item.subtotal), 0);
-      cart.totalAmount = subtotalCalc;
+      cart.promoInfo = null;
+      recalculateCartTotals(cart);
       return res.json(cart);
     }
 
-    // Chercher la promotion active
+    const normalizedCode = String(code).trim().toUpperCase();
     const promotion = await Promotion.findOne({
-      where: { code, isActive: true }
+      where: { code: normalizedCode, isActive: true }
     });
 
     if (!promotion) {
@@ -216,27 +214,23 @@ router.post('/promo', async (req, res) => {
     if (promotion.endDate && new Date(promotion.endDate) < currentDate) {
       return res.status(400).json({ message: 'Ce code promo est expiré' });
     }
-
     if (promotion.usageLimit && promotion.usageCount >= promotion.usageLimit) {
       return res.status(400).json({ message: 'Limite d\'utilisation atteinte pour ce code promo' });
     }
 
-    const subtotal = cart.items.reduce((total, item) => total + Number(item.subtotal), 0);
-
+    const subtotal = cart.items.reduce((total, item) => total + Number(item.subtotal || 0), 0);
     if (promotion.minAmount && subtotal < Number(promotion.minAmount)) {
       return res.status(400).json({ message: `Le montant minimum pour utiliser ce code est de ${promotion.minAmount} HTG` });
     }
 
-    let discountAmount = 0;
-    if (promotion.discountType === 'percentage') {
-      discountAmount = subtotal * (Number(promotion.discount) / 100);
-    } else {
-      discountAmount = Number(promotion.discount);
-    }
-
-    cart.discount = discountAmount;
-    cart.promoCode = code;
-    cart.totalAmount = Math.max(0, subtotal - discountAmount);
+    cart.promoCode = normalizedCode;
+    cart.promoInfo = {
+      code: normalizedCode,
+      discount: Number(promotion.discount),
+      discountType: promotion.discountType,
+      discountAmount: 0
+    };
+    recalculateCartTotals(cart);
 
     res.json(cart);
   } catch (error) {
@@ -244,9 +238,5 @@ router.post('/promo', async (req, res) => {
     res.status(500).json({ message: 'Erreur lors de l\'application du code promo' });
   }
 });
-
-// === ROUTES PROTÉGÉES (nécessitent authentification) ===
-
-
 
 export default router;

@@ -1,93 +1,138 @@
 services:
-  # Base de données PostgreSQL pour HTFasil
+  # Base de données PostgreSQL pour Panyem
   db:
-      image: postgres:15-alpine
-      restart: always
-      environment:
-          POSTGRES_USER: ${DB_USER:?DB_USER is required}
-          POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-          POSTGRES_DB: ${DB_NAME:-htfasil}
-      volumes:
-          - postgres_data:/var/lib/postgresql/data
-      networks:
-          - gadget_network
+    image: postgres:15-alpine
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:?DB_USER is required}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      POSTGRES_DB: ${DB_NAME:-htfasil}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - gadget_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-htfasil}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # Cache haute performance
   redis:
-      image: redis:7-alpine
-      restart: always
-      networks:
-          - gadget_network
-      volumes:
-          - redis_data:/data
+    image: redis:7-alpine
+    restart: always
+    command: >
+      sh -c 'if [ -n "$$REDIS_PASSWORD" ]; then exec redis-server --requirepass "$$REDIS_PASSWORD"; else exec redis-server; fi'
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+    networks:
+      - gadget_network
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
 
   # Moteur de recherche intelligent
   meilisearch:
-      image: getmeili/meilisearch:v1.3
-      restart: always
-      environment:
-          MEILI_MASTER_KEY: ${MEILISEARCH_KEY:?MEILISEARCH_KEY is required}
-          MEILI_NO_ANALYTICS: "true"
-          MEILI_ENV: production
-      volumes:
-          - meili_data:/meili_data
-      networks:
-          - gadget_network
+    image: getmeili/meilisearch:v1.3
+    restart: always
+    environment:
+      MEILI_MASTER_KEY: ${MEILISEARCH_KEY:?MEILISEARCH_KEY is required}
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_ENV: production
+    volumes:
+      - meili_data:/meili_data
+    networks:
+      - gadget_network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:7700/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
 
   # Backend API + Admin UI (manage.panyem.com)
   backend:
-      build:
-          context: ./gadgetzone_admin
-          dockerfile: Dockerfile
-      restart: always
-      environment:
-          DB_HOST: db
-          REDIS_HOST: redis
-          MEILISEARCH_HOST: http://meilisearch:7700
-          MEILISEARCH_KEY: ${MEILISEARCH_KEY:?MEILISEARCH_KEY is required}
-          DB_PORT: 5432
-          DB_USER: ${DB_USER:?DB_USER is required}
-          DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
-          DB_NAME: ${DB_NAME:-htfasil}
-          NODE_ENV: production
-          BACKEND_PORT: 3001
-          JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
-          SENTRY_DSN: ${SENTRY_DSN:-}
-          RESEND_API_KEY: ${RESEND_API_KEY:-}
-          RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-notifications@panyem.com}
-          GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
-          GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
-          GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-https://manage.panyem.com/api/auth/google/callback}
-          FRONTEND_URL: ${FRONTEND_URL:-https://panyem.com}
-      depends_on:
-          - db
-          - redis
-          - meilisearch
-      volumes:
-          - ./uploads:/app/public/uploads
-      networks:
-          - gadget_network
-      ports:
-          - "3001:3001"
+    build:
+      context: ./gadgetzone_admin
+      dockerfile: Dockerfile
+    restart: always
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USER: ${DB_USER:?DB_USER is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      DB_NAME: ${DB_NAME:-htfasil}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-}
+      MEILISEARCH_HOST: http://meilisearch:7700
+      MEILISEARCH_KEY: ${MEILISEARCH_KEY:?MEILISEARCH_KEY is required}
+      NODE_ENV: production
+      BACKEND_PORT: 3001
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+      FRONTEND_URL: ${FRONTEND_URL:-https://panyem.com}
+      BACKEND_URL: ${BACKEND_URL:-https://manage.panyem.com}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-https://panyem.com,https://www.panyem.com,https://manage.panyem.com}
+      COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-notifications@panyem.com}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_CALLBACK_URL: ${GOOGLE_CALLBACK_URL:-https://manage.panyem.com/api/auth/google/callback}
+      FACEBOOK_APP_ID: ${FACEBOOK_APP_ID:-}
+      FACEBOOK_APP_SECRET: ${FACEBOOK_APP_SECRET:-}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      STARBEE_MERCHANT_ID: ${STARBEE_MERCHANT_ID:-}
+      STARBEE_SECRET_KEY: ${STARBEE_SECRET_KEY:-}
+      STARBEE_WEBHOOK_SECRET: ${STARBEE_WEBHOOK_SECRET:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-mailto:support@panyem.com}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      meilisearch:
+        condition: service_healthy
+    volumes:
+      - ./uploads:/app/public/uploads
+    networks:
+      - gadget_network
+    ports:
+      - "127.0.0.1:3001:3001"
 
   # Frontend Client Website (panyem.com)
   frontend:
-      build:
-          context: ./gadgetzone_website
-          dockerfile: Dockerfile
-      restart: always
-      depends_on:
-          - backend
-      networks:
-          - gadget_network
+    build:
+      context: ./gadgetzone_website
+      dockerfile: Dockerfile
+      args:
+        VITE_API_URL: ${VITE_API_URL:-https://manage.panyem.com/api}
+        VITE_SITE_URL: ${FRONTEND_URL:-https://panyem.com}
+    restart: always
+    depends_on:
+      - backend
+    networks:
+      - gadget_network
 
   # Nginx Proxy Manager pour gérer les domaines et SSL gratuitement
   npm:
-    image: 'jc21/nginx-proxy-manager:latest'
+    image: 'jc21/nginx-proxy-manager:2.12.3'
     restart: always
     ports:
       - '80:80'
-      - '81:81'
+      - '127.0.0.1:81:81'
       - '443:443'
     volumes:
       - ./npm_data:/data
@@ -97,7 +142,7 @@ services:
 
 networks:
   gadget_network:
-      driver: bridge
+    driver: bridge
 
 volumes:
   postgres_data:

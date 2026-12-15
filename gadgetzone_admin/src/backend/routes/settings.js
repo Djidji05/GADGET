@@ -68,6 +68,16 @@ router.get('/general', async (req, res) => {
     }
 });
 
+const SECRET_KEYS = new Set([
+    'smtp_password',
+    'moncash_client_secret',
+    'stripe_secret_key',
+    'stripe_webhook_secret'
+]);
+
+const SENSITIVE_CATEGORIES = new Set(['payment', 'email', 'security']);
+const MASKED_VALUE = '********';
+
 /**
  * GET /api/settings/:category
  * Récupère tous les paramètres d'une catégorie (admin only)
@@ -80,12 +90,20 @@ router.get('/:category', authenticateToken, requireAdmin, async (req, res) => {
             return res.status(400).json({ error: `Catégorie invalide: ${category}` });
         }
 
+        if (SENSITIVE_CATEGORIES.has(category) && req.user.role !== 'admin') {
+            return res.status(403).json({ error: 'Accès réservé au super administrateur.' });
+        }
+
         const rows = await Setting.findAll({ where: { category } });
 
-        // Merge defaults with saved values
+        // Merge defaults with saved values, masking secret keys
         const result = { ...DEFAULTS[category] };
         for (const row of rows) {
-            result[row.key] = row.value;
+            if (SECRET_KEYS.has(row.key)) {
+                result[row.key] = row.value ? MASKED_VALUE : '';
+            } else {
+                result[row.key] = row.value;
+            }
         }
 
         res.json(result);
@@ -108,15 +126,23 @@ router.put('/:category', authenticateToken, requireAdmin, async (req, res) => {
             return res.status(400).json({ error: `Catégorie invalide: ${category}` });
         }
 
-        // Upsert each key
-        const upserts = Object.entries(data).map(([key, value]) =>
-            Setting.upsert({
-                category,
-                key,
-                value: String(value ?? ''),
-                updated_at: new Date()
-            })
-        );
+        if (SENSITIVE_CATEGORIES.has(category) && req.user.role !== 'admin') {
+            return res.status(403).json({ error: 'Accès réservé au super administrateur.' });
+        }
+
+        const allowedKeys = new Set(Object.keys(DEFAULTS[category]));
+
+        // Upsert each valid key (skip masked placeholder so existing secrets are preserved)
+        const upserts = Object.entries(data)
+            .filter(([key, value]) => allowedKeys.has(key) && !(SECRET_KEYS.has(key) && value === MASKED_VALUE))
+            .map(([key, value]) =>
+                Setting.upsert({
+                    category,
+                    key,
+                    value: String(value ?? ''),
+                    updated_at: new Date()
+                })
+            );
 
         await Promise.all(upserts);
 

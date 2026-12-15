@@ -1,10 +1,11 @@
 import express from 'express';
 import { Op } from 'sequelize';
+import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import { User, Order, Product, Store, Dispute, Category, sequelize } from '../models/index.js';
 
 const router = express.Router();
 
-router.get('/global', async (req, res) => {
+router.get('/global', authenticateToken, requireAdmin, async (req, res) => {
     try {
         const { q } = req.query;
         if (!q || q.length < 2) {
@@ -24,9 +25,9 @@ router.get('/global', async (req, res) => {
         const users = await User.findAll({
             where: {
                 [Op.or]: [
-                    { name: { [Op.like]: searchQuery } },
-                    { email: { [Op.like]: searchQuery } },
-                    { phone: { [Op.like]: searchQuery } }
+                    { name: { [Op.iLike]: searchQuery } },
+                    { email: { [Op.iLike]: searchQuery } },
+                    { phone: { [Op.iLike]: searchQuery } }
                 ]
             },
             limit: 5,
@@ -39,9 +40,10 @@ router.get('/global', async (req, res) => {
             where: {
                 [Op.or]: [
                     { id: q.match(/^\d+$/) ? parseInt(q) : null },
-                    { transaction_id: { [Op.like]: searchQuery } }
+                    { transaction_id: { [Op.iLike]: searchQuery } }
                 ].filter(condition => (condition.id !== undefined && condition.id !== null) || condition.transaction_id)
             },
+            attributes: ['id', 'status', 'total_amount', 'transaction_id', 'created_at'],
             include: [
                 { model: User, as: 'user', attributes: ['name'] }
             ],
@@ -54,8 +56,8 @@ router.get('/global', async (req, res) => {
         const products = await Product.findAll({
             where: {
                 [Op.or]: [
-                    { name: { [Op.like]: searchQuery } },
-                    { description: { [Op.like]: searchQuery } }
+                    { name: { [Op.iLike]: searchQuery } },
+                    { description: { [Op.iLike]: searchQuery } }
                 ],
                 status: { [Op.not]: 'deleted' }
             },
@@ -68,8 +70,8 @@ router.get('/global', async (req, res) => {
         const stores = await Store.findAll({
             where: {
                 [Op.or]: [
-                    { name: { [Op.like]: searchQuery } },
-                    { description: { [Op.like]: searchQuery } }
+                    { name: { [Op.iLike]: searchQuery } },
+                    { description: { [Op.iLike]: searchQuery } }
                 ]
             },
             limit: 5,
@@ -85,7 +87,7 @@ router.get('/global', async (req, res) => {
                     // Use cast for ENUM column to allow LIKE search in Postgres
                     sequelize.where(
                         sequelize.cast(sequelize.col('reason'), 'TEXT'),
-                        { [Op.like]: searchQuery }
+                        { [Op.iLike]: searchQuery }
                     )
                 ].filter(condition => (condition.id !== undefined && condition.id !== null) || condition.where)
             },
@@ -97,7 +99,7 @@ router.get('/global', async (req, res) => {
         // 6. Search Categories
         const categories = await Category.findAll({
             where: {
-                name: { [Op.like]: searchQuery }
+                name: { [Op.iLike]: searchQuery }
             },
             limit: 5,
             attributes: ['id', 'name'],

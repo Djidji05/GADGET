@@ -20,23 +20,35 @@ try {
     console.error('[Upload Middleware] Error creating directory:', err);
 }
 
+const ALLOWED_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.gif', '.mp4', '.webm', '.mov']);
+const ALLOWED_MIME_TYPES = new Set([
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+    'image/gif',
+    'video/mp4',
+    'video/webm',
+    'video/quicktime'
+]);
+
 const storage = multer.diskStorage({
     destination: function (req, file, cb) {
         cb(null, uploadDir);
     },
     filename: function (req, file, cb) {
-        // Unique filename: timestamp-random-originalName
+        const ext = path.extname(file.originalname || '').toLowerCase();
+        const safeExt = ALLOWED_EXTENSIONS.has(ext) ? ext : '';
         const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, uniqueSuffix + path.extname(file.originalname));
+        cb(null, uniqueSuffix + safeExt);
     }
 });
 
 const fileFilter = (req, file, cb) => {
-    // Accept images and videos
-    if (file.mimetype.startsWith('image/') || file.mimetype.startsWith('video/')) {
+    const ext = path.extname(file.originalname || '').toLowerCase();
+    if (ALLOWED_MIME_TYPES.has(file.mimetype) && ALLOWED_EXTENSIONS.has(ext)) {
         cb(null, true);
     } else {
-        cb(new Error('Seules les images et les vidéos sont autorisées.'), false);
+        cb(new Error('Format de fichier non autorisé. Seules les images (JPG, PNG, WebP, GIF) et vidéos (MP4, WebM, MOV) sont acceptées.'), false);
     }
 };
 

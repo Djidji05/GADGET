@@ -36,10 +36,11 @@ export const applyPromotionsToProducts = async (products) => {
         const productsList = products.map(p => typeof p.toJSON === 'function' ? p.toJSON() : p);
 
         return productsList.map(product => {
-            // Trouver la promotion applicable (la plus avantageuse si plusieurs?)
+            // Trouver la promotion applicable (la promo boutique doit appartenir au vendeur du produit)
             const applicablePromo = activePromos.find(promo =>
                 Array.isArray(promo.applicableProducts) &&
-                promo.applicableProducts.includes(product.id)
+                promo.applicableProducts.includes(product.id) &&
+                (!promo.storeId || promo.storeId === product.storeId)
             );
 
             if (applicablePromo) {
@@ -48,15 +49,17 @@ export const applyPromotionsToProducts = async (products) => {
                     product.original_price = product.price;
                 }
 
-                // Calculer le nouveau prix réduit
+                // Calculer le nouveau prix réduit (borné à 0..price)
                 let discountedPrice = product.price;
                 if (applicablePromo.discountType === 'percentage') {
-                    discountedPrice = product.price * (1 - applicablePromo.discount / 100);
+                    const pct = Math.min(Math.max(Number(applicablePromo.discount) || 0, 0), 100);
+                    discountedPrice = product.price * (1 - pct / 100);
                 } else {
-                    discountedPrice = Math.max(0, product.price - applicablePromo.discount);
+                    const amt = Math.max(Number(applicablePromo.discount) || 0, 0);
+                    discountedPrice = Math.max(0, product.price - amt);
                 }
 
-                product.price = discountedPrice;
+                product.price = Math.max(0, discountedPrice);
             }
 
             return product;

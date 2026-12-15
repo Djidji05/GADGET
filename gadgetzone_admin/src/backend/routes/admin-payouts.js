@@ -53,42 +53,59 @@ router.get('/', authenticateToken, requireAdmin, async (req, res) => {
 router.put('/:id/approve', authenticateToken, requireAdmin, async (req, res) => {
     try {
         const { id } = req.params;
-        const payout = await Payout.findByPk(id, {
-            include: [{ model: Store, as: 'store' }]
-        });
+        let updatedPayout = null;
 
-        if (!payout) {
-            return res.status(404).json({ error: 'Paiement non trouvé' });
-        }
-
-        if (payout.status !== 'pending') {
-            return res.status(400).json({ error: 'Seuls les paiements en attente peuvent être approuvés' });
-        }
-
-        // ✅ Transaction atomique : approuver le payout ET débiter le wallet
+        // ✅ Transaction atomique avec verrouillage FOR UPDATE : empêche la double approbation concurrente
         await db.sequelize.transaction(async (t) => {
+            const payout = await Payout.findByPk(id, {
+                include: [{ model: Store, as: 'store' }],
+                transaction: t,
+                lock: t.LOCK.UPDATE
+            });
+
+            if (!payout) {
+                const err = new Error('Paiement non trouvé');
+                err.statusCode = 404;
+                throw err;
+            }
+
+            if (payout.status !== 'pending') {
+                const err = new Error('Seuls les paiements en attente peuvent être approuvés');
+                err.statusCode = 400;
+                throw err;
+            }
+
+            const wallet = await Wallet.findOne({
+                where: { storeId: payout.storeId },
+                transaction: t,
+                lock: t.LOCK.UPDATE
+            });
+
+            if (!wallet) {
+                const err = new Error('Portefeuille introuvable pour la boutique.');
+                err.statusCode = 400;
+                throw err;
+            }
+
+            if (Number(wallet.available_balance) < Number(payout.amount)) {
+                const err = new Error(`Solde insuffisant dans le portefeuille de la boutique. Solde disponible : ${wallet.available_balance} HTG.`);
+                err.statusCode = 400;
+                throw err;
+            }
+
+            await wallet.decrement('available_balance', { by: Number(payout.amount), transaction: t });
+            await wallet.update({ last_payout_at: new Date() }, { transaction: t });
+
             payout.status = 'completed';
             payout.reference = req.body.reference || payout.reference;
             payout.adminNote = req.body.adminNote || payout.adminNote;
             payout.processedAt = new Date();
             await payout.save({ transaction: t });
 
-            // 💸 Débiter le wallet du vendeur
-            const wallet = await Wallet.findOne({
-                where: { storeId: payout.storeId },
-                transaction: t
-            });
-            if (wallet) {
-                // Protection contre les soldes négatifs / Validation de solde strict
-                if (Number(wallet.available_balance) < Number(payout.amount)) {
-                    throw new Error(`Solde insuffisant dans le portefeuille de la boutique. Solde disponible : ${wallet.available_balance} HTG.`);
-                }
-                await wallet.decrement('available_balance', { by: Number(payout.amount), transaction: t });
-                await wallet.update({ last_payout_at: new Date() }, { transaction: t });
-            } else {
-                throw new Error(`Portefeuille introuvable pour la boutique.`);
-            }
+            updatedPayout = payout;
         });
+
+        const payout = updatedPayout;
 
 
         // Notifier le vendeur
@@ -123,7 +140,7 @@ router.put('/:id/approve', authenticateToken, requireAdmin, async (req, res) => 
         res.json({ message: 'Paiement approuvé', payout });
     } catch (error) {
         console.error('Approve payout error:', error);
-        const status = error.message.includes('Solde insuffisant') || error.message.includes('Portefeuille introuvable') ? 400 : 500;
+        const status = error.statusCode || (error.message.includes('Solde insuffisant') || error.message.includes('Portefeuille introuvable') ? 400 : 500);
         res.status(status).json({ error: error.message });
     }
 });
@@ -136,18 +153,35 @@ router.put('/:id/reject', authenticateToken, requireAdmin, async (req, res) => {
     try {
         const { id } = req.params;
         const { reason } = req.body;
+        let updatedPayout = null;
 
-        const payout = await Payout.findByPk(id, {
-            include: [{ model: Store, as: 'store' }]
+        await db.sequelize.transaction(async (t) => {
+            const payout = await Payout.findByPk(id, {
+                include: [{ model: Store, as: 'store' }],
+                transaction: t,
+                lock: t.LOCK.UPDATE
+            });
+
+            if (!payout) {
+                const err = new Error('Paiement non trouvé');
+                err.statusCode = 404;
+                throw err;
+            }
+
+            if (payout.status !== 'pending') {
+                const err = new Error('Seuls les paiements en attente peuvent être rejetés');
+                err.statusCode = 400;
+                throw err;
+            }
+
+            payout.status = 'failed';
+            payout.adminNote = reason || payout.adminNote;
+            payout.processedAt = new Date();
+            await payout.save({ transaction: t });
+            updatedPayout = payout;
         });
 
-        if (!payout) {
-            return res.status(404).json({ error: 'Paiement non trouvé' });
-        }
-
-        payout.status = 'failed';
-        payout.adminNote = reason || payout.adminNote;
-        await payout.save();
+        const payout = updatedPayout;
 
         // Notifier le vendeur
         if (payout.store && payout.store.userId) {
@@ -181,7 +215,7 @@ router.put('/:id/reject', authenticateToken, requireAdmin, async (req, res) => {
         res.json({ message: 'Paiement rejeté', payout });
     } catch (error) {
         console.error('Reject payout error:', error);
-        res.status(500).json({ error: 'Erreur serveur lors du rejet du paiement' });
+        res.status(error.statusCode || 500).json({ error: error.message || 'Erreur serveur lors du rejet du paiement' });
     }
 });
 

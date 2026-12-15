@@ -47,7 +47,7 @@
           </h2>
           <div class="p-4 bg-gray-50 dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 space-y-2">
             <div class="flex justify-between items-center text-sm font-bold text-gray-900 dark:text-white">
-              <span>Commandes standards (< 5 000 HTG)</span>
+              <span>Commandes standards (&lt; 5 000 HTG)</span>
               <span class="text-blue-600 dark:text-blue-400">250 HTG</span>
             </div>
             <div class="flex justify-between items-center text-sm font-bold text-green-600 dark:text-green-400">

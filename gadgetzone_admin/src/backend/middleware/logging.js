@@ -5,90 +5,111 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const SENSITIVE_KEYS = new Set([
+  'password',
+  'currentPassword',
+  'newPassword',
+  'confirmPassword',
+  'token',
+  'secret',
+  'cvv',
+  'cardNumber',
+  'cardCvc',
+  'cardExpiry',
+  'stripe_secret_key',
+  'moncash_client_secret'
+]);
+
+const redactObject = (obj) => {
+  if (!obj || typeof obj !== 'object') return obj;
+  if (Array.isArray(obj)) return obj.map(redactObject);
+  const out = {};
+  for (const [k, v] of Object.entries(obj)) {
+    if (SENSITIVE_KEYS.has(k) || /password|secret|token|cvv/i.test(k)) {
+      out[k] = '[REDACTED]';
+    } else if (v && typeof v === 'object') {
+      out[k] = redactObject(v);
+    } else {
+      out[k] = v;
+    }
+  }
+  return out;
+};
+
+const redactUrl = (rawUrl) => {
+  if (!rawUrl || typeof rawUrl !== 'string') return rawUrl;
+  return rawUrl.replace(/([?&](?:token|secret|code)=)[^&]+/gi, '$1[REDACTED]');
+};
+
+const appendLogAsync = (filePath, line) => {
+  fs.promises.mkdir(path.dirname(filePath), { recursive: true })
+    .then(() => fs.promises.appendFile(filePath, line))
+    .catch(() => {});
+};
+
 /**
  * Middleware de logging avancé
  */
 export const advancedLogger = (req, res, next) => {
   const start = Date.now();
-  const timestamp = new Date().toISOString();
+  const safeUrl = redactUrl(req.url);
+  const ip = req.ip || req.socket?.remoteAddress || '127.0.0.1';
 
-  // Informations de base
-  const logData = {
-    timestamp,
-    method: req.method,
-    url: req.url,
-    ip: req.ip || req.socket?.remoteAddress || req.connection?.remoteAddress || '127.0.0.1',
-    userAgent: req.get('User-Agent'),
-    contentType: req.get('Content-Type'),
-    contentLength: req.get('Content-Length') || 0
-  };
-
-  // Log la requête entrante en développement (sauf pour les notifications silencieuses)
-  if (process.env.NODE_ENV !== 'production' && !(req.method === 'GET' && req.url.includes('/api/notifications'))) {
-    console.log(`🔵 IN: ${req.method} ${req.url} - IP: ${logData.ip}`);
+  if (process.env.NODE_ENV !== 'production' && !(req.method === 'GET' && safeUrl.includes('/api/notifications'))) {
+    console.log(`🔵 IN: ${req.method} ${safeUrl} - IP: ${ip}`);
   }
 
-  // Intercepter la fin de la réponse pour capturer le statut et le temps
   res.on('finish', () => {
     const duration = Date.now() - start;
     const statusCode = res.statusCode;
 
-    // Log la réponse sortante en développement (sauf pour les notifications silencieuses)
-    if (process.env.NODE_ENV !== 'production' && !(req.method === 'GET' && req.url.includes('/api/notifications'))) {
+    if (process.env.NODE_ENV !== 'production' && !(req.method === 'GET' && safeUrl.includes('/api/notifications'))) {
       const statusIcon = statusCode < 400 ? '🟢' : statusCode < 500 ? '🟡' : '🔴';
-      console.log(`${statusIcon} OUT: ${req.method} ${req.url} - ${statusCode} - ${duration}ms`);
+      console.log(`${statusIcon} OUT: ${req.method} ${safeUrl} - ${statusCode} - ${duration}ms`);
     }
 
-    // Logger dans un fichier en production
     if (process.env.NODE_ENV === 'production') {
       logToFile({
         timestamp: new Date().toISOString(),
         method: req.method,
-        url: req.url,
-        ip: req.ip || (req.socket ? req.socket.remoteAddress : 'unknown'),
+        url: safeUrl,
+        ip,
         statusCode,
         duration
       });
     }
   });
 
-
-
   next();
 };
 
 /**
- * Logger les erreurs avec contexte détaillé
+ * Logger les erreurs avec contexte détaillé (avec masquage des champs sensibles)
  */
 export const logError = (error, req = null, additionalContext = {}) => {
   const errorLog = {
     timestamp: new Date().toISOString(),
     level: 'ERROR',
     message: error.message,
-    stack: error.stack,
+    ...(process.env.NODE_ENV !== 'production' && { stack: error.stack }),
     ...(req && {
       method: req.method,
-      url: req.url,
-      ip: req.ip || req.socket?.remoteAddress || req.connection?.remoteAddress || '127.0.0.1',
+      url: redactUrl(req.url),
+      ip: req.ip || req.socket?.remoteAddress || '127.0.0.1',
       userAgent: req.get('User-Agent'),
-      body: req.body,
+      body: redactObject(req.body),
       params: req.params,
-      query: req.query
+      query: redactObject(req.query)
     }),
     ...additionalContext
   };
 
   console.error('❌ ERROR:', JSON.stringify(errorLog, null, 2));
 
-  // Logger dans un fichier d'erreurs
   if (process.env.NODE_ENV === 'production') {
     const logDir = path.join(__dirname, '../../logs');
-    if (!fs.existsSync(logDir)) {
-      fs.mkdirSync(logDir, { recursive: true });
-    }
-
     const errorLogFile = path.join(logDir, `errors-${new Date().toISOString().split('T')[0]}.log`);
-    fs.appendFileSync(errorLogFile, JSON.stringify(errorLog) + '\n');
+    appendLogAsync(errorLogFile, JSON.stringify(errorLog) + '\n');
   }
 };
 
@@ -100,24 +121,19 @@ export const logSecurity = (event, req, details = {}) => {
     timestamp: new Date().toISOString(),
     level: 'SECURITY',
     event,
-    ip: req.ip || req.socket?.remoteAddress || req.connection?.remoteAddress || '127.0.0.1',
+    ip: req.ip || req.socket?.remoteAddress || '127.0.0.1',
     userAgent: req.get('User-Agent'),
-    url: req.url,
+    url: redactUrl(req.url),
     method: req.method,
     ...details
   };
 
   console.warn('🔒 SECURITY:', JSON.stringify(securityLog, null, 2));
 
-  // Logger dans un fichier de sécurité
   if (process.env.NODE_ENV === 'production') {
     const logDir = path.join(__dirname, '../../logs');
-    if (!fs.existsSync(logDir)) {
-      fs.mkdirSync(logDir, { recursive: true });
-    }
-
     const securityLogFile = path.join(logDir, `security-${new Date().toISOString().split('T')[0]}.log`);
-    fs.appendFileSync(securityLogFile, JSON.stringify(securityLog) + '\n');
+    appendLogAsync(securityLogFile, JSON.stringify(securityLog) + '\n');
   }
 };
 
@@ -137,12 +153,8 @@ export const logPerformance = (operation, duration, metadata = {}) => {
 
   if (process.env.NODE_ENV === 'production') {
     const logDir = path.join(__dirname, '../../logs');
-    if (!fs.existsSync(logDir)) {
-      fs.mkdirSync(logDir, { recursive: true });
-    }
-
     const perfLogFile = path.join(logDir, `performance-${new Date().toISOString().split('T')[0]}.log`);
-    fs.appendFileSync(perfLogFile, JSON.stringify(perfLog) + '\n');
+    appendLogAsync(perfLogFile, JSON.stringify(perfLog) + '\n');
   }
 };
 
@@ -162,30 +174,15 @@ export const logActivity = (action, userId, details = {}) => {
 
   if (process.env.NODE_ENV === 'production') {
     const logDir = path.join(__dirname, '../../logs');
-    if (!fs.existsSync(logDir)) {
-      fs.mkdirSync(logDir, { recursive: true });
-    }
-
     const activityLogFile = path.join(logDir, `activity-${new Date().toISOString().split('T')[0]}.log`);
-    fs.appendFileSync(activityLogFile, JSON.stringify(activityLog) + '\n');
+    appendLogAsync(activityLogFile, JSON.stringify(activityLog) + '\n');
   }
 };
 
-/**
- * Fonction utilitaire pour logger dans un fichier
- */
 const logToFile = (data) => {
-  try {
-    const logDir = path.join(__dirname, '../../logs');
-    if (!fs.existsSync(logDir)) {
-      fs.mkdirSync(logDir, { recursive: true });
-    }
-
-    const logFile = path.join(logDir, `access-${new Date().toISOString().split('T')[0]}.log`);
-    fs.appendFileSync(logFile, JSON.stringify(data) + '\n');
-  } catch (error) {
-    console.error('Erreur lors de l\'écriture du log fichier:', error);
-  }
+  const logDir = path.join(__dirname, '../../logs');
+  const logFile = path.join(logDir, `access-${new Date().toISOString().split('T')[0]}.log`);
+  appendLogAsync(logFile, JSON.stringify(data) + '\n');
 };
 
 /**
@@ -203,15 +200,11 @@ export const asyncErrorLogger = (err, req, res, next) => {
  * Monitoring de la santé du système
  */
 export const healthCheck = async () => {
-  const health = {
+  const { default: sequelize } = await import('../config/database.js');
+  await sequelize.authenticate();
+  return {
     timestamp: new Date().toISOString(),
-    uptime: process.uptime(),
-    memory: process.memoryUsage(),
-    cpu: process.cpuUsage(),
-    platform: process.platform,
-    nodeVersion: process.version
+    uptime: Math.floor(process.uptime()),
+    database: 'connected'
   };
-
-  console.log('🏥 Health Check:', JSON.stringify(health, null, 2));
-  return health;
 };

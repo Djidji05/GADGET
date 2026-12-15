@@ -82,13 +82,16 @@ const handleRescueLogin = async () => {
     isLoading.value = true
     
     try {
-        await authStore.login({
+        const res = await authStore.login({
             email: email.value,
             password: password.value
         })
         
-        // Redirection directe vers le tableau de bord
-        router.push('/')
+        if (res.success) {
+            router.push('/')
+        } else {
+            error.value = res.error || 'Identifiants invalides ou accès refusé.'
+        }
     } catch (err: any) {
         console.error("Rescue login failed", err)
         error.value = err.response?.data?.message || 'Identifiants invalides ou erreur serveur.'
