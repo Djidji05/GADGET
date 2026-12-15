@@ -1,11 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { productsService, type Product, type Category } from '@/services/products'
-import {
-  fallbackFeaturedProducts,
-  fallbackCategories,
-  isValidApiResponse,
-} from '@/services/fallback'
+import { isValidApiResponse } from '@/services/fallback'
 
 export const useProductsStore = defineStore('products', () => {
   // State
@@ -77,18 +73,6 @@ export const useProductsStore = defineStore('products', () => {
 
       // Vérifier si la réponse est valide
       if (isValidApiResponse(response) && response.products && Array.isArray(response.products)) {
-        const hasFilters = (filters?.search || searchQuery.value) ||
-          (filters?.category || selectedCategory.value) ||
-          (filters?.brand || selectedBrand.value) ||
-          isPromotions.value ||
-          minPrice.value !== null ||
-          maxPrice.value !== null
-
-        if (response.products.length === 0 && !hasFilters && !append) {
-          console.warn('⚠️ Empty database detected, switching to fallback data')
-          throw new Error('Empty database')
-        }
-
         if (append) {
           const existingIds = new Set(products.value.map(p => p.id))
           const newUnique = response.products.filter((p: Product) => !existingIds.has(p.id))
@@ -97,27 +81,21 @@ export const useProductsStore = defineStore('products', () => {
           products.value = response.products
         }
 
-        totalItems.value = response.pagination?.total || response.products.length
+        totalItems.value = response.pagination?.total ?? response.products.length
         currentPage.value = page
-        console.log('✅ Products loaded from API:', response.products.length, 'Total items:', totalItems.value)
       } else {
         throw new Error('Invalid API response')
       }
     } catch (err: unknown) {
-      console.warn('⚠️ Products API failed, using fallback')
       const errorResponse = err as { response?: { data?: { message?: string } } }
       error.value =
         errorResponse.response?.data?.message ||
-        'API indisponible - utilisation des données locales'
+        'Impossible de charger les produits pour le moment.'
 
-      if (append) {
-        // En mode append on ne vide pas la liste
-      } else {
-        products.value = fallbackFeaturedProducts
-        totalItems.value = fallbackFeaturedProducts.length
-        usingFallback.value = true
+      if (!append) {
+        products.value = []
+        totalItems.value = 0
       }
-      console.log('✅ Fallback products loaded:', fallbackFeaturedProducts.length)
     } finally {
       stopLoading()
     }
@@ -125,12 +103,10 @@ export const useProductsStore = defineStore('products', () => {
 
   const loadProduct = async (id: number | string) => {
     try {
-      console.log('📦 Loading product:', id)
       startLoading()
       error.value = null
 
       const product = await productsService.getProduct(id)
-      console.log('📦 Product response:', product)
 
       if (isValidApiResponse(product) && product.id) {
         return product
@@ -138,16 +114,8 @@ export const useProductsStore = defineStore('products', () => {
         throw new Error('Product not found')
       }
     } catch (err: unknown) {
-      console.warn('⚠️ Product API failed, using fallback')
       const errorResponse = err as { response?: { data?: { message?: string } } }
       error.value = errorResponse.response?.data?.message || 'Produit non trouvé'
-
-      // Chercher dans les fallbacks
-      const fallbackProduct = fallbackFeaturedProducts.find((p) => p.id === Number(id))
-      if (fallbackProduct) {
-        return fallbackProduct
-      }
-
       throw err
     } finally {
       stopLoading()
@@ -156,32 +124,23 @@ export const useProductsStore = defineStore('products', () => {
 
   const loadCategories = async () => {
     try {
-      console.log('📂 Loading categories...')
       startLoading()
       error.value = null
       usingFallback.value = false
 
       const categoriesResponse = await productsService.getCategories()
-      console.log('📂 Categories response:', categoriesResponse)
 
-      // Vérifier si la réponse est valide
       if (isValidApiResponse(categoriesResponse) && Array.isArray(categoriesResponse)) {
         categories.value = categoriesResponse
-        console.log('✅ Categories loaded from API:', categoriesResponse.length)
       } else {
         throw new Error('Invalid API response')
       }
     } catch (err: unknown) {
-      console.warn('⚠️ Categories API failed, using fallback')
       const errorResponse = err as { response?: { data?: { message?: string } } }
       error.value =
         errorResponse.response?.data?.message ||
-        'API indisponible - utilisation des données locales'
-
-      // Utiliser les fallbacks
-      categories.value = fallbackCategories
-      usingFallback.value = true
-      console.log('✅ Fallback categories loaded:', fallbackCategories.length)
+        'Impossible de charger les catégories'
+      categories.value = []
     } finally {
       stopLoading()
     }
@@ -323,16 +282,9 @@ export const useProductsStore = defineStore('products', () => {
         throw new Error('Invalid search response')
       }
     } catch (err: unknown) {
-      console.warn('⚠️ Search API failed, using local search')
       const errorResponse = err as { response?: { data?: { message?: string } } }
       error.value = errorResponse.response?.data?.message || 'Recherche indisponible'
-
-      // Fallback: chercher localement
-      return fallbackFeaturedProducts.filter(
-        (product) =>
-          product.name.toLowerCase().includes(query.toLowerCase()) ||
-          product.description?.toLowerCase().includes(query.toLowerCase()),
-      )
+      return []
     } finally {
       stopLoading()
     }
@@ -340,12 +292,10 @@ export const useProductsStore = defineStore('products', () => {
 
   const loadProductsByCategory = async (categoryId: number) => {
     try {
-      console.log('📦 Loading products by category:', categoryId)
       startLoading()
       error.value = null
 
       const products = await productsService.getProductsByCategory(categoryId)
-      console.log('📦 Category products response:', products)
 
       if (isValidApiResponse(products) && Array.isArray(products)) {
         return products
@@ -353,12 +303,9 @@ export const useProductsStore = defineStore('products', () => {
         throw new Error('Invalid category response')
       }
     } catch (err: unknown) {
-      console.warn('⚠️ Category products API failed, using local filter')
       const errorResponse = err as { response?: { data?: { message?: string } } }
       error.value = errorResponse.response?.data?.message || 'Catégorie indisponible'
-
-      // Fallback: filtrer localement
-      return fallbackFeaturedProducts.filter((product) => product.category_id === categoryId)
+      return []
     } finally {
       stopLoading()
     }

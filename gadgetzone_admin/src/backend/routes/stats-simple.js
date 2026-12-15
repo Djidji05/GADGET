@@ -267,7 +267,7 @@ router.get('/top-products', cacheMiddleware(5), async (req, res) => {
         c.name as category,
         SUM(oi.quantity) as quantity_sold,
         SUM(oi.quantity * oi.price) as revenue,
-        15.2 as growth
+        0 as growth
       FROM products p
       JOIN order_items oi ON p.id = oi.product_id
       JOIN orders o ON oi.order_id = o.id
@@ -598,34 +598,7 @@ router.get('/alerts', cacheMiddleware(5), async (req, res) => {
       });
     }
 
-    // Si aucune alerte, ajouter un message positif
-    if (alerts.length === 0) {
-      alerts.push({
-        id: 'all-good',
-        niveau: 'bas',
-        titre: 'Tout va bien !',
-        description: 'Aucun problème détecté. Vos opérations se déroulent normalement.',
-        date: 'Maintenant'
-      });
-    }
-
-    // Ajouter des actions génériques si peu d'actions spécifiques
-    if (actions.length < 3) {
-      actions.push({
-        id: 'action-analytics',
-        description: 'Analyser les performances des campagnes marketing'
-      });
-
-      if (actions.length < 3) {
-        actions.push({
-          id: 'action-customer-feedback',
-          description: 'Collecter les retours clients pour améliorer l\'expérience'
-        });
-      }
-    }
-
-    console.log('🚨 Alerts generated:', alerts.length, 'Actions:', actions.length);
-
+    // Si aucune alerte, retourner simplement des listes réelles (sans remplissage fictif)
     res.json({
       alertes: alerts,
       actionsRecommandees: actions

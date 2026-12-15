@@ -1575,18 +1575,25 @@ router.get('/me/boosts', authenticateToken, isSeller, checkStoreActive, async (r
  */
 router.get('/me/community/stats', authenticateToken, isSeller, async (req, res) => {
     try {
+        const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const totalMembers = await Store.count({ where: { status: 'active' } });
-        // Estimate active members (e.g., those who logged in or had sales recently)
-        const activeMembers = await Store.count({
-            where: { status: 'active' },
-            // In a real app, join with User or Order to check recent activity
+        const activeAuthorRows = await ForumPost.findAll({
+            where: { status: 'active', created_at: { [Op.gte]: thirtyDaysAgo } },
+            attributes: [[db.sequelize.fn('DISTINCT', db.sequelize.col('store_id')), 'store_id']],
+            raw: true
         });
-        const experts = await Store.count({ where: { status: 'active' } }); // Example logic
+        const expertRows = await Order.findAll({
+            where: { status: 'delivered' },
+            attributes: ['store_id'],
+            group: ['store_id'],
+            having: db.sequelize.literal('COUNT(id) >= 10'),
+            raw: true
+        });
 
         res.json({
             totalMembers: totalMembers > 1000 ? (totalMembers / 1000).toFixed(1) + 'k' : totalMembers,
-            activeMembers: Math.floor(activeMembers * 0.4) || 1, // Simulated for now
-            experts: Math.floor(experts * 0.1) || 0
+            activeMembers: activeAuthorRows.length,
+            experts: expertRows.length
         });
     } catch (error) {
         console.error('Community stats error:', error);
@@ -1607,21 +1614,32 @@ router.get('/me/community/posts', authenticateToken, isSeller, async (req, res) 
                 { model: Store, as: 'author', attributes: ['name', 'logoUrl'] }
             ],
             order: [['created_at', 'DESC']],
-            limit: parseInt(limit),
-            offset: parseInt(offset)
+            limit: Math.min(100, Math.max(1, parseInt(limit) || 20)),
+            offset: Math.max(0, parseInt(offset) || 0)
         });
+
+        let likedPostIds = new Set();
+        const myStore = await Store.findOne({ where: { userId: req.user.id }, attributes: ['id'] });
+        if (myStore && posts.length > 0) {
+            const likes = await ForumLike.findAll({
+                where: { store_id: myStore.id, post_id: { [Op.in]: posts.map(p => p.id) } },
+                attributes: ['post_id'],
+                raw: true
+            });
+            likedPostIds = new Set(likes.map(l => l.post_id));
+        }
 
         // Format for frontend
         const formatted = posts.map(p => ({
             id: p.id,
             author: p.author?.name || 'Vendeur Anonyme',
             avatar: p.author?.logoUrl || `https://ui-avatars.com/api/?name=${encodeURIComponent(p.author?.name || 'V')}&background=random`,
-            time: p.created_at, // Frontend will format "Il y a X temps"
+            time: p.created_at,
             title: p.title,
             content: p.content,
             comments: p.comments_count,
             likes: p.likes_count,
-            hasLiked: false // Ideally, join with ForumLike to check if req.store.id liked it
+            hasLiked: likedPostIds.has(p.id)
         }));
 
         res.json(formatted);

@@ -3,9 +3,9 @@
     <!-- Hero Section with Banners -->
     <!-- New Banner Section -->
     <!-- Mobile Banner Carousel (Infinite Loop) -->
-    <!-- Unified Banner Section (Mobile & Desktop) -->
-    <section class="relative px-4 md:px-0">
-      <div v-if="promotionsStore.isLoading && banners.length === 0" key="banner-skeleton" class="relative w-full aspect-[16/9] md:aspect-[21/9] min-h-[220px] md:min-h-[420px] lg:min-h-[580px] xl:min-h-[620px] bg-gray-200 dark:bg-gray-800 rounded-2xl md:rounded-none animate-pulse"></div>
+    <!-- Unified Banner Section (Mobile & Desktop) — affiche skeleton puis uniquement les vraies bannières API -->
+    <section v-if="!promotionsStore.hasLoadedBanners || banners.length > 0" class="relative px-4 md:px-0">
+      <div v-if="!promotionsStore.hasLoadedBanners" key="banner-skeleton" class="relative w-full aspect-[16/9] md:aspect-[21/9] min-h-[220px] md:min-h-[420px] lg:min-h-[580px] xl:min-h-[620px] bg-gray-200 dark:bg-gray-800 rounded-2xl md:rounded-none animate-pulse"></div>
       <div v-else key="banner-content" class="relative w-full aspect-[16/9] md:aspect-[21/9] min-h-[220px] md:min-h-[420px] lg:min-h-[580px] xl:min-h-[620px] bg-gray-900 rounded-2xl overflow-hidden shadow-md md:mt-0 md:rounded-none md:shadow-none md:w-full">
         <!-- Carousel Container -->
         <div class="relative w-full h-full overflow-hidden">
@@ -105,7 +105,7 @@
     </section>
 
     <!-- Top Discovery Sections (PC Desktop Overlapping Style ONLY) -->
-    <div class="relative z-20 mt-4 md:mt-6 lg:-mt-48 xl:-mt-52 max-w-7xl mx-auto px-4">
+    <div v-if="personalizationStore.isLoading || mainDiscoveryCards.length > 0" class="relative z-20 mt-4 md:mt-6 max-w-7xl mx-auto px-4" :class="banners.length > 0 ? 'lg:-mt-48 xl:-mt-52' : ''">
       <DiscoverySlider :cards="mainDiscoveryCards as any" :cards-per-view="4" :is-loading="personalizationStore.isLoading" />
     </div>
 
@@ -397,6 +397,8 @@ import { usePersonalizationStore } from '@/stores/personalization'
 import { useGeolocation } from '@/composables/useGeolocation'
 import { normalizeImageUrl } from '@/utils/urlHelper'
 
+defineOptions({ name: 'HomeView' })
+
 const { t } = useI18n()
 const router = useRouter()
 const productsStore = useProductsStore()
@@ -516,77 +518,8 @@ const keepShoppingCards = computed(() => {
 
 // --- Discovery Data ---
 
-// --- Discovery Data ---
-// Top Discovery (Mix of grid and banners) with fallback to guarantee 4 cards on PC
-const mainDiscoveryCards = computed(() => {
-  const storeCards = personalizationStore.topDiscoveryCards || []
-  if (storeCards.length >= 4) return storeCards
-
-  const fallbackCards: any[] = [
-    {
-      id: 'top-tech-categories',
-      type: 'grid',
-      title: 'Smartphones & High-Tech',
-      cols: 2,
-      items: [
-        { name: 'Smartphones', image: 'https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=200&auto=format&fit=crop&q=70&fm=webp', link: '/products?search=phone' },
-        { name: 'Écouteurs', image: 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=200&auto=format&fit=crop&q=70&fm=webp', link: '/products?search=audio' },
-        { name: 'Smartwatches', image: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=200&auto=format&fit=crop&q=70&fm=webp', link: '/products?search=watch' },
-        { name: 'Accessoires', image: 'https://images.unsplash.com/photo-1583394838336-acd977736f90?w=200&auto=format&fit=crop&q=70&fm=webp', link: '/products?search=accessories' }
-      ],
-      link: '/products',
-      linkText: 'Découvrir la catégorie'
-    },
-    {
-      id: 'promo-flash-deals',
-      type: 'promo',
-      title: '⚡ Offres Spéciales du Jour',
-      subtitle: 'Réductions exclusives sur la sélection Tech',
-      promoText: 'Jusqu\'à -45% de Réduction',
-      promoStyle: 'color',
-      backgroundColor: '#dc2626',
-      promoTextColor: '#ffffff',
-      link: '/promotions',
-      linkText: 'Voir les Ventes Flash'
-    },
-    {
-      id: 'top-vendors-card',
-      type: 'grid',
-      title: 'Boutiques & Marques Officielles',
-      cols: 2,
-      items: (productsStore.activeVendors || []).slice(0, 4).map((v: any) => ({
-        name: v.name,
-        image: v.logoUrl || 'https://images.unsplash.com/photo-1526738549149-8e07eca6c147?w=200&auto=format&fit=crop&q=70&fm=webp',
-        link: `/store/${v.slug || v.id}`
-      })),
-      link: '/products',
-      linkText: 'Explorer les boutiques'
-    },
-    {
-      id: 'become-seller-banner',
-      type: 'promo',
-      title: '🚀 Vendez vos Produits',
-      subtitle: 'Rejoignez la marketplace n°1 en Haïti',
-      promoText: 'Devenir Vendeur Gratuitement',
-      promoStyle: 'color',
-      backgroundColor: '#2563eb',
-      promoTextColor: '#ffffff',
-      link: '/become-seller',
-      linkText: 'Créer votre boutique'
-    }
-  ]
-
-  if (storeCards.length === 0) return fallbackCards
-
-  const combined = [...storeCards]
-  for (const fb of fallbackCards) {
-    if (combined.length >= 4) break
-    if (!combined.some(c => c.id === fb.id)) {
-      combined.push(fb)
-    }
-  }
-  return combined
-})
+// Top Discovery — uniquement les cartes réelles configurées côté admin (aucun mock Unsplash)
+const mainDiscoveryCards = computed(() => personalizationStore.topDiscoveryCards || [])
 
 // Weather Picks
 const weatherPicksCards = computed(() => personalizationStore.weatherPicksCards)
@@ -664,13 +597,11 @@ const itemsYouMayLikeCards = computed(() => {
     }
   })
 
-  // 3. Fallback: If we don't have enough cards, fill with random categories
+  // 3. Compléter de manière déterministe avec d'autres catégories réelles disponibles
   if (cards.length < 3) {
     const usedCats = new Set(potentialCategories)
-    // Find other categories with enough data
     const otherCats = productsStore.categories
       .filter(c => !usedCats.has(c.id))
-      .sort(() => 0.5 - Math.random()) // Shuffle
       .slice(0, 3 - cards.length)
 
     otherCats.forEach(cat => {
@@ -706,16 +637,6 @@ const itemsYouMayLikeCards = computed(() => {
     }
   }
 
-  // 5. Add a tech banner (or random banner)
-  cards.push({
-    id: 'rec-banner-lifestyle',
-    type: 'banner',
-    title: t('home.tech_news'),
-    subtitle: t('home.tech_subtitle'),
-    image: 'https://images.unsplash.com/photo-1522204523234-8729aa6e3d5f?ixlib=rb-4.0.3&auto=format&fit=crop&w=280&q=60&fm=webp',
-    link: '/products'
-  })
-  
   return cards
 })
 
@@ -867,11 +788,6 @@ onMounted(async () => {
     console.log('🎁 Promotions:', promotionsStore.activePromotions.length)
     console.log('⭐ Featured Products:', productsStore.featuredProducts.length)
     console.log('🏷️ Brands:', productsStore.brands.length)
-
-    // Afficher si on utilise les fallbacks
-    if (promotionsStore.isUsingFallback || productsStore.isUsingFallback) {
-      console.log('⚠️ Using fallback data - API may be unavailable')
-    }
 
     // Start banner rotation
     rotateBanners()

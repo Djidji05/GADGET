@@ -269,8 +269,8 @@
                   </div>
                   <div class="text-right">
                     <p class="text-sm font-medium text-gray-900 dark:text-white">{{ formatPrix(client.total_spent) }}</p>
-                    <p class="text-xs text-green-600 dark:text-green-400">
-                      ↑ {{ client.total_orders * 10 }}%
+                    <p class="text-xs text-gray-500 dark:text-gray-400">
+                      {{ client.total_orders }} cmd
                     </p>
                   </div>
                 </div>
@@ -305,7 +305,7 @@
                 </div>
                 <div class="flex justify-between text-xs text-gray-500 dark:text-gray-400 mt-1">
                   <span>{{ source.visits }} visites</span>
-                  <span>{{ Math.floor(source.visits * 0.032) }} commandes</span>
+                  <span>{{ source.percentage }}% du trafic</span>
                 </div>
               </div>
             </div>
@@ -314,12 +314,6 @@
                 <div>
                   <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Taux de conversion global</p>
                   <p class="text-2xl font-semibold text-gray-900 dark:text-white">{{ tauxConversionGlobal }}%</p>
-                </div>
-                <div class="text-right">
-                  <p class="text-sm font-medium text-gray-500 dark:text-gray-400">Évolution</p>
-                  <p class="text-sm text-green-600 dark:text-green-400">
-                    ↑ 2.3%
-                  </p>
                 </div>
               </div>
             </div>

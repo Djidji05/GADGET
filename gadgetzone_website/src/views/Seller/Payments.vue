@@ -19,7 +19,7 @@ const summary = ref({ totalPaid: 0, pendingValue: 0 });
 const totalSales = ref(0);
 const netSales = ref(0);
 const totalDeposits = ref(0);
-const chartData = ref<number[]>([]); // Mock data for chart
+const chartData = ref<number[]>([]);
 const loading = ref(true);
 
 // Withdraw Modal
@@ -86,8 +86,9 @@ const fetchPayouts = async (page = 1) => {
  totalDeposits.value = statsRes.data.totalDeposits || 0;
  }
 
- // Mock chart data for "Savings" curve
- chartData.value = Array.from({length: 6}, () => Math.floor(Math.random() * 100) + 20);
+ // Construire la courbe uniquement à partir des montants réels des retraits
+ const realSeries = payouts.value.slice(0, 6).reverse().map((p: any) => Number(p.amount) || 0);
+ chartData.value = realSeries;
 
  } catch (e) {
  console.error("Error fetching financial data", e);

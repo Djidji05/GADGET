@@ -190,15 +190,9 @@ const fetchSalesData = async (period: string) => {
     categories.value = response.data.labels || []
   } catch (error) {
     console.error('❌ Error fetching sales data:', error)
-    if (period === 'monthly' || period === '30days') {
-      salesData.value = [180, 195, 175, 165, 185, 170, 190, 215, 240, 225, 255, 245]
-      revenueData.value = [45, 35, 55, 45, 60, 50, 75, 105, 120, 130, 160, 150]
-      categories.value = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']
-    } else {
-      salesData.value = [550, 520, 645]
-      revenueData.value = [135, 160, 230]
-      categories.value = ['A', 'B', 'C']
-    }
+    salesData.value = []
+    revenueData.value = []
+    categories.value = []
   } finally {
     isLoading.value = false
   }

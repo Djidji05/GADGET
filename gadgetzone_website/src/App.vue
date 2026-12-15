@@ -219,18 +219,12 @@ const setupInactivityTracking = () => {
 </script>
 
 <template>
-  <div v-if="!settingsStore.general.isLoaded" class="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-950">
-    <div class="flex flex-col items-center gap-3">
-      <div class="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin"></div>
-    </div>
-  </div>
-  <div v-else class="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-950 dark:text-gray-100 transition-colors duration-300 overflow-x-hidden">
+  <div class="min-h-screen flex flex-col bg-gray-50 dark:bg-gray-950 dark:text-gray-100 transition-colors duration-300 overflow-x-clip">
     <!-- PWA Install Banner -->
     <div v-if="showInstallPrompt && route.name === 'home' && !isMaintenancePage" class="bg-blue-600 text-white px-4 py-3 flex items-center justify-between shadow-md relative z-50">
       <div class="flex items-center gap-3">
-        <div class="w-10 h-10 bg-white rounded-xl shadow-sm border border-blue-500 overflow-hidden flex items-center justify-center text-blue-600 font-black text-xl">
-          <!-- Logo Placeholder -->
-          HT
+        <div class="w-10 h-10 bg-white rounded-xl shadow-sm border border-blue-500 overflow-hidden flex items-center justify-center">
+          <img src="/pwa-192x192.png" alt="Panyem" class="w-full h-full object-cover" />
         </div>
         <div>
           <h4 class="font-bold text-sm leading-tight">Panyem E-commerce</h4>
@@ -252,7 +246,11 @@ const setupInactivityTracking = () => {
     <AppNavbar v-if="!isAuthPage && !isSellerPage && !isCheckoutPage && !isPaymentSuccessPage && !isMaintenancePage" key="app-navbar" :transparent="!isScrolled" />
 
     <main class="min-h-[85vh] flex-1">
-      <RouterView />
+      <RouterView v-slot="{ Component }">
+        <KeepAlive :include="['HomeView', 'ProductsView', 'StoreView', 'PromotionsView']" :max="6">
+          <component :is="Component" />
+        </KeepAlive>
+      </RouterView>
     </main>
 
     <!-- Show footer conditionally -->

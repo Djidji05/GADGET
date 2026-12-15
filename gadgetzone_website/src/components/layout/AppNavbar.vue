@@ -22,21 +22,21 @@
       @change="handleImageSearch"
     />
 
-    <!-- MOBILE HEADER -->
-    <!-- MOBILE HEADER -->
+    <!-- MOBILE HEADER (Fixed top-0 + smart hide on scroll down / stick on scroll up) -->
+    <template v-if="isMobileOrTablet && route.name !== 'store-view' && !route.meta.hideMobileNav">
     <div 
-      v-if="isMobileOrTablet && route.name !== 'store-view' && !route.meta.hideMobileNav" 
+      ref="mobileHeaderRef"
       key="mobile-header"
-      class="mobile-header sticky top-0 z-[100] w-full bg-white/95 dark:bg-gray-950/95 backdrop-blur-md shadow-sm dark:shadow-gray-900/50 transition-all duration-300 ease-in-out transform"
+      class="mobile-header fixed top-0 left-0 right-0 z-[100] w-full bg-white/95 dark:bg-gray-950/95 backdrop-blur-md shadow-sm dark:shadow-gray-900/50 transition-transform duration-300 ease-out will-change-transform"
       :class="[
-        isScrollingUp || currentScrollY <= 50 ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0 pointer-events-none'
+        isScrollingUp || currentScrollY <= 50 ? 'translate-y-0' : '-translate-y-full pointer-events-none'
       ]"
     >
       <!-- Unauth Banner Removed -->
 
       <!-- Product Page View -->
       <template v-if="isProductPage || route.meta.hideNavSearch">
-        <div class="fixed top-0 left-0 w-full z-[110] flex items-center gap-3 py-2 px-3 bg-white dark:bg-gray-950 shadow-sm dark:shadow-gray-900/50 border-b border-gray-50 dark:border-gray-800 h-[56px]">
+        <div class="relative w-full flex items-center gap-3 py-2 px-3 bg-white dark:bg-gray-950 border-b border-gray-50 dark:border-gray-800 h-[56px]">
           <!-- Back Button -->
           <button 
             @click="handleBack" 
@@ -72,17 +72,9 @@
           </div>
         </div>
 
-        <div v-if="!route.meta.hideNavSearch" class="pt-[56px]">
-          <!-- Spacer to maintain layout when categories and filters are fixed -->
-          <div v-if="isProductListingPage" class="h-[120px]"></div>
-
-          <!-- Mobile Categories & Filters Container with Smart Sticky Animation -->
-          <div 
-            class="fixed top-[56px] left-0 w-full z-[95] bg-white dark:bg-gray-950 transition-all duration-500 transform ease-in-out border-b border-gray-50 dark:border-gray-800 shadow-sm dark:shadow-gray-900/50"
-            :class="[
-              isScrollingUp ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0 pointer-events-none invisible'
-            ]"
-          >
+        <div v-if="!route.meta.hideNavSearch" class="w-full bg-white dark:bg-gray-950 border-b border-gray-50 dark:border-gray-800">
+          <!-- Mobile Categories & Filters Container -->
+          <div class="w-full">
             <MobileCategories />
 
             <!-- Thin Separator -->
@@ -286,6 +278,9 @@
         </div>
       </template>
     </div>
+    <!-- Dynamic spacer matching the fixed mobile header height -->
+    <div aria-hidden="true" class="w-full shrink-0" :style="{ height: mobileHeaderHeight + 'px' }"></div>
+    </template>
 
     <!-- CATEGORIES (Mobile) REMOVED - Moved inside sticky wrapper above -->
 
@@ -982,7 +977,7 @@
 
 <script setup lang="ts">
 import api from '@/services/api'
-import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAuthStore } from '@/stores/auth'
@@ -1079,22 +1074,48 @@ const currentLanguage = computed(() => (languages.find(l => l.code === currentLo
 const currentScrollY = ref(0)
 const isScrollingUp = ref(true)
 const lastScrollY = ref(0)
+const mobileHeaderRef = ref<HTMLElement | null>(null)
+const mobileHeaderHeight = ref(0)
+let headerResizeObserver: ResizeObserver | null = null
+
+const measureMobileHeader = () => {
+    if (mobileHeaderRef.value) {
+        const h = Math.ceil(mobileHeaderRef.value.getBoundingClientRect().height)
+        if (h > 0) mobileHeaderHeight.value = h
+    }
+}
+
+const attachHeaderObserver = () => {
+    if (headerResizeObserver) {
+        headerResizeObserver.disconnect()
+        headerResizeObserver = null
+    }
+    if (mobileHeaderRef.value && typeof ResizeObserver !== 'undefined') {
+        measureMobileHeader()
+        headerResizeObserver = new ResizeObserver(() => measureMobileHeader())
+        headerResizeObserver.observe(mobileHeaderRef.value)
+    } else if (!mobileHeaderRef.value) {
+        mobileHeaderHeight.value = 0
+    }
+}
 
 const handleHeaderScroll = () => {
-    const scrollY = window.scrollY
+    const scrollY = Math.max(0, window.scrollY || window.pageYOffset || 0)
     currentScrollY.value = scrollY
-    const scrollDiff = Math.abs(scrollY - lastScrollY.value)
+    const delta = scrollY - lastScrollY.value
     
-    // Near top of page, always show header
+    // Near top of page, always stick header at top
     if (scrollY <= 50) {
         isScrollingUp.value = true
-    } else if (scrollDiff > 8) {
-        // Determine scroll direction when scroll movement is clear
-        if (scrollY > lastScrollY.value) {
-            isScrollingUp.value = false // Scrolling down
-        } else {
-            isScrollingUp.value = true // Scrolling up
-        }
+        lastScrollY.value = scrollY
+        return
+    }
+    // Clear scroll movement threshold (avoids jitter on iOS/Android touch momentum)
+    if (delta > 8) {
+        isScrollingUp.value = false // Scrolling down -> hide
+        lastScrollY.value = scrollY
+    } else if (delta < -6) {
+        isScrollingUp.value = true // Scrolling up -> stick to top
         lastScrollY.value = scrollY
     }
 }
@@ -1235,9 +1256,14 @@ const performCroppedImageSearch = async (croppedBase64: string) => {
 let notificationInterval: number | undefined
 
 onMounted(() => {
-    window.addEventListener('scroll', handleHeaderScroll)
+    window.addEventListener('scroll', handleHeaderScroll, { passive: true })
     handleHeaderScroll() // Initial check
+    nextTick(attachHeaderObserver)
     historyStore.init()
+})
+
+watch([mobileHeaderRef, isMobileOrTablet, () => route.fullPath], () => {
+    nextTick(attachHeaderObserver)
 })
 
 const startPolling = () => {
@@ -1271,13 +1297,21 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
     }
 }, { immediate: true })
 
-// Fermer le menu lors du changement de route
-watch(() => route.path, () => {
+// Fermer le menu et réinitialiser l'état du header lors du changement de route
+watch(() => route.fullPath, () => {
     closeMobileMenu()
+    isScrollingUp.value = true
+    const y = Math.max(0, window.scrollY || 0)
+    currentScrollY.value = y
+    lastScrollY.value = y
 })
 
 onUnmounted(() => {
     window.removeEventListener('scroll', handleHeaderScroll)
+    if (headerResizeObserver) {
+        headerResizeObserver.disconnect()
+        headerResizeObserver = null
+    }
     stopPolling()
 })
 </script>

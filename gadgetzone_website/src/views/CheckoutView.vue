@@ -621,8 +621,8 @@ const calculateShipping = async () => {
     undeliverableStores.value = storesList
   } catch (e) {
     console.error('Failed to calculate shipping', e)
-    shippingFee.value = 250 // Fallback
-    isDeliverable.value = true
+    shippingFee.value = 0
+    isDeliverable.value = false
     undeliverableStores.value = []
   } finally {
     loadingShipping.value = false

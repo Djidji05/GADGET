@@ -1,4 +1,5 @@
 <script setup lang="ts">
+defineOptions({ name: 'StoreView' });
 import { ref, onMounted, computed, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { productsService, type Product, type Store } from '@/services/products';

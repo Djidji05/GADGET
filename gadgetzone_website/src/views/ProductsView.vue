@@ -74,6 +74,8 @@ const productsStore = useProductsStore()
 const cartStore = useCartStore()
 const { getPosition, saveCoords } = useGeolocation()
 
+defineOptions({ name: 'ProductsView' })
+
 // State
 const currentPage = computed(() => productsStore.currentPage)
 
@@ -142,17 +144,7 @@ let observer: IntersectionObserver | null = null
 
 // Methods
 const loadProducts = async (page = 1, append = false) => {
-  try {
-    await productsStore.loadProducts(page, append)
-  } catch {
-    console.warn('Backend failed, checking for fallback products')
-    // Si le backend échoue, utiliser les produits fallback directement
-    if (productsStore.products.length === 0) {
-      // Charger les produits fallback manuellement
-      const { fallbackFeaturedProducts } = await import('@/services/fallback')
-      productsStore.products = fallbackFeaturedProducts
-    }
-  }
+  await productsStore.loadProducts(page, append)
 }
 
 const setupInfiniteScroll = () => {
@@ -322,41 +314,19 @@ const handleQueryChange = (query: any) => {
   loadProducts()
 }
 
-// Watch for route changes to reload data
+// Watch for route query changes ONLY while on the products route (preserves KeepAlive state on back navigation)
+let lastHandledQueryKey = ''
 watch(
-  [() => route.query], // Removed categories dependency to avoid loop if categories load late
-  ([newQuery]) => {
+  [() => route.name, () => route.query],
+  ([routeName, newQuery]) => {
+    if (routeName !== 'products') return
+    const queryKey = JSON.stringify(newQuery || {})
+    if (queryKey === lastHandledQueryKey && productsStore.products.length > 0) return
+    lastHandledQueryKey = queryKey
     handleQueryChange(newQuery)
   },
   { immediate: true },
 )
-
-// Lifecycle
-// Watch for loading state to restore scroll
-watch(isLoading, (loading) => {
-  if (!loading && historyStore.productsScrollPosition > 0) {
-    nextTick(() => {
-      // Delay slightly to ensure layout is fully rendered
-      setTimeout(() => {
-        window.scrollTo({
-          top: historyStore.productsScrollPosition,
-          behavior: 'instant'
-        })
-        // Reset after restoration
-        historyStore.productsScrollPosition = 0
-      }, 100)
-    })
-  }
-})
-
-// Save scroll position before leaving
-onBeforeRouteLeave((to, from) => {
-  if (to.name === 'product-detail') {
-    historyStore.productsScrollPosition = window.scrollY
-  } else {
-    historyStore.productsScrollPosition = 0
-  }
-})
 
 onMounted(async () => {
   // Initialize Geolocation first

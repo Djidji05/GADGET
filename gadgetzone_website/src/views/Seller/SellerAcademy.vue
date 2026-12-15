@@ -157,55 +157,22 @@
 
           <!-- Sidebar (Stats & Resources) -->
           <div class="space-y-6">
-              <!-- Progress Card -->
+              <!-- Catalogue Summary Card (données réelles) -->
               <div class="bg-gray-900 rounded-[32px] p-6 text-white shadow-xl shadow-gray-900/10">
                   <h3 class="font-bold text-lg mb-4 flex items-center gap-2">
-                      <i class="fas fa-chart-line text-blue-400"></i> Votre progression
+                      <i class="fas fa-graduation-cap text-blue-400"></i> Contenu disponible
                   </h3>
-                  <div class="mb-4">
-                      <div class="flex justify-between text-xs font-bold mb-2">
-                          <span class="text-gray-400">Cours complétés</span>
-                          <span class="text-white">3 / 12</span>
+                  <div class="space-y-3 mb-4 text-xs">
+                      <div class="flex justify-between font-bold">
+                          <span class="text-gray-400">Formations vidéo</span>
+                          <span class="text-white">{{ videosList.length }}</span>
                       </div>
-                      <div class="w-full bg-white/10 rounded-full h-2.5">
-                          <div class="bg-gradient-to-r from-blue-400 to-blue-600 h-2.5 rounded-full" style="width: 25%"></div>
+                      <div class="flex justify-between font-bold">
+                          <span class="text-gray-400">Guides & articles</span>
+                          <span class="text-white">{{ articlesList.length }}</span>
                       </div>
                   </div>
-                  <p class="text-[11px] text-gray-400 font-medium italic border-t border-white/10 pt-4">Continuez votre apprentissage pour débloquer le badge "Expert Vendeur" et booster la visibilité de votre boutique.</p>
-              </div>
-
-              <!-- Quick Links -->
-              <div class="bg-white rounded-[32px] p-6 shadow-sm border border-gray-100">
-                  <h3 class="font-black text-gray-900 mb-4 px-1">Ressources utiles</h3>
-                  <div class="space-y-2">
-                      <button class="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition-colors text-left group">
-                          <div class="flex items-center gap-3">
-                              <div class="w-10 h-10 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center">
-                                  <i class="fas fa-calculator text-sm"></i>
-                              </div>
-                              <span class="text-xs font-bold text-gray-700 group-hover:text-blue-600">Calculateur de marges</span>
-                          </div>
-                          <i class="fas fa-chevron-right text-[10px] text-gray-300"></i>
-                      </button>
-                      <button class="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition-colors text-left group">
-                          <div class="flex items-center gap-3">
-                              <div class="w-10 h-10 rounded-full bg-green-50 text-green-600 flex items-center justify-center">
-                                  <i class="fas fa-file-invoice-dollar text-sm"></i>
-                              </div>
-                              <span class="text-xs font-bold text-gray-700 group-hover:text-green-600">Grille tarifaire PDF</span>
-                          </div>
-                          <i class="fas fa-chevron-right text-[10px] text-gray-300"></i>
-                      </button>
-                      <button class="w-full flex items-center justify-between p-3 rounded-2xl hover:bg-gray-50 transition-colors text-left group">
-                          <div class="flex items-center gap-3">
-                              <div class="w-10 h-10 rounded-full bg-orange-50 text-orange-600 flex items-center justify-center">
-                                  <i class="fas fa-images text-sm"></i>
-                              </div>
-                              <span class="text-xs font-bold text-gray-700 group-hover:text-orange-600">Templates réseaux sociaux</span>
-                          </div>
-                          <i class="fas fa-chevron-right text-[10px] text-gray-300"></i>
-                      </button>
-                  </div>
+                  <p class="text-[11px] text-gray-400 font-medium italic border-t border-white/10 pt-4">Consultez nos formations officielles pour optimiser vos ventes sur Panyem.</p>
               </div>
           </div>
       </div>
@@ -231,11 +198,10 @@
                   </div>
               </div>
               
-              <!-- Video Player (Mocked via iframe or video tag) -->
+              <!-- Video Player -->
               <div class="w-full relative bg-gray-900" style="padding-top: 56.25%;">
-                  <!-- Since we don't have real videos, we use a placeholder image with a play button state -->
                   <div class="absolute inset-0 flex items-center justify-center overflow-hidden">
-                      <img alt="" :src="selectedVideo.thumbnail" class="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm" />
+                      <img v-if="selectedVideo.thumbnail" alt="" :src="selectedVideo.thumbnail" class="absolute inset-0 w-full h-full object-cover opacity-40 blur-sm" />
                        <iframe 
                             v-if="selectedVideo.url"
                             class="absolute inset-0 w-full h-full" 
@@ -245,11 +211,9 @@
                             allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" 
                             allowfullscreen>
                         </iframe>
-                      <div v-else class="relative z-10 text-center text-white">
-                           <div class="w-20 h-20 bg-blue-600/80 rounded-full flex items-center justify-center mx-auto mb-4 animate-pulse">
-                               <i class="fas fa-play text-2xl ml-1"></i>
-                           </div>
-                           <p class="font-bold text-xl">Démarrage de la vidéo...</p>
+                      <div v-else class="relative z-10 text-center text-white px-6">
+                           <i class="fas fa-video-slash text-3xl text-gray-400 mb-3 block"></i>
+                           <p class="font-bold text-lg">Vidéo non disponible pour ce cours.</p>
                       </div>
                   </div>
               </div>
@@ -257,9 +221,6 @@
               <!-- Video Details (Bottom Bar) -->
               <div class="bg-gray-900 p-6 flex flex-col lg:flex-row gap-4 justify-between items-center text-white text-sm">
                   <p class="text-gray-400 flex-1">{{ selectedVideo.description }}</p>
-                  <button class="bg-white/10 hover:bg-white/20 font-bold px-6 py-2.5 rounded-xl transition-colors whitespace-nowrap flex items-center gap-2">
-                       <i class="fas fa-check-circle"></i> Marquer comme terminé
-                  </button>
               </div>
           </div>
       </div>

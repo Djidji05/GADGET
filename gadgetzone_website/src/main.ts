@@ -8,6 +8,14 @@ import App from './App.vue'
 import router from './router'
 import i18n from './i18n'
 
+// Désactiver la restauration native du navigateur qui saute en bas de page au refresh avant chargement asynchrone
+if (typeof window !== 'undefined' && 'scrollRestoration' in window.history) {
+  window.history.scrollRestoration = 'manual'
+}
+if (typeof window !== 'undefined' && !window.location.hash) {
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior })
+}
+
 const app = createApp(App)
 const head = createHead()
 

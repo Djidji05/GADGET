@@ -177,7 +177,7 @@
                 <td class="whitespace-nowrap px-6 py-4">
                   <div class="flex items-center">
                     <div class="h-12 w-12 flex-shrink-0 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-white">
-                      <img class="h-full w-full object-cover" :src="produit.image_url || 'https://placehold.co/48x48/f1f5f9/64748b?text=P'" alt="" />
+                      <img class="h-full w-full object-cover" :src="produit.image_url || '/images/logo/logo-panyem.png'" alt="" />
                     </div>
                     <div class="ml-4">
                       <div class="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-2">
@@ -271,7 +271,7 @@
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-3">
                 <div class="h-12 w-12 rounded-lg border border-gray-100 dark:border-gray-700 overflow-hidden bg-white">
-                  <img :src="produit.image_url || 'https://placehold.co/48x48/f1f5f9/64748b?text=P'" alt="" class="h-full w-full object-cover" />
+                  <img :src="produit.image_url || '/images/logo/logo-panyem.png'" alt="" class="h-full w-full object-cover" />
                 </div>
                 <div class="min-w-0">
                   <h5 class="font-bold text-gray-900 dark:text-white truncate flex items-center gap-2">

@@ -443,29 +443,11 @@
                   <td class="py-3.5 px-5 font-bold text-gray-900 dark:text-gray-200 w-1/3">{{ key }}</td>
                   <td class="py-3.5 px-5 text-gray-650 dark:text-gray-400 font-medium">{{ value }}</td>
                 </tr>
-                <!-- Fallback design rows matching the AirPods Max image -->
-                <template v-if="!product.specifications || Object.keys(product.specifications).length === 0">
-                  <tr class="bg-white dark:bg-gray-900/30">
-                    <td class="py-3.5 px-5 font-bold text-gray-900 dark:text-gray-200">Poids</td>
-                    <td class="py-3.5 px-5 text-gray-650 dark:text-gray-400">384.8 g</td>
-                  </tr>
-                  <tr class="bg-gray-50/30 dark:bg-gray-900/80">
-                    <td class="py-3.5 px-5 font-bold text-gray-900 dark:text-gray-200">Dimensions</td>
-                    <td class="py-3.5 px-5 text-gray-650 dark:text-gray-400">187.3 x 168.6 x 83.4 mm</td>
-                  </tr>
-                  <tr class="bg-white dark:bg-gray-900/30">
-                    <td class="py-3.5 px-5 font-bold text-gray-900 dark:text-gray-200">Matériau</td>
-                    <td class="py-3.5 px-5 text-gray-650 dark:text-gray-400">Aluminium & Mesh</td>
-                  </tr>
-                  <tr class="bg-gray-50/30 dark:bg-gray-900/80">
-                    <td class="py-3.5 px-5 font-bold text-gray-900 dark:text-gray-200">Autonomie</td>
-                    <td class="py-3.5 px-5 text-gray-650 dark:text-gray-400">Jusqu'à 20 heures</td>
-                  </tr>
-                  <tr class="bg-white dark:bg-gray-900/30">
-                    <td class="py-3.5 px-5 font-bold text-gray-900 dark:text-gray-200">Garantie</td>
-                    <td class="py-3.5 px-5 text-gray-650 dark:text-gray-400">1 An</td>
-                  </tr>
-                </template>
+                <tr v-if="!product.specifications || Object.keys(product.specifications).length === 0" class="bg-white dark:bg-gray-900/30">
+                  <td colspan="2" class="py-6 px-5 text-center text-sm text-gray-500 dark:text-gray-400">
+                    Aucune spécification technique renseignée pour ce produit.
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -865,19 +847,7 @@ const vendorLocation = computed(() => {
   if ((p as any).location) return (p as any).location
   if ((p as any).city) return (p as any).city
 
-  // Fallback Haïti Locations by Store/Product ID
-  const locations = [
-    'Cap-Haïtien',
-    'Ouanaminthe',
-    'Fort-Liberté',
-    'Nord - Cap-Haïtien',
-    'Port-au-Prince',
-    'Gonaïves',
-    'Saint-Marc',
-    'Hinche'
-  ]
-  const seed = Number(store.id || (p as any).storeId || (p as any).store_id || p.id || 0)
-  return locations[seed % locations.length]
+  return ''
 })
 
 // SEO Head Management
@@ -1034,10 +1004,8 @@ const productImages = computed<string[]>(() => {
     }
   }
   
-  // Ensure we have at least some images for demo
   if (images.length === 0) {
-    const fallback = '/placeholder-product.svg'
-    return [fallback, fallback, fallback, fallback]
+    return ['/placeholder-product.svg']
   }
   
   return images

@@ -131,6 +131,7 @@
 </template>
 
 <script setup lang="ts">
+defineOptions({ name: 'PromotionsView' })
 import { ref, computed, onMounted } from 'vue'
 import { usePromotionsStore } from '@/stores/promotions'
 

@@ -211,10 +211,7 @@ const loadSettings = async () => {
 };
 
 const testConnection = () => {
-  uiStore.addToast('Test de connexion SMTP en cours... (simulation)', 'info');
-  setTimeout(() => {
-    uiStore.addToast('Connexion SMTP réussie (simulation)', 'success');
-  }, 1500);
+  uiStore.addToast('Le test SMTP direct nécessite la configuration de RESEND_API_KEY sur le serveur.', 'info');
 };
 
 const saveSettings = async () => {

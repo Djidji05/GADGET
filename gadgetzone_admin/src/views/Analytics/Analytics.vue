@@ -8,8 +8,8 @@
         <!-- Revenus Sparkline -->
         <div>
           <div class="flex items-center justify-between mb-4">
-            <h2 class="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Revenus Hebdomadaires</h2>
-            <span class="text-xs font-bold text-cyan-600 dark:text-cyan-400">+{{ analytics.evolutionCA }}%</span>
+            <h2 class="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Revenus Mensuels</h2>
+            <span class="text-xs font-bold text-cyan-600 dark:text-cyan-400">{{ (analytics.evolutionCA || 0) >= 0 ? '+' : '' }}{{ analytics.evolutionCA || 0 }}%</span>
           </div>
           <div class="h-32">
             <apexchart type="area" height="100%" :options="sparkOptions('#06b6d4') as any" :series="sparkSeries(revenueTrend)"></apexchart>
@@ -58,7 +58,7 @@
         <div>
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Commandes Totales</h2>
-            <span class="text-xs font-bold text-purple-600 dark:text-purple-400">+{{ analytics.evolutionCommandes }}%</span>
+            <span class="text-xs font-bold text-purple-600 dark:text-purple-400">{{ (analytics.evolutionCommandes || 0) >= 0 ? '+' : '' }}{{ analytics.evolutionCommandes || 0 }}%</span>
           </div>
           <div class="h-32">
             <apexchart type="area" height="100%" :options="sparkOptions('#8b5cf6') as any" :series="sparkSeries(ordersTrend)"></apexchart>
@@ -100,16 +100,16 @@
         <div>
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-400">Nouveaux Clients</h2>
-            <span class="text-xs font-bold text-pink-600 dark:text-pink-400">+{{ analytics.evolutionClients }}%</span>
+            <span class="text-xs font-bold text-pink-600 dark:text-pink-400">{{ (analytics.evolutionClients || 0) >= 0 ? '+' : '' }}{{ analytics.evolutionClients || 0 }}%</span>
           </div>
           <div class="h-32">
             <apexchart type="area" height="100%" :options="sparkOptions('#ec4899') as any" :series="sparkSeries(clientsTrend)"></apexchart>
           </div>
         </div>
 
-        <!-- Satisfaction (Floating Area) -->
+        <!-- Évolution Revenus (Floating Area) -->
         <div>
-          <h2 class="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-6">Tendance Satisfaction</h2>
+          <h2 class="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-6">Évolution du Chiffre d'Affaires</h2>
           <div class="bg-gray-50/50 dark:bg-gray-900/50 rounded-2xl p-4 border border-gray-100 dark:border-gray-800">
             <div class="h-32 relative">
              <apexchart type="area" height="100%" :options="smoothWaveOptions as any" :series="smoothWaveSeries"></apexchart>
@@ -120,7 +120,7 @@
         <!-- Top Catégories (List) -->
         <div>
           <h2 class="text-xs font-black uppercase tracking-widest text-gray-500 dark:text-gray-400 mb-6">Top Catégories</h2>
-          <div class="space-y-6">
+          <div v-if="categoryPerformance.length > 0" class="space-y-6">
             <div v-for="cat in categoryPerformance" :key="cat.name" class="flex items-center justify-between">
               <div>
                 <div class="text-[10px] font-black uppercase tracking-widest text-gray-900 dark:text-white">{{ cat.name }}</div>
@@ -137,12 +137,20 @@
               </div>
             </div>
           </div>
+          <p v-else class="text-xs text-gray-400">Aucune vente par catégorie enregistrée.</p>
         </div>
 
-        <!-- Footer Activity Pill bars -->
+        <!-- Footer Activity Pill bars (Real monthly sales ratios) -->
         <div class="flex justify-between items-end h-20 pt-8 mt-auto">
-          <div v-for="i in 11" :key="i" class="w-2 bg-gray-100 dark:bg-gray-900 rounded-full relative overflow-hidden" :style="{ height: (40 + (i * 5) % 60) + '%' }">
-            <div class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-cyan-400 to-purple-500 rounded-full" :style="{ height: (30 + (i * 7) % 50) + '%' }"></div>
+          <div
+            v-for="(barPct, i) in footerActivityBars"
+            :key="i"
+            class="w-2 bg-gray-100 dark:bg-gray-900 rounded-full relative overflow-hidden h-full"
+          >
+            <div
+              class="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-cyan-400 to-purple-500 rounded-full transition-all duration-500"
+              :style="{ height: barPct + '%' }"
+            ></div>
           </div>
         </div>
       </div>
@@ -159,12 +167,14 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
-import { statsService } from '@/services/api';
+import api, { statsService } from '@/services/api';
 import VueApexCharts from 'vue3-apexcharts';
 
 const apexchart = VueApexCharts;
 const loading = ref(true);
 const analytics = ref<any>({});
+const demographics = ref<any>({});
+const conversionData = ref<{ current: number; evolution: number[] }>({ current: 0, evolution: [] });
 
 // --- CALENDAR DYNAMICS ---
 const now = new Date();
@@ -175,21 +185,56 @@ const nextMonthName = monthNames[(now.getMonth() + 1) % 12];
 const currentDay = now.getDate();
 const daysInCurrentMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
 
-// --- SYSTEM DATA MAPPING ---
-const revenueTrend = ref([35, 45, 30, 55, 40, 70, 65, 80, 72, 90]);
-const ordersTrend = ref([20, 35, 25, 40, 30, 50, 45, 60, 55, 75]);
-const clientsTrend = ref([15, 20, 18, 25, 22, 30, 28, 35, 32, 40]);
+// --- SYSTEM DATA MAPPING (100% REAL API DATA) ---
+const monthlyLabels = ref<string[]>(['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Jun', 'Jul', 'Aoû', 'Sep', 'Oct', 'Nov', 'Déc']);
+const revenueTrend = ref<number[]>([]);
+const ordersTrend = ref<number[]>([]);
+const clientsTrend = ref<number[]>([]);
+const weeklyRevenueData = ref<number[]>([]);
+const trafficVisitsSeries = ref<number[]>([]);
 
-const keyMetrics = computed(() => [
-  { label: 'Conversion', val: '4.2%', percent: 75, color: '#06b6d4', trend: [10, 20, 15, 30, 25] },
-  { label: 'Panier Moyen', val: '1.2k G', percent: 82, color: '#8b5cf6', trend: [30, 25, 40, 35, 50] },
-  { label: 'Satisfaction', val: '4.8/5', percent: 95, color: '#22d3ee', trend: [80, 85, 90, 88, 95] }
-]);
+const averageBasket = computed(() => {
+  const ca = Number(analytics.value.chiffreAffaires || 0);
+  const cmds = Number(analytics.value.nbCommandes || 0);
+  return cmds > 0 ? Math.round(ca / cmds) : 0;
+});
+
+const keyMetrics = computed(() => {
+  const conversionPct = Math.min(100, Math.max(0, Math.round(Number(conversionData.value.current || 0))));
+  const activePct = Math.min(100, Math.max(0, Math.round(Number(demographics.value.activePercentage || 0))));
+  const deliveredShare = analytics.value.totalOrders > 0
+    ? Math.min(100, Math.round((Number(analytics.value.nbCommandes || 0) / Number(analytics.value.totalOrders)) * 100))
+    : 0;
+
+  return [
+    {
+      label: 'Conversion',
+      val: `${conversionData.value.current || 0}%`,
+      percent: conversionPct,
+      color: '#06b6d4',
+      trend: conversionData.value.evolution.length ? conversionData.value.evolution : [0, 0]
+    },
+    {
+      label: 'Panier Moyen',
+      val: formatCurrency(averageBasket.value),
+      percent: deliveredShare,
+      color: '#8b5cf6',
+      trend: revenueTrend.value.length ? revenueTrend.value.slice(-6) : [0, 0]
+    },
+    {
+      label: 'Clients Actifs',
+      val: `${demographics.value.activeCustomers || 0}`,
+      percent: activePct,
+      color: '#22d3ee',
+      trend: ordersTrend.value.length ? ordersTrend.value.slice(-6) : [0, 0]
+    }
+  ];
+});
 
 const summaryMetrics = computed(() => [
   { label: 'Revenu Total', val: formatCurrency(analytics.value.chiffreAffaires || 0) },
   { label: 'Commandes', val: analytics.value.nbCommandes || 0 },
-  { label: 'Panier Moyen', val: '2.4k G' }
+  { label: 'Panier Moyen', val: formatCurrency(averageBasket.value) }
 ]);
 
 const trafficSourceData = ref<any[]>([]);
@@ -206,11 +251,13 @@ const SOURCE_COLORS: Record<string, string> = {
   'WhatsApp': '#22c55e',
 };
 
-const categoryPerformance = [
-  { name: 'Smartphones', desc: 'Ventes dominantes', dots: 4, val: '45%' },
-  { name: 'Ordinateurs', desc: 'Forte valeur', dots: 3, val: '28%' },
-  { name: 'Accessoires', desc: 'Volume élevé', dots: 4, val: '18%' }
-];
+const categoryPerformance = ref<Array<{ name: string; desc: string; dots: number; val: string }>>([]);
+
+const footerActivityBars = computed(() => {
+  const series = ordersTrend.value.length ? ordersTrend.value : new Array(12).fill(0);
+  const maxVal = Math.max(...series, 1);
+  return series.map((v) => (v > 0 ? Math.max(8, Math.round((v / maxVal) * 100)) : 0));
+});
 
 // --- CHART CONFIG GENERATORS ---
 const sparkOptions = (color: string) => ({
@@ -228,7 +275,7 @@ const sparkOptions = (color: string) => ({
   grid: { padding: { top: 10, bottom: 10 } }
 });
 
-const sparkSeries = (data: number[]) => [{ data }];
+const sparkSeries = (data: number[]) => [{ data: data.length ? data : [0, 0] }];
 
 const radialMiniOptions = (color: string) => ({
   chart: { type: 'radialBar' },
@@ -255,7 +302,7 @@ const barOptions = computed(() => ({
   colors: ['#06b6d4', '#8b5cf6', '#06b6d4', '#8b5cf6'],
   dataLabels: { enabled: false },
   xaxis: {
-    categories: ['Jan', 'Fév', 'Mar', 'Avr', 'Mai', 'Juin', 'Juil', 'Aoû', 'Sep', 'Oct'],
+    categories: monthlyLabels.value,
     axisBorder: { show: false },
     axisTicks: { show: false },
     labels: { style: { colors: '#94a3b8', fontSize: '9px', fontWeight: 700 } }
@@ -264,10 +311,10 @@ const barOptions = computed(() => ({
   grid: { borderColor: '#f1f5f9', strokeDashArray: 4 }
 }));
 
-const barSeries = [{ name: 'Ventes', data: [310, 440, 280, 510, 420, 680, 590, 720, 650, 810] }];
+const barSeries = computed(() => [{ name: 'Ventes', data: ordersTrend.value }]);
 
 const waveSeries = computed(() => [
-  { name: 'Visites', data: [30, 40, 25, 50, 49, 21, analyticDataReady.value ? 70 : 0] }
+  { name: 'Visites', data: trafficVisitsSeries.value.length ? trafficVisitsSeries.value : [0, 0] }
 ]);
 
 const waveOptions = {
@@ -278,9 +325,9 @@ const waveOptions = {
   tooltip: { enabled: false }
 };
 
-const analyticDataReady = ref(false);
-
-const smoothWaveSeries = [{ data: [40, 80, 50, 90, 60, 100, 80] }];
+const smoothWaveSeries = computed(() => [
+  { name: 'Revenus', data: weeklyRevenueData.value.length ? weeklyRevenueData.value : [0, 0] }
+]);
 const smoothWaveOptions = {
   chart: { sparkline: { enabled: true } },
   stroke: { curve: 'smooth', width: 4, colors: ['#06b6d4'] },
@@ -301,32 +348,63 @@ const formatCurrency = (val: number) => {
 const loadAnalyticsData = async () => {
   try {
     loading.value = true;
-    const [overview, traffic, devices] = await Promise.all([
+    const [overview, traffic, devices, salesRes, categoryRes, conversionRes, demoRes, weeklyRevRes] = await Promise.all([
       statsService.getOverview('30j'),
       statsService.getTrafficSources('30j'),
-      statsService.getDeviceStats('30j')
+      statsService.getDeviceStats('30j'),
+      api.get('/stats/sales-data', { params: { period: 'monthly', year: now.getFullYear() } }).then((r: any) => r.data).catch(() => ({ sales: [], revenue: [], labels: [] })),
+      statsService.getSalesByCategory(),
+      statsService.getConversionRate('30j').catch(() => ({ current: 0, evolution: [] })),
+      statsService.getCustomerDemographics(),
+      statsService.getRevenueEvolution('semaine')
     ]);
 
-    analytics.value = overview;
-    
-    // Map traffic sources with colors
-    trafficSourceData.value = traffic.map((s: any) => ({
-        label: s.source,
-        val: s.percentage,
-        color: SOURCE_COLORS[s.source] || '#94a3b8'
+    const overviewData = (overview || {}) as any;
+    analytics.value = overviewData;
+    demographics.value = demoRes || {};
+    conversionData.value = {
+      current: Number(conversionRes?.current || 0),
+      evolution: Array.isArray(conversionRes?.evolution) ? conversionRes.evolution : []
+    };
+
+    // Map real traffic sources
+    const safeTraffic = Array.isArray(traffic) ? traffic : [];
+    trafficSourceData.value = safeTraffic.map((s: any) => ({
+      label: s.source,
+      val: s.percentage,
+      color: SOURCE_COLORS[s.source] || '#94a3b8'
     }));
+    trafficVisitsSeries.value = safeTraffic.map((s: any) => Number(s.visits || 0));
 
-    deviceStatsData.value = devices;
+    deviceStatsData.value = Array.isArray(devices) ? devices : [];
 
-    // Build deterministic trends from real data
-    const ca = (overview as any).chiffreAffaires || 100;
-    const cmds = (overview as any).nbCommandes || 10;
-    const clients = (overview as any).nbClients || 5;
-    revenueTrend.value = Array.from({length: 10}, (_, i) => Math.round(ca * (0.6 + i * 0.04)));
-    ordersTrend.value = Array.from({length: 10}, (_, i) => Math.round(cmds * (0.5 + i * 0.05)));
-    clientsTrend.value = Array.from({length: 10}, (_, i) => Math.round(clients * (0.5 + i * 0.05)));
-    
-    analyticDataReady.value = true;
+    // Real monthly sales & revenue time series
+    if (Array.isArray(salesRes?.labels) && salesRes.labels.length > 0) {
+      monthlyLabels.value = salesRes.labels;
+    }
+    revenueTrend.value = Array.isArray(salesRes?.revenue) ? salesRes.revenue : [];
+    ordersTrend.value = Array.isArray(salesRes?.sales) ? salesRes.sales : [];
+    const newClientsCount = Number(overviewData.nouveauxClients || 0);
+    clientsTrend.value = Array.isArray(weeklyRevRes?.data)
+      ? weeklyRevRes.data.map((_: number, idx: number) => (idx === weeklyRevRes.data.length - 1 ? newClientsCount : 0))
+      : [0, newClientsCount];
+    weeklyRevenueData.value = Array.isArray(weeklyRevRes?.data) ? weeklyRevRes.data : [];
+
+    // Real category sales breakdown
+    const catLabels: string[] = Array.isArray(categoryRes?.labels) ? categoryRes.labels : [];
+    const catValues: number[] = Array.isArray(categoryRes?.data) ? categoryRes.data : [];
+    const totalCatSales = catValues.reduce((sum, v) => sum + Number(v || 0), 0);
+    categoryPerformance.value = catLabels.slice(0, 5).map((name, idx) => {
+      const val = Number(catValues[idx] || 0);
+      const pct = totalCatSales > 0 ? Math.round((val / totalCatSales) * 100) : 0;
+      const dots = Math.max(1, Math.min(4, Math.ceil(pct / 25)));
+      return {
+        name,
+        desc: formatCurrency(Math.round(val)),
+        dots,
+        val: `${pct}%`
+      };
+    });
   } catch (err) {
     console.error('Erreur chargement analytics:', err);
   } finally {

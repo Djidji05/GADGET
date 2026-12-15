@@ -336,7 +336,7 @@
                              <td class="px-8 py-4">
                                  <div class="flex items-center gap-4">
                                      <div class="w-12 h-12 rounded-xl bg-gray-100 p-0.5 border border-gray-200 flex-shrink-0">
-                                        <img alt="" :src="sale.image || '/placeholder.png'" class="w-full h-full object-cover rounded-lg mix-blend-multiply" />
+                                        <img alt="" :src="sale.image || '/placeholder-product.svg'" class="w-full h-full object-cover rounded-lg mix-blend-multiply" />
                                      </div>
                                      <div>
                                          <p class="text-sm font-bold text-gray-900 group-hover:text-blue-700 transition-colors line-clamp-1">{{ sale.productName }}</p>
@@ -345,7 +345,7 @@
                                  </div>
                              </td>
                              <td class="px-8 py-4 text-sm font-medium text-gray-600">
-                                 1 <!-- Replace with real qty if available in mock/api -->
+                                 {{ sale.quantity ?? sale.items_count ?? 1 }}
                              </td>
                              <td class="px-8 py-4">
                                  <div class="flex items-center gap-2">

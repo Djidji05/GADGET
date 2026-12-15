@@ -21,17 +21,10 @@
   <meta name="apple-mobile-web-app-title" content="Panyem" />
   <link rel="apple-touch-icon" href="/pwa-192x192.png" />
 
-
-
-  <!-- Preconnect & DNS prefetch for critical origins (max 3 origins to avoid Lighthouse warning) -->
+  <!-- Preconnect & DNS prefetch for critical origins -->
   <link rel="preconnect" href="https://manage.panyem.com" crossorigin>
-  <link rel="preconnect" href="https://images.unsplash.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="dns-prefetch" href="https://manage.panyem.com">
-  <link rel="dns-prefetch" href="https://images.unsplash.com">
-
-  <!-- Preload Critical LCP Hero Banner Image -->
-  <link rel="preload" as="image" href="/images/Flyer_Gadget_Zone_High_Tech.webp" fetchpriority="high">
 
   <!-- Google Fonts -->
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
@@ -39,11 +32,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
   </noscript>
 
-
-
-  <!-- Custom styles for loading page -->
   <style>
-    /* Basic app styles */
     #app {
       min-height: 100vh;
     }
@@ -58,24 +47,7 @@
 </head>
 
 <body>
-  <div id="app">
-    <!-- Static Initial Hero Shell for Instant FCP/LCP (replaced on Vue mount) -->
-    <section class="relative px-4 md:px-0">
-      <div class="relative w-full aspect-[16/9] md:aspect-[21/9] min-h-[220px] md:min-h-[420px] lg:min-h-[580px] xl:min-h-[620px] bg-gray-900 text-white flex flex-col justify-center items-center px-4 text-center rounded-2xl md:rounded-none overflow-hidden">
-        <img src="/images/Flyer_Gadget_Zone_High_Tech.webp" alt="RENAISSANCE" width="1920" height="600" loading="eager" fetchpriority="high" decoding="async" class="absolute inset-0 w-full h-full object-cover">
-        <div class="absolute inset-0 bg-gradient-to-b from-black/50 via-black/20 to-gray-950/80"></div>
-        <div class="max-w-4xl w-full mx-auto px-4 md:px-12 flex flex-col items-center min-h-[140px] md:min-h-[220px] justify-center relative z-10">
-          <h1 class="text-2xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white mb-2 md:mb-4 leading-tight drop-shadow-lg" style="font-family: 'Inter', system-ui, sans-serif;">
-            RENAISSANCE
-          </h1>
-          <p class="text-sm sm:text-base md:text-xl lg:text-2xl mb-4 md:mb-8 text-white/95 font-medium max-w-2xl drop-shadow-md">
-            Découvrez nos derniers produits technologiques
-          </p>
-        </div>
-      </div>
-    </section>
-  </div>
-
+  <div id="app"></div>
   <script type="module" src="/src/main.ts"></script>
 </body>
 

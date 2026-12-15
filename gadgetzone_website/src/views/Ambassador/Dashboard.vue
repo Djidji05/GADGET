@@ -133,7 +133,7 @@ const isApplying = ref(false)
 const stats = ref<any>({ referrals: [] })
 
 const formatPrice = (price: number) => {
-  return new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'XOF' }).format(price)
+  return new Intl.NumberFormat('fr-HT', { style: 'currency', currency: 'HTG', minimumFractionDigits: 0 }).format(price || 0)
 }
 
 const formatDate = (dateString: string) => {

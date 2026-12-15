@@ -504,11 +504,36 @@ const router = createRouter({
     },
   ],
   scrollBehavior(to, from, savedPosition) {
+    // Retour / avance navigateur : restaurer la position exacte dès que le DOM atteint la hauteur cible
     if (savedPosition) {
-      return savedPosition
-    } else {
-      return { top: 0 }
+      return new Promise((resolve) => {
+        const targetTop = Math.max(0, savedPosition.top || 0)
+        const targetLeft = Math.max(0, savedPosition.left || 0)
+        const maxAttempts = 25 // ~400-500ms max d'attente pour le contenu asynchrone non mis en cache
+        let attempts = 0
+
+        const tryRestore = () => {
+          const maxScrollable = Math.max(
+            0,
+            document.documentElement.scrollHeight - window.innerHeight
+          )
+          if (maxScrollable >= targetTop || attempts >= maxAttempts) {
+            resolve({ left: targetLeft, top: targetTop, behavior: 'instant' as ScrollBehavior })
+            return
+          }
+          attempts++
+          requestAnimationFrame(tryRestore)
+        }
+
+        requestAnimationFrame(() => requestAnimationFrame(tryRestore))
+      })
     }
+
+    if (to.hash) {
+      return { el: to.hash, behavior: 'smooth' }
+    }
+
+    return { left: 0, top: 0, behavior: 'instant' as ScrollBehavior }
   },
 })
 

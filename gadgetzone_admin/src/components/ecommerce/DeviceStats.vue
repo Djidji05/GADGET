@@ -90,18 +90,11 @@ const fetchDeviceStats = async () => {
     if (Array.isArray(data) && data.length > 0) {
       devices.value = data
     } else {
-      // Fallback default distribution if no tracking visits registered yet
-      devices.value = [
-        { label: 'Mobile', count: 0, percentage: 70 },
-        { label: 'Desktop', count: 0, percentage: 30 }
-      ]
+      devices.value = []
     }
   } catch (err) {
     console.error('❌ Error fetching device stats:', err)
-    devices.value = [
-      { label: 'Mobile', count: 0, percentage: 70 },
-      { label: 'Desktop', count: 0, percentage: 30 }
-    ]
+    devices.value = []
   } finally {
     isLoading.value = false
   }
