@@ -223,18 +223,20 @@
                 </svg>
               </button>
               
-              <button 
-                v-for="page in totalPages" 
-                :key="page"
-                @click="currentPage = page"
-                :class="{
-                  'bg-blue-50 dark:bg-blue-900/30 border-blue-500 text-blue-600 dark:text-blue-400 z-10': currentPage === page,
-                  'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700': currentPage !== page
-                }"
-                class="relative inline-flex items-center px-4 py-2 border text-sm font-medium"
-              >
-                {{ page }}
-              </button>
+              <template v-for="(page, idx) in visiblePages" :key="`${page}-${idx}`">
+                <span v-if="page === '...'" class="relative inline-flex items-center px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-medium text-gray-400 select-none">...</span>
+                <button 
+                  v-else
+                  @click="currentPage = page"
+                  :class="{
+                    'bg-blue-50 dark:bg-blue-900/30 border-blue-500 text-blue-600 dark:text-blue-400 z-10': currentPage === page,
+                    'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700': currentPage !== page
+                  }"
+                  class="relative inline-flex items-center px-3 py-2 border text-sm font-medium"
+                >
+                  {{ page }}
+                </button>
+              </template>
               
               <button 
                 @click="currentPage++" 
@@ -319,6 +321,20 @@ const paginatedOrders = computed(() => {
 // Total pages
 const totalPages = computed(() => {
   return Math.ceil(filteredOrders.value.length / itemsPerPage);
+});
+
+const visiblePages = computed<(number | '...')[]>(() => {
+  const total = totalPages.value;
+  const current = currentPage.value;
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: (number | '...')[] = [1];
+  const start = Math.max(2, current - 2);
+  const end = Math.min(total - 1, current + 2);
+  if (start > 2) pages.push('...');
+  for (let p = start; p <= end; p++) pages.push(p);
+  if (end < total - 1) pages.push('...');
+  pages.push(total);
+  return pages;
 });
 
 const formatDate = (dateString: string) => {

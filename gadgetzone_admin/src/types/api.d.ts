@@ -247,6 +247,7 @@ declare module '@/services/api' {
     getAlerts: () => Promise<any>
     getSecurityAlerts: () => Promise<any>
     resolveSecurityAlert: (id: string) => Promise<any>
+    resolveAllSecurityAlerts: () => Promise<any>
     getRevenueEvolution: (type: string) => Promise<any>
     getMonthlyTarget: () => Promise<any>
     getNotificationsCount: () => Promise<any>

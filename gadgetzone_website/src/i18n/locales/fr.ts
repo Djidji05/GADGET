@@ -95,7 +95,7 @@ export default {
         cat_super_camping: "Camping & Outdoor",
     },
     home: {
-        title: "Bienvenue sur panyem",
+        title: "Bienvenue sur Panyem",
         subtitle: "Découvrez nos derniers produits technologiques",
         newProducts: "Nouveaux produits",
         featuredProducts: "Produits vedettes",
@@ -148,7 +148,7 @@ export default {
         shop: "Boutique",
         support: "Service Client",
         contact_us: "Contactez-nous",
-        rights: "© 2024 panyem. Tous droits réservés.",
+        rights: "© 2026 Panyem. Tous droits réservés.",
         privacy: "Confidentialité",
         terms: "Conditions",
         sitemap: "Plan du site",

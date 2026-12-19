@@ -144,7 +144,7 @@ const router = createRouter({
       name: 'loyalty',
       component: () => import('../views/Account/LoyaltyView.vue'),
       meta: {
-        title: 'Mes Points HTF - Panyem',
+        title: 'Mes Points Panyem - Panyem',
         requiresAuth: true,
         hideNavSearch: true,
         hideMobileNav: true,

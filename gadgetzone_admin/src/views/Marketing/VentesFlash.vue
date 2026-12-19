@@ -94,7 +94,7 @@
             <tr v-for="sale in filteredSales" :key="sale.id" class="hover:bg-gray-50 dark:hover:bg-white/5 transition-colors">
               <td class="px-6 py-4">
                 <div class="flex items-center gap-3">
-                  <img :src="sale.product?.image_url || '/placeholder.png'" :alt="sale.product?.name" class="w-10 h-10 rounded-lg object-cover border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 flex-shrink-0" />
+                  <img :src="sale.product?.image_url || '/images/logo/logo-panyem.png'" :alt="sale.product?.name" class="w-10 h-10 rounded-lg object-cover border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 flex-shrink-0" />
                   <div class="min-w-0">
                     <p class="font-semibold text-sm text-gray-900 dark:text-white truncate max-w-[180px]">{{ sale.product?.name || 'Produit supprime' }}</p>
                     <p class="text-xs text-gray-400">Original : {{ formatPrice(sale.original_price) }} HTG</p>
@@ -160,13 +160,13 @@
                   <input v-model="productSearch" type="text" placeholder="Rechercher un produit..." class="w-full pl-9 pr-4 py-2.5 border border-gray-200 dark:border-gray-700 rounded-xl dark:bg-gray-900 dark:text-white text-sm outline-none focus:ring-2 focus:ring-red-500" @focus="showProductDropdown = true" @blur="handleProductBlur" />
                   <div v-if="showProductDropdown && filteredProducts.length > 0" class="absolute z-20 top-full left-0 right-0 mt-1 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl overflow-hidden max-h-52 overflow-y-auto">
                     <button v-for="p in filteredProducts" :key="p.id" type="button" @click="selectProduct(p)" class="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors text-left">
-                      <img :src="p.image_url || '/placeholder.png'" class="w-8 h-8 rounded-lg object-cover border border-gray-100 dark:border-gray-700" />
+                      <img :src="p.image_url || '/images/logo/logo-panyem.png'" class="w-8 h-8 rounded-lg object-cover border border-gray-100 dark:border-gray-700" />
                       <div class="min-w-0"><p class="text-sm font-semibold text-gray-900 dark:text-white truncate">{{ p.name }}</p><p class="text-xs text-gray-400">{{ formatPrice(p.price) }} HTG</p></div>
                     </button>
                   </div>
                 </div>
                 <div v-if="form.selectedProduct" class="flex items-center gap-3 p-3 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-800/30 rounded-xl">
-                  <img :src="form.selectedProduct.image_url || '/placeholder.png'" class="w-10 h-10 rounded-lg object-cover" />
+                  <img :src="form.selectedProduct.image_url || '/images/logo/logo-panyem.png'" class="w-10 h-10 rounded-lg object-cover" />
                   <div class="flex-1 min-w-0">
                     <p class="text-sm font-bold text-gray-900 dark:text-white truncate">{{ form.selectedProduct.name }}</p>
                     <p class="text-xs text-gray-500">Prix actuel : <span class="font-semibold text-gray-700 dark:text-gray-300">{{ formatPrice(form.selectedProduct.price) }} HTG</span></p>

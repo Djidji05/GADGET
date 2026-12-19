@@ -207,7 +207,7 @@
                 </div>
               </div>
             </div>
-            <div v-else-if="!isSearching" class="text-center py-8 bg-white dark:bg-gray-900 rounded-2xl border border-dashed border-gray-200 dark:border-gray-850">
+            <div v-else-if="!isSearching" class="text-center py-8 bg-white dark:bg-gray-900 rounded-2xl border border-dashed border-gray-200 dark:border-gray-800">
               <i class="fas fa-search text-gray-300 dark:text-gray-600 text-2xl mb-2"></i>
               <p class="text-xs text-gray-400 dark:text-gray-500 italic">Aucun résultat pour "{{ query }}"</p>
               <button @click="triggerSearch(query)" class="mt-3 text-xs font-bold text-blue-600 dark:text-blue-400 hover:underline">

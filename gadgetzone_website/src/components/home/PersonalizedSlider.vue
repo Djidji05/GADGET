@@ -19,7 +19,7 @@
           class="flex-shrink-0 w-[calc(55%-8px)] sm:w-[240px] md:w-[280px] animate-pulse"
         >
           <div class="bg-white dark:bg-gray-900 rounded-2xl p-3 shadow-sm border border-gray-100 dark:border-gray-800 h-[340px] flex flex-col">
-            <div class="w-full aspect-square bg-gray-100 dark:bg-gray-850 rounded-xl mb-4"></div>
+            <div class="w-full aspect-square bg-gray-100 dark:bg-gray-800 rounded-xl mb-4"></div>
             <div class="h-4 bg-gray-200 rounded w-3/4 mb-2"></div>
             <div class="h-4 bg-gray-200 rounded w-1/2 mb-4"></div>
             <div class="mt-auto flex justify-between items-center">

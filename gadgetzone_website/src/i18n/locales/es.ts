@@ -39,7 +39,7 @@ export default {
         quantity: "Cantidad",
     },
     home: {
-        title: "Bienvenido a panyem",
+        title: "Bienvenido a Panyem",
         subtitle: "Descubre nuestros últimos productos tecnológicos",
         newProducts: "Nuevos productos",
         featuredProducts: "Productos destacados",
@@ -78,7 +78,7 @@ export default {
         shop: "Tienda",
         support: "Servicio al Cliente",
         contact_us: "Contáctanos",
-        rights: "© 2024 panyem. Todos los derechos reservados.",
+        rights: "© 2026 Panyem. Todos los derechos reservados.",
         privacy: "Privacidad",
         terms: "Condiciones",
         sitemap: "Mapa del sitio",

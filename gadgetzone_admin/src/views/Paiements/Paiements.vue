@@ -1,12 +1,12 @@
 <template>
   <div class="space-y-6">
     <!-- En-tête -->
-    <div class="flex justify-between items-center">
+    <div class="flex flex-wrap justify-between items-center gap-3">
       <div>
-        <h1 class="text-2xl font-bold text-gray-900">Gestion des Paiements</h1>
-        <p class="text-gray-600">Suivez les revenus et les transactions</p>
+        <h1 class="text-2xl font-bold text-gray-900 dark:text-white">Gestion des Paiements</h1>
+        <p class="text-gray-600 dark:text-gray-400">Suivez les revenus et les transactions</p>
       </div>
-      <div class="flex space-x-3">
+      <div class="flex flex-wrap gap-3">
         <button class="btn btn-secondary flex items-center bg-red-600 hover:bg-red-700 text-white border-none shadow-sm" @click="handleExport">
           <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
@@ -22,73 +22,73 @@
 
     <!-- Statistiques -->
     <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-      <div class="bg-white rounded-lg shadow p-6">
+      <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow p-6">
         <div class="flex items-center justify-between">
           <div>
-            <p class="text-sm font-medium text-gray-600">Revenus Totaux</p>
-            <p class="text-2xl font-bold text-gray-900">{{ formatCurrency(stats.totalRevenue) }}</p>
+            <p class="text-sm font-medium text-gray-600 dark:text-gray-400">Revenus Totaux</p>
+            <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ formatCurrency(stats.totalRevenue) }}</p>
             <p class="text-sm text-green-600 mt-1">
               <i class="fas fa-arrow-up mr-1"></i>
               +{{ stats.revenueGrowth }}% ce mois
             </p>
           </div>
-          <div class="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-            <i class="fas fa-dollar-sign text-green-600"></i>
+          <div class="w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center">
+            <i class="fas fa-dollar-sign text-green-600 dark:text-green-400"></i>
           </div>
         </div>
       </div>
 
-      <div class="bg-white rounded-lg shadow p-6">
+      <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow p-6">
         <div class="flex items-center justify-between">
           <div>
-            <p class="text-sm font-medium text-gray-600">Paiements Aujourd'hui</p>
-            <p class="text-2xl font-bold text-gray-900">{{ stats.todayPayments }}</p>
+            <p class="text-sm font-medium text-gray-600 dark:text-gray-400">Paiements Aujourd'hui</p>
+            <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ stats.todayPayments }}</p>
             <p class="text-sm text-blue-600 mt-1">
               <i class="fas fa-arrow-up mr-1"></i>
               +{{ stats.todayGrowth }}% vs hier
             </p>
           </div>
-          <div class="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-            <i class="fas fa-credit-card text-blue-600"></i>
+          <div class="w-12 h-12 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
+            <i class="fas fa-credit-card text-blue-600 dark:text-blue-400"></i>
           </div>
         </div>
       </div>
 
-      <div class="bg-white rounded-lg shadow p-6">
+      <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow p-6">
         <div class="flex items-center justify-between">
           <div>
-            <p class="text-sm font-medium text-gray-600">Taux de Succès</p>
-            <p class="text-2xl font-bold text-gray-900">{{ stats.successRate }}%</p>
+            <p class="text-sm font-medium text-gray-600 dark:text-gray-400">Taux de Succès</p>
+            <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ stats.successRate }}%</p>
             <p class="text-sm text-green-600 mt-1">
               <i class="fas fa-check mr-1"></i>
               Excellent
             </p>
           </div>
-          <div class="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
-            <i class="fas fa-chart-line text-purple-600"></i>
+          <div class="w-12 h-12 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">
+            <i class="fas fa-chart-line text-purple-600 dark:text-purple-400"></i>
           </div>
         </div>
       </div>
 
-      <div class="bg-white rounded-lg shadow p-6">
+      <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow p-6">
         <div class="flex items-center justify-between">
           <div>
-            <p class="text-sm font-medium text-gray-600">Paiements En Attente</p>
-            <p class="text-2xl font-bold text-gray-900">{{ stats.pendingPayments }}</p>
+            <p class="text-sm font-medium text-gray-600 dark:text-gray-400">Paiements En Attente</p>
+            <p class="text-2xl font-bold text-gray-900 dark:text-white">{{ stats.pendingPayments }}</p>
             <p class="text-sm text-orange-600 mt-1">
               <i class="fas fa-clock mr-1"></i>
               À traiter
             </p>
           </div>
-          <div class="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
-            <i class="fas fa-hourglass-half text-orange-600"></i>
+          <div class="w-12 h-12 bg-orange-100 dark:bg-orange-900/30 rounded-lg flex items-center justify-center">
+            <i class="fas fa-hourglass-half text-orange-600 dark:text-orange-400"></i>
           </div>
         </div>
       </div>
     </div>
 
     <!-- Tabs -->
-    <div class="border-b border-gray-200">
+    <div class="border-b border-gray-200 dark:border-gray-800 overflow-x-auto">
       <nav class="flex space-x-8" aria-label="Tabs">
         <button
           @click="activeTab = 'payments'"
@@ -140,10 +140,10 @@
       <!-- Graphiques et Liste -->
       <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- Graphique des revenus -->
-        <div class="lg:col-span-2 bg-white rounded-lg shadow p-6">
-          <div class="flex justify-between items-center mb-6">
-            <h2 class="text-lg font-semibold text-gray-900">Évolution des Revenus</h2>
-            <select v-model="selectedPeriod" class="form-select w-48" @change="loadRevenueData">
+        <div class="lg:col-span-2 bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow p-6">
+          <div class="flex flex-wrap justify-between items-center gap-3 mb-6">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Évolution des Revenus</h2>
+            <select v-model="selectedPeriod" class="form-select w-48 dark:bg-gray-800 dark:border-gray-700 dark:text-white rounded-lg" @change="loadRevenueData">
               <option value="7j">7 derniers jours</option>
               <option value="30j">30 derniers jours</option>
               <option value="90j">90 derniers jours</option>
@@ -157,15 +157,15 @@
               :options="chartOptions"
               :series="chartSeries"
             />
-            <div v-else class="h-full flex items-center justify-center bg-gray-50 rounded-lg">
+            <div v-else class="h-full flex items-center justify-center bg-gray-50 dark:bg-gray-800 rounded-lg">
               <i class="fas fa-spinner fa-spin text-2xl text-blue-500"></i>
             </div>
           </div>
         </div>
 
         <!-- Méthodes de paiement -->
-        <div class="bg-white rounded-lg shadow p-6">
-          <h2 class="text-lg font-semibold text-gray-900 mb-6">Méthodes de Paiement</h2>
+        <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow p-6">
+          <h2 class="text-lg font-semibold text-gray-900 dark:text-white mb-6">Méthodes de Paiement</h2>
           <div class="space-y-4">
             <div v-for="method in paymentMethods" :key="method.name" class="flex items-center justify-between">
               <div class="flex items-center">
@@ -173,13 +173,13 @@
                   <i :class="`${method.icon} ${method.color}`"></i>
                 </div>
                 <div class="ml-3">
-                  <p class="font-medium text-gray-900">{{ method.name }}</p>
-                  <p class="text-sm text-gray-500">{{ method.count }} transactions</p>
+                  <p class="font-medium text-gray-900 dark:text-white">{{ method.name }}</p>
+                  <p class="text-sm text-gray-500 dark:text-gray-400">{{ method.count }} transactions</p>
                 </div>
               </div>
               <div class="text-right">
-                <p class="font-medium text-gray-900">{{ method.percentage }}%</p>
-                <p class="text-sm text-gray-500">{{ formatCurrency(method.amount) }}</p>
+                <p class="font-medium text-gray-900 dark:text-white">{{ method.percentage }}%</p>
+                <p class="text-sm text-gray-500 dark:text-gray-400">{{ formatCurrency(method.amount) }}</p>
               </div>
             </div>
           </div>
@@ -187,18 +187,18 @@
       </div>
 
       <!-- Liste des paiements récents -->
-      <div class="bg-white rounded-lg shadow">
-        <div class="px-6 py-4 border-b border-gray-200">
-          <div class="flex justify-between items-center">
-            <h2 class="text-lg font-semibold text-gray-900">Paiements Récents</h2>
-            <div class="flex space-x-3">
+      <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow">
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-800">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Paiements Récents</h2>
+            <div class="flex flex-wrap gap-3">
               <input
                 v-model="searchQuery"
                 type="text"
                 placeholder="Rechercher..."
-                class="form-input w-64"
+                class="form-input w-64 dark:bg-gray-800 dark:border-gray-700 dark:text-white rounded-lg"
               />
-              <select v-model="statusFilter" class="form-select">
+              <select v-model="statusFilter" class="form-select dark:bg-gray-800 dark:border-gray-700 dark:text-white rounded-lg">
                 <option value="">Tous les statuts</option>
                 <option value="completed">Complété</option>
                 <option value="pending">En attente</option>
@@ -210,37 +210,37 @@
         </div>
 
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200">
-            <thead class="bg-gray-50">
+          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+            <thead class="bg-gray-50 dark:bg-gray-800/50">
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Client</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Montant</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Méthode</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Client</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Montant</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Méthode</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Statut</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
-            <tbody class="bg-white divide-y divide-gray-200">
-              <tr v-for="payment in filteredPayments" :key="payment.id">
+            <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
+              <tr v-for="payment in filteredPayments" :key="payment.id" class="hover:bg-gray-50 dark:hover:bg-gray-800/50">
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center">
-                    <div class="w-10 h-10 rounded-full bg-gray-200 flex items-center justify-center">
-                      <i class="fas fa-user text-gray-500"></i>
+                    <div class="w-10 h-10 rounded-full bg-gray-200 dark:bg-gray-800 flex items-center justify-center">
+                      <i class="fas fa-user text-gray-500 dark:text-gray-400"></i>
                     </div>
                     <div class="ml-4">
-                      <div class="text-sm font-medium text-gray-900">{{ payment.customer }}</div>
-                      <div class="text-sm text-gray-500">{{ payment.email }}</div>
+                      <div class="text-sm font-medium text-gray-900 dark:text-white">{{ payment.customer }}</div>
+                      <div class="text-sm text-gray-500 dark:text-gray-400">{{ payment.email }}</div>
                     </div>
                   </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm font-medium text-gray-900">{{ formatCurrency(payment.amount) }}</div>
+                  <div class="text-sm font-medium text-gray-900 dark:text-white">{{ formatCurrency(payment.amount) }}</div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center">
                     <i :class="getPaymentMethodIcon(payment.method)" class="mr-2"></i>
-                    <span class="text-sm text-gray-900">{{ payment.method }}</span>
+                    <span class="text-sm text-gray-900 dark:text-gray-200">{{ payment.method }}</span>
                   </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -248,11 +248,11 @@
                     {{ getStatusText(payment.status) }}
                   </span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                   {{ formatDate(payment.date) }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                  <button class="text-blue-600 hover:text-blue-900 mr-3">Détails</button>
+                  <button class="text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 mr-3">Détails</button>
                 </td>
               </tr>
             </tbody>
@@ -263,12 +263,12 @@
 
     <!-- Vendor Withdrawals Tab Content -->
     <div v-else-if="activeTab === 'withdrawals'" class="space-y-6">
-      <div class="bg-white rounded-lg shadow">
-        <div class="px-6 py-4 border-b border-gray-200">
-          <div class="flex justify-between items-center">
-            <h2 class="text-lg font-semibold text-gray-900">Demandes de Retrait Vendeurs</h2>
+      <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow">
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-800">
+          <div class="flex flex-wrap justify-between items-center gap-3">
+            <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Demandes de Retrait Vendeurs</h2>
             <div class="flex space-x-3">
-              <select v-model="payoutStatusFilter" class="form-select" @change="fetchWithdrawals">
+              <select v-model="payoutStatusFilter" class="form-select dark:bg-gray-800 dark:border-gray-700 dark:text-white rounded-lg" @change="fetchWithdrawals">
                 <option value="all">Tous les statuts</option>
                 <option value="pending">En attente</option>
                 <option value="completed">Traités</option>
@@ -279,39 +279,39 @@
         </div>
 
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200">
-            <thead class="bg-gray-50">
+          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+            <thead class="bg-gray-50 dark:bg-gray-800/50">
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Boutique</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Montant</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Méthode</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Statut</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Actions</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Boutique</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Montant</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Méthode</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Statut</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Date</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
-            <tbody class="bg-white divide-y divide-gray-200">
+            <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
               <tr v-if="isWithdrawalsLoading">
-                <td colspan="6" class="px-6 py-10 text-center text-gray-500">
+                <td colspan="6" class="px-6 py-10 text-center text-gray-500 dark:text-gray-400">
                   <i class="fas fa-spinner fa-spin mr-2"></i> Chargement...
                 </td>
               </tr>
               <tr v-else-if="withdrawals.length === 0">
-                <td colspan="6" class="px-6 py-10 text-center text-gray-500">Aucune demande de retrait trouvée</td>
+                <td colspan="6" class="px-6 py-10 text-center text-gray-500 dark:text-gray-400">Aucune demande de retrait trouvée</td>
               </tr>
-              <tr v-for="payout in withdrawals" :key="payout.id">
+              <tr v-for="payout in withdrawals" :key="payout.id" class="hover:bg-gray-50 dark:hover:bg-gray-800/50">
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div class="flex items-center">
-                    <div class="w-8 h-8 rounded bg-blue-50 flex items-center justify-center mr-3">
-                      <i class="fas fa-store text-blue-500 text-xs"></i>
+                    <div class="w-8 h-8 rounded bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center mr-3">
+                      <i class="fas fa-store text-blue-500 dark:text-blue-400 text-xs"></i>
                     </div>
-                    <span class="text-sm font-medium text-gray-900">{{ payout.store?.name }}</span>
+                    <span class="text-sm font-medium text-gray-900 dark:text-white">{{ payout.store?.name }}</span>
                   </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <div class="text-sm font-bold text-gray-900">{{ formatCurrency(payout.amount) }}</div>
+                  <div class="text-sm font-bold text-gray-900 dark:text-white">{{ formatCurrency(payout.amount) }}</div>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 uppercase">
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400 uppercase">
                   {{ payout.method }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -319,13 +319,13 @@
                     {{ getStatusText(payout.status) }}
                   </span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                   {{ formatDate(payout.created_at) }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                   <template v-if="payout.status === 'pending'">
-                    <button @click="approveWithdrawal(payout)" class="text-green-600 hover:text-green-900 mr-3">Approuver</button>
-                    <button @click="rejectWithdrawal(payout)" class="text-red-600 hover:text-red-900">Rejeter</button>
+                    <button @click="approveWithdrawal(payout)" class="text-green-600 hover:text-green-900 dark:text-green-400 mr-3">Approuver</button>
+                    <button @click="rejectWithdrawal(payout)" class="text-red-600 hover:text-red-900 dark:text-red-400">Rejeter</button>
                   </template>
                   <span v-else class="text-gray-400">Aucune action</span>
                 </td>
@@ -341,83 +341,83 @@
 
       <!-- Stats rapides -->
       <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div class="bg-orange-50 border border-orange-200 rounded-lg p-4 text-center">
-          <p class="text-2xl font-bold text-orange-600">{{ refundStats.pending }}</p>
-          <p class="text-sm text-orange-700">En attente</p>
+        <div class="bg-orange-50 dark:bg-orange-900/20 border border-orange-200 dark:border-orange-800 rounded-lg p-4 text-center">
+          <p class="text-2xl font-bold text-orange-600 dark:text-orange-400">{{ refundStats.pending }}</p>
+          <p class="text-sm text-orange-700 dark:text-orange-300">En attente</p>
         </div>
-        <div class="bg-blue-50 border border-blue-200 rounded-lg p-4 text-center">
-          <p class="text-2xl font-bold text-blue-600">{{ refundStats.processing }}</p>
-          <p class="text-sm text-blue-700">En traitement</p>
+        <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 text-center">
+          <p class="text-2xl font-bold text-blue-600 dark:text-blue-400">{{ refundStats.processing }}</p>
+          <p class="text-sm text-blue-700 dark:text-blue-300">En traitement</p>
         </div>
-        <div class="bg-green-50 border border-green-200 rounded-lg p-4 text-center">
-          <p class="text-2xl font-bold text-green-600">{{ refundStats.completed }}</p>
-          <p class="text-sm text-green-700">Complétés</p>
+        <div class="bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 rounded-lg p-4 text-center">
+          <p class="text-2xl font-bold text-green-600 dark:text-green-400">{{ refundStats.completed }}</p>
+          <p class="text-sm text-green-700 dark:text-green-300">Complétés</p>
         </div>
-        <div class="bg-gray-50 border border-gray-200 rounded-lg p-4 text-center">
-          <p class="text-2xl font-bold text-gray-700">{{ formatCurrency(refundStats.total_refunded) }}</p>
-          <p class="text-sm text-gray-500">Total remboursé</p>
+        <div class="bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-4 text-center">
+          <p class="text-2xl font-bold text-gray-700 dark:text-white">{{ formatCurrency(refundStats.total_refunded) }}</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400">Total remboursé</p>
         </div>
       </div>
 
       <!-- Commandes annulées à rembourser -->
-      <div class="bg-white rounded-lg shadow">
-        <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-          <h2 class="text-lg font-semibold text-gray-900">
+      <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow">
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex flex-wrap gap-3 justify-between items-center">
+          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
             <i class="fas fa-clock text-orange-500 mr-2"></i>
             Commandes annulées à rembourser
           </h2>
-          <button @click="loadRefundsData" class="text-sm text-blue-600 hover:underline">
+          <button @click="loadRefundsData" class="text-sm text-blue-600 dark:text-blue-400 hover:underline">
             <i class="fas fa-sync-alt mr-1"></i> Actualiser
           </button>
         </div>
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200">
-            <thead class="bg-gray-50">
+          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+            <thead class="bg-gray-50 dark:bg-gray-800/50">
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Commande</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Client</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Montant</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Méthode paiement</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Annulée le</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Action</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Commande</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Client</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Montant</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Méthode paiement</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Annulée le</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Action</th>
               </tr>
             </thead>
-            <tbody class="bg-white divide-y divide-gray-200">
+            <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
               <tr v-if="isLoadingRefunds">
                 <td colspan="6" class="px-6 py-10 text-center">
                   <i class="fas fa-spinner fa-spin text-2xl text-blue-500"></i>
                 </td>
               </tr>
               <tr v-else-if="pendingRefundOrders.length === 0">
-                <td colspan="6" class="px-6 py-10 text-center text-gray-500">
+                <td colspan="6" class="px-6 py-10 text-center text-gray-500 dark:text-gray-400">
                   <i class="fas fa-check-circle text-green-400 text-3xl mb-2 block"></i>
                   Aucune commande annulée en attente de remboursement
                 </td>
               </tr>
-              <tr v-for="order in pendingRefundOrders" :key="order.id" class="hover:bg-gray-50">
+              <tr v-for="order in pendingRefundOrders" :key="order.id" class="hover:bg-gray-50 dark:hover:bg-gray-800/50">
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="font-mono text-sm font-medium text-gray-900">{{ order.order_number }}</span>
+                  <span class="font-mono text-sm font-medium text-gray-900 dark:text-white">{{ order.order_number }}</span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <div>
-                    <p class="text-sm font-medium text-gray-900">{{ order.customer?.name }}</p>
-                    <p class="text-xs text-gray-500">{{ order.customer?.email }}</p>
+                    <p class="text-sm font-medium text-gray-900 dark:text-white">{{ order.customer?.name }}</p>
+                    <p class="text-xs text-gray-500 dark:text-gray-400">{{ order.customer?.email }}</p>
                   </div>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span class="text-sm font-bold text-gray-900">{{ formatCurrency(order.total_amount) }}</span>
+                  <span class="text-sm font-bold text-gray-900 dark:text-white">{{ formatCurrency(order.total_amount) }}</span>
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <span v-if="order.payment_method" class="text-sm text-gray-700">{{ order.payment_method }}</span>
+                  <span v-if="order.payment_method" class="text-sm text-gray-700 dark:text-gray-300">{{ order.payment_method }}</span>
                   <span v-else class="text-xs text-orange-500 italic">Non spécifié</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                   {{ formatDate(order.cancelled_at) }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
                   <button
                     @click="openRefundModal(order)"
-                    class="bg-red-50 text-red-600 hover:bg-red-100 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
+                    class="bg-red-50 dark:bg-red-900/20 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors"
                   >
                     <i class="fas fa-undo-alt mr-1"></i> Rembourser
                   </button>
@@ -429,13 +429,13 @@
       </div>
 
       <!-- Historique des remboursements -->
-      <div class="bg-white rounded-lg shadow">
-        <div class="px-6 py-4 border-b border-gray-200 flex justify-between items-center">
-          <h2 class="text-lg font-semibold text-gray-900">
-            <i class="fas fa-history text-gray-500 mr-2"></i>
+      <div class="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-lg shadow">
+        <div class="px-6 py-4 border-b border-gray-200 dark:border-gray-800 flex flex-wrap gap-3 justify-between items-center">
+          <h2 class="text-lg font-semibold text-gray-900 dark:text-white">
+            <i class="fas fa-history text-gray-500 dark:text-gray-400 mr-2"></i>
             Historique des remboursements
           </h2>
-          <select v-model="refundStatusFilter" @change="loadRefundHistory" class="form-select w-44 text-sm">
+          <select v-model="refundStatusFilter" @change="loadRefundHistory" class="form-select w-44 text-sm dark:bg-gray-800 dark:border-gray-700 dark:text-white rounded-lg">
             <option value="all">Tous</option>
             <option value="pending">En attente</option>
             <option value="processing">En traitement</option>
@@ -444,42 +444,42 @@
           </select>
         </div>
         <div class="overflow-x-auto">
-          <table class="min-w-full divide-y divide-gray-200">
-            <thead class="bg-gray-50">
+          <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-800">
+            <thead class="bg-gray-50 dark:bg-gray-800/50">
               <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Commande</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Client</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Montant original</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Frais</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Remboursé</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Méthode</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Statut</th>
-                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Commande</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Client</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Montant original</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Frais</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Remboursé</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Méthode</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Statut</th>
+                <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Actions</th>
               </tr>
             </thead>
-            <tbody class="bg-white divide-y divide-gray-200">
+            <tbody class="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-800">
               <tr v-if="refundHistory.length === 0">
-                <td colspan="8" class="px-6 py-10 text-center text-gray-500">Aucun remboursement enregistré</td>
+                <td colspan="8" class="px-6 py-10 text-center text-gray-500 dark:text-gray-400">Aucun remboursement enregistré</td>
               </tr>
-              <tr v-for="refund in refundHistory" :key="refund.id" class="hover:bg-gray-50">
-                <td class="px-6 py-4 whitespace-nowrap font-mono text-sm">
+              <tr v-for="refund in refundHistory" :key="refund.id" class="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                <td class="px-6 py-4 whitespace-nowrap font-mono text-sm dark:text-white">
                   CMD-{{ String(refund.order_id).padStart(5, '0') }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
-                  <p class="text-sm font-medium text-gray-900">{{ refund.customer?.name }}</p>
-                  <p class="text-xs text-gray-500">{{ refund.customer?.email }}</p>
+                  <p class="text-sm font-medium text-gray-900 dark:text-white">{{ refund.customer?.name }}</p>
+                  <p class="text-xs text-gray-500 dark:text-gray-400">{{ refund.customer?.email }}</p>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700 dark:text-gray-300">
                   {{ formatCurrency(refund.original_amount) }}
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-red-600">
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-red-600 dark:text-red-400">
                   -{{ formatCurrency(refund.fee_amount) }}
                   <span class="text-xs text-gray-400">({{ refund.fee_rate }}%)</span>
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-green-700">
+                <td class="px-6 py-4 whitespace-nowrap text-sm font-bold text-green-700 dark:text-green-400">
                   {{ formatCurrency(refund.refund_amount) }}
                 </td>
-                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
                   {{ refund.payment_method }}
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap">
@@ -489,11 +489,11 @@
                 </td>
                 <td class="px-6 py-4 whitespace-nowrap text-sm">
                   <template v-if="refund.status === 'pending'">
-                    <button @click="markProcessing(refund)" class="text-blue-600 hover:text-blue-800 mr-2">Traiter</button>
-                    <button @click="markFailed(refund)" class="text-red-600 hover:text-red-800">Échec</button>
+                    <button @click="markProcessing(refund)" class="text-blue-600 hover:text-blue-800 dark:text-blue-400 mr-2">Traiter</button>
+                    <button @click="markFailed(refund)" class="text-red-600 hover:text-red-800 dark:text-red-400">Échec</button>
                   </template>
                   <template v-else-if="refund.status === 'processing'">
-                    <button @click="markCompleted(refund)" class="text-green-600 hover:text-green-800">Confirmer</button>
+                    <button @click="markCompleted(refund)" class="text-green-600 hover:text-green-800 dark:text-green-400">Confirmer</button>
                   </template>
                   <span v-else class="text-gray-400">—</span>
                 </td>
@@ -505,31 +505,31 @@
     </div>
 
     <!-- Modal Remboursement -->
-    <div v-if="showRefundModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div class="bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 p-6">
+    <div v-if="showRefundModal" class="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div class="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl shadow-2xl w-full max-w-md mx-4 p-6">
         <div class="flex justify-between items-center mb-6">
-          <h3 class="text-lg font-bold text-gray-900">
+          <h3 class="text-lg font-bold text-gray-900 dark:text-white">
             <i class="fas fa-undo-alt text-red-500 mr-2"></i>
             Créer un remboursement
           </h3>
-          <button @click="showRefundModal = false" class="text-gray-400 hover:text-gray-600">
+          <button @click="showRefundModal = false" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200">
             <i class="fas fa-times text-xl"></i>
           </button>
         </div>
 
         <div class="space-y-4">
           <!-- Infos commande -->
-          <div class="bg-gray-50 rounded-lg p-4">
-            <p class="text-sm text-gray-500">Commande</p>
-            <p class="font-bold text-gray-900">{{ selectedRefundOrder?.order_number }}</p>
-            <p class="text-sm text-gray-600 mt-1">Client : {{ selectedRefundOrder?.customer?.name }}</p>
-            <p class="text-sm font-bold text-gray-900 mt-1">Montant : {{ formatCurrency(selectedRefundOrder?.total_amount || 0) }}</p>
+          <div class="bg-gray-50 dark:bg-gray-800 rounded-lg p-4">
+            <p class="text-sm text-gray-500 dark:text-gray-400">Commande</p>
+            <p class="font-bold text-gray-900 dark:text-white">{{ selectedRefundOrder?.order_number }}</p>
+            <p class="text-sm text-gray-600 dark:text-gray-300 mt-1">Client : {{ selectedRefundOrder?.customer?.name }}</p>
+            <p class="text-sm font-bold text-gray-900 dark:text-white mt-1">Montant : {{ formatCurrency(selectedRefundOrder?.total_amount || 0) }}</p>
           </div>
 
           <!-- Méthode de remboursement -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Méthode de remboursement *</label>
-            <select v-model="refundForm.payment_method" class="form-select w-full" @change="updateRefundCalculation">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Méthode de remboursement *</label>
+            <select v-model="refundForm.payment_method" class="form-select w-full dark:bg-gray-800 dark:border-gray-700 dark:text-white rounded-lg" @change="updateRefundCalculation">
               <option value="">Sélectionner...</option>
               <option value="MonCash">MonCash (frais 2%)</option>
               <option value="Natcash">Natcash (frais 2%)</option>
@@ -542,7 +542,7 @@
 
           <!-- Frais personnalisés -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Taux de frais (%) 
               <span class="text-gray-400 font-normal">— laisser vide pour taux par défaut</span>
             </label>
@@ -550,22 +550,22 @@
               v-model.number="refundForm.fee_rate_override"
               type="number" min="0" max="100" step="0.5"
               placeholder="Ex: 2.5"
-              class="form-input w-full"
+              class="form-input w-full dark:bg-gray-800 dark:border-gray-700 dark:text-white rounded-lg"
               @input="updateRefundCalculation"
             />
           </div>
 
           <!-- Calcul en temps réel -->
-          <div v-if="refundForm.payment_method" class="bg-blue-50 border border-blue-200 rounded-lg p-4 space-y-1">
-            <div class="flex justify-between text-sm">
-              <span class="text-gray-600">Montant original</span>
+          <div v-if="refundForm.payment_method" class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800 rounded-lg p-4 space-y-1">
+            <div class="flex justify-between text-sm dark:text-gray-200">
+              <span class="text-gray-600 dark:text-gray-400">Montant original</span>
               <span class="font-medium">{{ formatCurrency(selectedRefundOrder?.total_amount || 0) }}</span>
             </div>
-            <div class="flex justify-between text-sm text-red-600">
+            <div class="flex justify-between text-sm text-red-600 dark:text-red-400">
               <span>Frais ({{ refundCalculation.feeRate }}%)</span>
               <span>- {{ formatCurrency(refundCalculation.feeAmount) }}</span>
             </div>
-            <div class="flex justify-between text-sm font-bold text-green-700 border-t border-blue-200 pt-2 mt-2">
+            <div class="flex justify-between text-sm font-bold text-green-700 dark:text-green-400 border-t border-blue-200 dark:border-blue-800 pt-2 mt-2">
               <span>Montant à rembourser</span>
               <span>{{ formatCurrency(refundCalculation.refundAmount) }}</span>
             </div>
@@ -573,12 +573,12 @@
 
           <!-- Notes -->
           <div>
-            <label class="block text-sm font-medium text-gray-700 mb-1">Notes (optionnel)</label>
+            <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Notes (optionnel)</label>
             <textarea
               v-model="refundForm.notes"
               rows="2"
               placeholder="Raison de l'annulation, instructions spéciales..."
-              class="form-input w-full resize-none"
+              class="form-input w-full resize-none dark:bg-gray-800 dark:border-gray-700 dark:text-white rounded-lg"
             ></textarea>
           </div>
         </div>

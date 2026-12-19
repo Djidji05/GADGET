@@ -66,14 +66,14 @@
         <i class="fas transition-transform duration-300" :class="expandedCategory === 'hitech' ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
       </button>
       <div v-show="expandedCategory === 'hitech'" class="bg-gray-50 dark:bg-gray-950 p-2 space-y-1">
-        <div class="px-2 py-1 text-xs font-bold text-gray-400 dark:text-gray-550 uppercase">Informatique</div>
+        <div class="px-2 py-1 text-xs font-bold text-gray-400 dark:text-gray-500 uppercase">Informatique</div>
         <router-link to="/products?category=laptop" @click="$emit('close')" class="block p-2 text-sm text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-900 rounded pl-9">• Ordinateurs & Tablettes</router-link>
         <router-link to="/products?category=composants" @click="$emit('close')" class="block p-2 text-sm text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-900 rounded pl-9">• Composants & RAM</router-link>
         
-        <div class="px-2 py-1 text-xs font-bold text-gray-400 dark:text-gray-550 uppercase mt-2">Téléphonie</div>
+        <div class="px-2 py-1 text-xs font-bold text-gray-400 dark:text-gray-500 uppercase mt-2">Téléphonie</div>
         <router-link to="/products?category=smartphone" @click="$emit('close')" class="block p-2 text-sm text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-900 rounded pl-9">• Smartphones & Montres</router-link>
         
-        <div class="px-2 py-1 text-xs font-bold text-gray-400 dark:text-gray-550 uppercase mt-2">Audio, TV & Photo</div>
+        <div class="px-2 py-1 text-xs font-bold text-gray-400 dark:text-gray-500 uppercase mt-2">Audio, TV & Photo</div>
         <router-link to="/products?category=audio" @click="$emit('close')" class="block p-2 text-sm text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-900 rounded pl-9">• Casques, Enceintes & TV</router-link>
         <router-link to="/products?category=photo" @click="$emit('close')" class="block p-2 text-sm text-gray-600 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-white dark:hover:bg-gray-900 rounded pl-9">• Photo, Drones & Sécurité</router-link>
       </div>

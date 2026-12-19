@@ -1,8 +1,8 @@
 <template>
-<div class="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-y-auto max-h-[calc(100vh-120px)] custom-scrollbar">
+<div class="bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-y-auto max-h-[calc(100vh-120px)] custom-scrollbar">
     <!-- Header -->
-    <div class="px-6 py-4 border-b border-gray-50 flex items-center justify-between bg-gray-50/50">
-      <h2 class="text-lg font-bold text-gray-900 flex items-center gap-2">
+    <div class="px-6 py-4 border-b border-gray-50 dark:border-gray-800 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50">
+      <h2 class="text-lg font-bold text-gray-900 dark:text-white flex items-center gap-2">
         <i class="fas fa-filter text-blue-600 text-sm"></i>
         Filtres
       </h2>
@@ -23,7 +23,7 @@
             type="text" 
             v-model="searchQuery"
             placeholder="Rechercher..."
-            class="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
+            class="w-full pl-10 pr-4 py-2 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white rounded-xl text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none transition-all"
           />
           <i class="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm"></i>
         </div>
@@ -54,7 +54,7 @@
             </div>
             <span 
               class="ml-3 text-sm transition-colors"
-              :class="sortBy === option.value ? 'text-gray-900 font-semibold' : 'text-gray-600 group-hover:text-gray-900'"
+              :class="sortBy === option.value ? 'text-gray-900 dark:text-white font-semibold' : 'text-gray-600 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-white'"
             >
               {{ option.label }}
             </span>
@@ -82,7 +82,7 @@
             </div>
             <span 
               class="ml-3 text-sm transition-colors"
-              :class="selectedCategory === null ? 'text-gray-900 font-semibold' : 'text-gray-600 group-hover:text-gray-900'"
+              :class="selectedCategory === null ? 'text-gray-900 dark:text-white font-semibold' : 'text-gray-600 dark:text-gray-300 group-hover:text-gray-900 dark:group-hover:text-white'"
             >
               Toutes les catégories
             </span>

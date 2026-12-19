@@ -7,7 +7,7 @@
           <i class="fas fa-arrow-left text-sm"></i>
         </button>
         <div>
-          <h1 class="text-2xl font-black text-gray-900 dark:text-white">Mes Points HTF</h1>
+          <h1 class="text-2xl font-black text-gray-900 dark:text-white">Mes Points Panyem</h1>
           <p class="text-xs text-gray-500 dark:text-gray-400">Programme de fidélité</p>
         </div>
       </div>
@@ -37,7 +37,7 @@
               <div class="text-right">
                 <p class="text-xs opacity-80 uppercase tracking-widest font-bold">Solde</p>
                 <p class="text-4xl font-black">{{ loyaltyStore.account.points_balance.toLocaleString() }}</p>
-                <p class="text-xs opacity-70">points HTF</p>
+                <p class="text-xs opacity-70">points Panyem</p>
               </div>
             </div>
 
@@ -84,7 +84,7 @@
         <div class="flex bg-gray-100/80 dark:bg-gray-800/80 backdrop-blur p-1 rounded-2xl mb-6">
           <button 
             @click="activeTab = 'history'" 
-            :class="activeTab === 'history' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-450 hover:text-gray-900 dark:hover:text-white'"
+            :class="activeTab === 'history' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
             class="flex-1 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all duration-200 flex items-center justify-center gap-2"
           >
             <i class="fas fa-history"></i>
@@ -92,7 +92,7 @@
           </button>
           <button 
             @click="activeTab = 'badges'" 
-            :class="activeTab === 'badges' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-450 hover:text-gray-900 dark:hover:text-white'"
+            :class="activeTab === 'badges' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
             class="flex-1 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all duration-200 flex items-center justify-center gap-2"
           >
             <i class="fas fa-trophy"></i>
@@ -100,7 +100,7 @@
           </button>
           <button 
             @click="activeTab = 'leaderboard'" 
-            :class="activeTab === 'leaderboard' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-450 hover:text-gray-900 dark:hover:text-white'"
+            :class="activeTab === 'leaderboard' ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-white shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white'"
             class="flex-1 py-2.5 text-xs sm:text-sm font-bold rounded-xl transition-all duration-200 flex items-center justify-center gap-2"
           >
             <i class="fas fa-crown"></i>
@@ -127,7 +127,7 @@
                 <i :class="tx.points_earned > 0 ? 'fas fa-plus' : 'fas fa-minus'" class="text-xs"></i>
               </div>
               <div class="flex-1 min-w-0">
-                <p class="text-sm font-semibold text-gray-800 dark:text-gray-250 truncate">{{ tx.description || tx.reason }}</p>
+                <p class="text-sm font-semibold text-gray-800 dark:text-gray-200 truncate">{{ tx.description || tx.reason }}</p>
                 <p class="text-xs text-gray-400 dark:text-gray-500">{{ new Date(tx.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }) }}</p>
               </div>
               <div class="text-right font-black" :class="tx.points_earned > 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500 dark:text-red-400'">

@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="seller-portal-scope">
     <!-- Fixed Left Sidebar (Desktop lg+) -->
     <div class="hidden lg:block">
       <SellerSidebar :isLayout="true" />

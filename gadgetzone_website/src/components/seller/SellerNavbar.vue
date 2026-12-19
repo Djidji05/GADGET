@@ -26,7 +26,7 @@
         <!-- Messages -->
         <router-link 
           to="/seller/messages" 
-          class="w-10 h-10 rounded-xl bg-slate-50 dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 flex items-center justify-center text-slate-600 dark:text-slate-350 transition-colors relative"
+          class="w-10 h-10 rounded-xl bg-slate-50 dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors relative"
           title="Messages"
         >
           <i class="far fa-comment-dots text-sm"></i>
@@ -38,7 +38,7 @@
         <!-- Notifications -->
         <router-link 
           to="/seller/notifications" 
-          class="w-10 h-10 rounded-xl bg-slate-50 dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 flex items-center justify-center text-slate-600 dark:text-slate-350 transition-colors relative"
+          class="w-10 h-10 rounded-xl bg-slate-50 dark:bg-gray-800 hover:bg-slate-100 dark:hover:bg-gray-700 flex items-center justify-center text-slate-600 dark:text-slate-300 transition-colors relative"
           :class="{ 'ring-2 ring-red-500 bg-red-50 dark:bg-red-950/20': hasNewEvent }"
           title="Notifications"
           @click="hasNewEvent = false"
@@ -59,7 +59,7 @@
           {{ userInitials }}
         </div>
         <div class="hidden xl:block text-left">
-          <p class="text-xs font-semibold text-slate-800 dark:text-gray-250 leading-none truncate max-w-[120px]">{{ store.name || userName }}</p>
+          <p class="text-xs font-semibold text-slate-800 dark:text-gray-200 leading-none truncate max-w-[120px]">{{ store.name || userName }}</p>
           <span class="text-[10px] text-slate-400 dark:text-slate-500 font-medium leading-none">Boutique</span>
         </div>
       </div>

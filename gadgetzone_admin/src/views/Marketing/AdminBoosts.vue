@@ -18,7 +18,7 @@
           <svg class="w-4 h-4 fill-current opacity-50 shrink-0" viewBox="0 0 16 16">
             <path d="M15 7H9V1c0-.6-.4-1-1-1S7 .4 7 1v6H1c-.6 0-1 .4-1 1s.4 1 1 1h6v6c0 .6.4 1 1 1s1-.4 1-1V9h6c.6 0 1-.4 1-1s-.4-1-1-1z" />
           </svg>
-          <span class="hidden xs:block ml-2">Actualiser</span>
+          <span class="hidden sm:block ml-2">Actualiser</span>
         </button>
       </div>
     </div>
@@ -77,7 +77,7 @@
               <td class="px-2 first:pl-5 last:pr-5 py-3 whitespace-nowrap">
                 <div class="flex items-center">
                   <div class="w-10 h-10 shrink-0 mr-2 sm:mr-3">
-                    <img class="rounded-full h-10 w-10 object-cover" :src="boost.product?.image_url || '/placeholder.png'" width="40" height="40" alt="Produit" />
+                    <img class="rounded-full h-10 w-10 object-cover" :src="boost.product?.image_url || '/images/logo/logo-panyem.png'" width="40" height="40" alt="Produit" />
                   </div>
                   <div class="font-medium text-slate-800">{{ boost.product?.name || 'Inconnu' }}</div>
                 </div>

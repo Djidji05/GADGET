@@ -1,5 +1,5 @@
 <template>
-  <div class="px-2 py-4 sm:p-6 space-y-4 sm:space-y-6">
+  <div class="px-2 py-4 sm:p-6 space-y-4 sm:space-y-6 w-full max-w-full overflow-x-clip">
     <!-- En-tête de la page -->
     <div class="flex flex-row justify-between items-center gap-4">
       <div>
@@ -122,22 +122,22 @@
     <!-- Tableau des clients -->
     <div class="sm:bg-white sm:dark:bg-gray-800 sm:shadow-sm overflow-hidden sm:rounded-2xl sm:border border-transparent sm:border-gray-200 sm:dark:border-gray-800">
       <!-- Vue Desktop (Tableau) -->
-      <div class="hidden sm:block overflow-x-auto">
-        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+      <div class="hidden md:block overflow-hidden">
+        <table class="w-full table-fixed divide-y divide-gray-200 dark:divide-gray-700">
           <thead class="bg-gray-50 dark:bg-gray-900/50">
             <tr>
-              <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Client</th>
-              <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Contact</th>
-              <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Rôle</th>
-              <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Inscription</th>
-              <th scope="col" class="px-6 py-4 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Statut</th>
-              <th scope="col" class="relative px-6 py-4"><span class="sr-only">Actions</span></th>
+              <th scope="col" class="w-[30%] xl:w-[24%] px-3 lg:px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Client</th>
+              <th scope="col" class="w-[31%] xl:w-[26%] px-3 lg:px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Contact</th>
+              <th scope="col" class="w-[13%] xl:w-[12%] px-3 lg:px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Rôle</th>
+              <th scope="col" class="hidden xl:table-cell xl:w-[13%] px-3 lg:px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Inscription</th>
+              <th scope="col" class="w-[12%] xl:w-[12%] px-3 lg:px-4 py-3 text-left text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Statut</th>
+              <th scope="col" class="relative w-[14%] xl:w-[13%] px-3 lg:px-4 py-3"><span class="sr-only">Actions</span></th>
             </tr>
           </thead>
           <tbody class="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
             <!-- State components -->
             <tr v-if="loading">
-              <td colspan="5" class="px-6 py-12 text-center">
+              <td colspan="6" class="px-6 py-12 text-center">
                 <div class="inline-flex items-center gap-3">
                   <svg class="animate-spin h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                     <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
@@ -148,74 +148,74 @@
               </td>
             </tr>
             <tr v-else-if="error">
-              <td colspan="5" class="px-6 py-12 text-center"><div class="text-red-600 dark:text-red-400">{{ error }}</div></td>
+              <td colspan="6" class="px-6 py-12 text-center"><div class="text-red-600 dark:text-red-400">{{ error }}</div></td>
             </tr>
             <tr v-else v-for="(user, index) in paginatedUsers" :key="user?.id || index" class="hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors">
-              <td class="px-6 py-4 whitespace-nowrap">
-                <div class="flex items-center gap-3">
-                  <div class="flex-shrink-0 h-10 w-10 flex items-center justify-center bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-900/30 dark:to-purple-900/30 rounded-full ring-2 ring-white dark:ring-gray-800">
-                    <span class="text-indigo-700 dark:text-indigo-300 font-semibold text-sm">{{ user?.name ? user.name.charAt(0).toUpperCase() : '?' }}</span>
+              <td class="px-3 lg:px-4 py-3">
+                <div class="flex items-center gap-2 min-w-0">
+                  <div class="shrink-0 h-8 w-8 flex items-center justify-center bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-900/30 dark:to-purple-900/30 rounded-full ring-2 ring-white dark:ring-gray-800">
+                    <span class="text-indigo-700 dark:text-indigo-300 font-semibold text-xs">{{ user?.name ? user.name.charAt(0).toUpperCase() : '?' }}</span>
                   </div>
-                  <div>
-                    <div class="text-sm font-medium text-gray-900 dark:text-white">{{ user?.name || 'Nom inconnu' }}</div>
-                    <div class="text-xs text-gray-500 dark:text-gray-400">ID: {{ formatClientId(user?.id) }}</div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-sm font-medium text-gray-900 dark:text-white truncate" :title="user?.name || 'Nom inconnu'">{{ user?.name || 'Nom inconnu' }}</div>
+                    <div class="text-xs text-gray-500 dark:text-gray-400 truncate">ID: {{ formatClientId(user?.id) }}</div>
                   </div>
                 </div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <div class="text-sm text-gray-900 dark:text-white">{{ user?.email }}</div>
-                <div class="text-xs text-gray-500 dark:text-gray-400">{{ user?.phone || 'Non renseigné' }}</div>
+              <td class="px-3 lg:px-4 py-3">
+                <div class="text-sm text-gray-900 dark:text-white truncate" :title="user?.email">{{ user?.email }}</div>
+                <div class="text-xs text-gray-500 dark:text-gray-400 truncate">{{ user?.phone || 'Non renseigné' }}</div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
-                <span :class="getRoleBadgeClass(user?.role)" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
-                  <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 20 20">
+              <td class="px-3 lg:px-4 py-3">
+                <span :class="getRoleBadgeClass(user?.role)" class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold max-w-full truncate">
+                  <svg class="w-3 h-3 shrink-0" fill="currentColor" viewBox="0 0 20 20">
                     <path d="M10 9a3 3 0 100-6 3 3 0 000 6zm-7 9a7 7 0 1114 0H3z" />
                   </svg>
-                  {{ user?.role || 'Client' }}
+                  <span class="truncate">{{ user?.role || 'Client' }}</span>
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
+              <td class="hidden xl:table-cell px-3 lg:px-4 py-3 whitespace-nowrap">
                 <div class="text-sm text-gray-900 dark:text-white">{{ formatDate(user?.created_at) }}</div>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap">
+              <td class="px-3 lg:px-4 py-3">
                 <span 
                   :class="[
-                    'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold',
+                    'inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold max-w-full',
                     (user?.status === 'Inactif') 
                       ? 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300 ring-1 ring-gray-600/20'
                       : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400 ring-1 ring-emerald-600/20'
                   ]"
                 >
-                  <span :class="['w-1.5 h-1.5 rounded-full', (user?.status === 'Inactif') ? 'bg-gray-400' : 'bg-emerald-500']"></span>
-                  {{ user?.status || 'Actif' }}
+                  <span :class="['w-1.5 h-1.5 rounded-full shrink-0', (user?.status === 'Inactif') ? 'bg-gray-400' : 'bg-emerald-500']"></span>
+                  <span class="truncate">{{ user?.status || 'Actif' }}</span>
                 </span>
               </td>
-              <td class="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                <div class="flex justify-end items-center gap-2">
+              <td class="px-3 lg:px-4 py-3 text-right text-sm font-medium">
+                <div class="flex justify-end items-center gap-1">
                   <button 
                     @click="viewUser(user?.id)"
-                    class="p-2 text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-all"
+                    class="p-1 text-blue-600 hover:text-blue-900 dark:text-blue-400 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg transition-all"
                     title="Voir les détails"
                   >
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                     </svg>
                   </button>
                   <button 
                     @click="contactUser(user?.id)"
-                    class="p-2 text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-all"
+                    class="p-1 text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-900/20 rounded-lg transition-all"
                     title="Contacter"
                   >
-                    <i class="far fa-comment text-lg"></i>
+                    <i class="far fa-comment text-base"></i>
                   </button>
 
                   <button 
                     @click="deleteUser(user?.id)" 
-                    class="p-2 text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
+                    class="p-1 text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-all"
                     title="Supprimer"
                   >
-                    <svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                     </svg>
                   </button>
@@ -223,7 +223,7 @@
               </td>
             </tr>
             <tr v-if="!loading && !error && filteredUsers.length === 0">
-              <td colspan="5" class="px-6 py-12 text-center">
+              <td colspan="6" class="px-6 py-12 text-center">
                 <div class="flex flex-col items-center gap-3">
                   <svg class="w-16 h-16 text-gray-300 dark:text-gray-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
@@ -237,7 +237,7 @@
       </div>
 
       <!-- Vue Mobile (Liste de cartes) -->
-      <div class="sm:hidden divide-y divide-gray-200 dark:divide-gray-700">
+      <div class="md:hidden divide-y divide-gray-200 dark:divide-gray-700">
         <div v-if="loading" class="px-6 py-12 text-center">
           <div class="inline-flex items-center gap-3">
             <svg class="animate-spin h-6 w-6 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -259,11 +259,11 @@
               <div class="flex-shrink-0 h-8 w-8 flex items-center justify-center bg-gradient-to-br from-indigo-100 to-purple-100 dark:from-indigo-900/30 dark:to-purple-900/30 rounded-full">
                 <span class="text-indigo-700 dark:text-indigo-300 font-semibold text-xs">{{ user?.name ? user.name.charAt(0).toUpperCase() : '?' }}</span>
               </div>
-              <div class="truncate">
+              <div class="min-w-0 flex-1">
                 <div class="text-sm font-medium text-gray-900 dark:text-white truncate">{{ user?.name || 'Nom inconnu' }}</div>
-                <div class="flex items-center gap-1.5 mt-0.5">
-                   <span :class="['w-1.5 h-1.5 rounded-full', (user?.status === 'Inactif') ? 'bg-gray-400' : 'bg-emerald-500']"></span>
-                   <span class="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">{{ user?.status || 'Actif' }}</span>
+                <div class="flex items-center gap-1 mt-1">
+                   <span :class="['w-1.5 h-1.5 rounded-full shrink-0', (user?.status === 'Inactif') ? 'bg-gray-400' : 'bg-emerald-500']"></span>
+                   <span class="text-[10px] font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider truncate">{{ user?.status || 'Actif' }}</span>
                 </div>
               </div>
             </div>
@@ -299,7 +299,7 @@
             Suivant
           </button>
         </div>
-        <div class="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
+        <div class="hidden sm:flex-1 sm:flex sm:flex-wrap sm:items-center sm:justify-between gap-2">
           <div>
             <p class="text-sm text-gray-700 dark:text-gray-300">
               Affichage de <span class="font-medium">{{ (currentPage - 1) * itemsPerPage + 1 }}</span> à 
@@ -324,18 +324,25 @@
                 </svg>
               </button>
               
-              <button 
-                v-for="page in totalPages" 
-                :key="page"
-                @click="currentPage = page"
-                :class="{
-                  'bg-blue-50 dark:bg-blue-900/30 border-blue-500 text-blue-600 dark:text-blue-400 z-10': currentPage === page,
-                  'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700': currentPage !== page
-                }"
-                class="relative inline-flex items-center px-4 py-2 border text-sm font-medium"
-              >
-                {{ page }}
-              </button>
+              <template v-for="(page, idx) in visiblePages" :key="`${page}-${idx}`">
+                <span
+                  v-if="page === '...'"
+                  class="relative inline-flex items-center px-3 py-2 border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-sm font-medium text-gray-400 dark:text-gray-500 select-none"
+                >
+                  ...
+                </span>
+                <button 
+                  v-else
+                  @click="currentPage = page"
+                  :class="{
+                    'bg-blue-50 dark:bg-blue-900/30 border-blue-500 text-blue-600 dark:text-blue-400 z-10': currentPage === page,
+                    'bg-white dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700': currentPage !== page
+                  }"
+                  class="relative inline-flex items-center px-3 py-2 border text-sm font-medium"
+                >
+                  {{ page }}
+                </button>
+              </template>
               
               <button 
                 @click="currentPage++" 
@@ -420,6 +427,24 @@ const paginatedUsers = computed(() => {
 // Total pages
 const totalPages = computed(() => {
   return Math.ceil(filteredUsers.value.length / itemsPerPage);
+});
+
+const visiblePages = computed<(number | '...')[]>(() => {
+  const total = totalPages.value;
+  const current = currentPage.value;
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, i) => i + 1);
+  }
+  const pages: (number | '...')[] = [1];
+  const start = Math.max(2, current - 2);
+  const end = Math.min(total - 1, current + 2);
+  if (start > 2) pages.push('...');
+  for (let p = start; p <= end; p++) {
+    pages.push(p);
+  }
+  if (end < total - 1) pages.push('...');
+  pages.push(total);
+  return pages;
 });
 
 const activeUsers = computed(() => users.value.filter(u => u.status === 'Actif' || !u.status).length);

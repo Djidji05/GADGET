@@ -589,8 +589,8 @@ router.beforeEach(async (to, from, next) => {
 // Gestion du titre de page
 router.afterEach((to) => {
   if (to.meta.title) {
-    document.title = `${to.meta.title} - panyem Admin`
+    document.title = `${to.meta.title} - Panyem Admin`
   } else {
-    document.title = 'panyem Admin'
+    document.title = 'Panyem Admin'
   }
 })

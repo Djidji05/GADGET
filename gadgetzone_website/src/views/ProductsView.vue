@@ -7,7 +7,7 @@
       </aside>
 
       <!-- Main Content -->
-      <div class="flex-1">
+      <div class="flex-1 min-w-0">
         <!-- Products Grid -->
         <!-- Products Grid Loading State (Skeleton) -->
         <div v-if="isLoading" class="product-grid">
@@ -40,7 +40,7 @@
 
         <!-- Sentinel element for Infinite Scroll -->
         <div ref="scrollSentinel" class="h-20 flex items-center justify-center mt-6">
-          <div v-if="isLoadingMore" class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-650"></div>
+          <div v-if="isLoadingMore" class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
         </div>
       </div>
     </div>
@@ -48,7 +48,7 @@
     <!-- Bouton retour en haut flottant -->
     <button
       @click="scrollToTop"
-      class="hidden md:block fixed bottom-6 right-6 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg transition-all duration-300 z-50"
+      class="hidden lg:block fixed bottom-6 right-6 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg transition-all duration-300 z-50"
       :class="{ 'opacity-0 invisible': !showScrollTop, 'opacity-100 visible': showScrollTop }"
     >
       <i class="fas fa-arrow-up text-lg"></i>

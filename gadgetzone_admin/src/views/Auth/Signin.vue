@@ -8,7 +8,7 @@
               <img src="/images/logo/logo-panyem.png" alt="Panyem logo" width="256" height="64" fetchpriority="high" style="aspect-ratio: 256 / 64;" class="h-16 w-auto object-contain mx-auto" />
             </div>
             <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">
-              panyem admin
+              Panyem Admin
             </h1>
             <p class="text-sm text-gray-500 dark:text-gray-400 text-center">
               Connectez-vous pour gérer votre boutique

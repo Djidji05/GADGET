@@ -1,7 +1,7 @@
 <template>
-  <div class="container mx-auto px-4 pt-6 md:pt-8 pb-32 max-w-6xl">
+  <div class="container mx-auto px-4 pt-6 md:pt-8 pb-44 lg:pb-12 max-w-6xl">
     <!-- En-tête de page raffiné -->
-    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-gray-150 dark:border-gray-800">
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-gray-200 dark:border-gray-800">
       <div>
         <h1 class="text-3xl md:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
           {{ $t('cart.title') }}
@@ -134,7 +134,7 @@
                   <button
                     @click="updateQuantity(item.id, item.quantity - 1)"
                     :disabled="item.quantity <= 1"
-                    class="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 dark:text-gray-550 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-300 disabled:opacity-30 active:scale-90 transition-all"
+                    class="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 dark:text-gray-500 hover:bg-white dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-300 disabled:opacity-30 active:scale-90 transition-all"
                     :title="$t('products.decrease_qty')"
                   >
                     <i class="fas fa-minus text-[9px]"></i>
@@ -144,7 +144,7 @@
                   </span>
                   <button
                     @click="updateQuantity(item.id, item.quantity + 1)"
-                    class="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 dark:text-gray-550 hover:bg-white dark:hover:bg-gray-700 hover:text-blue-600 dark:hover:text-blue-400 active:scale-90 transition-all"
+                    class="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 dark:text-gray-500 hover:bg-white dark:hover:bg-gray-700 hover:text-blue-600 dark:hover:text-blue-400 active:scale-90 transition-all"
                     :title="$t('products.increase_qty')"
                   >
                     <i class="fas fa-plus text-[9px]"></i>
@@ -155,8 +155,41 @@
           </div>
         </transition-group>
 
+        <!-- Mobile Promo Code Input -->
+        <div class="lg:hidden mt-4 bg-white dark:bg-gray-900 rounded-2xl p-4 border border-gray-200 dark:border-gray-800 shadow-sm">
+          <label class="text-xs font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider block mb-2">
+            {{ $t('account.cart.promo_code') || 'Code Promo' }}
+          </label>
+          <div v-if="!promoInfo" class="flex gap-2">
+            <input
+              v-model="promoCode"
+              type="text"
+              :placeholder="$t('account.cart.enter_code') || 'Entrez le code'"
+              class="flex-1 px-3 py-2 text-sm border border-gray-200 dark:border-gray-700 rounded-xl bg-transparent focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 dark:text-white"
+              @keyup.enter="applyPromo"
+            />
+            <button
+              @click="applyPromo"
+              :disabled="!promoCode || isApplyingPromo"
+              class="px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-xl transition-all duration-200"
+            >
+              <i v-if="isApplyingPromo" class="fas fa-spinner animate-spin mr-1"></i>
+              {{ $t('account.cart.apply') || 'Appliquer' }}
+            </button>
+          </div>
+          <div v-else class="flex items-center justify-between bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-800/30 rounded-xl px-3 py-2.5 text-xs text-green-700 dark:text-green-300">
+            <div class="flex items-center gap-2 min-w-0">
+              <i class="fas fa-tag shrink-0 text-green-500"></i>
+              <span class="truncate">Code <strong>{{ promoInfo.code }}</strong> (-{{ formatPrice(discountAmount) }})</span>
+            </div>
+            <button @click="removePromoCode" class="text-red-500 hover:text-red-700 font-bold ml-2 shrink-0 hover:underline select-none">
+              Retirer
+            </button>
+          </div>
+        </div>
+
         <!-- Cart Summary Mobile (Floating above BottomNav) -->
-        <div class="lg:hidden fixed bottom-[65px] left-0 right-0 z-[65] bg-white/95 dark:bg-gray-950/95 backdrop-blur-md border-t border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center justify-between shadow-lg">
+        <div class="lg:hidden fixed bottom-[78px] left-0 right-0 z-[65] bg-white/95 dark:bg-gray-950/95 backdrop-blur-md border-t border-gray-200 dark:border-gray-800 px-4 py-3 flex items-center justify-between shadow-lg">
           <div class="flex flex-col justify-center">
             <div class="text-[20px] font-black text-blue-600 dark:text-blue-400 leading-none tracking-tight">
               {{ formatPrice(total) }}
@@ -251,7 +284,7 @@
           </div>
 
           <!-- Loyalty points badge (subtle gamification) -->
-          <div v-if="selectedCount > 0" class="mb-5 bg-gradient-to-r from-amber-500/8 to-yellow-500/8 dark:from-amber-950/10 dark:to-yellow-950/10 border border-amber-500/10 dark:border-amber-900/30 rounded-2xl p-4 flex items-start gap-3 select-none">
+          <div v-if="selectedCount > 0" class="mb-5 bg-gradient-to-r from-amber-500/10 to-yellow-500/10 dark:from-amber-950/10 dark:to-yellow-950/10 border border-amber-500/10 dark:border-amber-900/30 rounded-2xl p-4 flex items-start gap-3 select-none">
             <div class="w-8 h-8 rounded-full bg-amber-500/10 dark:bg-amber-900/20 flex items-center justify-center text-amber-500 shrink-0 mt-0.5">
               <i class="fas fa-coins text-sm animate-pulse"></i>
             </div>

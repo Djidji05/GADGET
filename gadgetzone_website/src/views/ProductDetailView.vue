@@ -1,5 +1,5 @@
 <template>
-  <div class="container mx-auto px-4 pt-4 pb-12">
+  <div class="container mx-auto px-4 pt-4 pb-28 lg:pb-12">
     <!-- Loading State -->
     <div v-if="isLoading" class="animate-pulse">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -17,14 +17,14 @@
     <!-- Product Content (Visible only when product is loaded) -->
     <div v-else-if="product">
       <!-- Breadcrumbs -->
-      <nav class="text-xs md:text-sm text-gray-500 dark:text-gray-400 mb-6 flex items-center gap-1.5 font-bold uppercase tracking-wider select-none">
-        <router-link to="/" class="hover:text-primary-600 transition-colors">Home</router-link>
+      <nav class="text-xs md:text-sm text-gray-500 dark:text-gray-400 mb-6 flex flex-wrap items-center gap-1.5 font-bold uppercase tracking-wider select-none">
+        <router-link to="/" class="hover:text-primary-600 transition-colors">Accueil</router-link>
         <span class="text-gray-300 dark:text-gray-700">&gt;</span>
-        <router-link to="/products" class="hover:text-primary-600 transition-colors">Shop</router-link>
+        <router-link to="/products" class="hover:text-primary-600 transition-colors">Boutique</router-link>
         <span class="text-gray-300 dark:text-gray-700">&gt;</span>
         <span class="text-gray-400 dark:text-gray-500">{{ categoryName }}</span>
         <span class="text-gray-300 dark:text-gray-700">&gt;</span>
-        <span class="text-gray-800 dark:text-gray-250 font-black truncate max-w-[200px]">{{ product.name }}</span>
+        <span class="text-gray-800 dark:text-gray-100 font-black truncate max-w-[200px]">{{ product.name }}</span>
       </nav>
 
       <!-- Main Product Info Grid (2 Columns) -->
@@ -36,7 +36,7 @@
           <div class="md:hidden relative mb-4">
             <div 
               ref="mobileScrollContainer"
-              class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar rounded-2xl bg-white dark:bg-gray-900 border border-gray-150 dark:border-gray-800 aspect-square"
+              class="flex overflow-x-auto snap-x snap-mandatory no-scrollbar rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 aspect-square"
               @scroll="handleMobileScroll"
             >
               <div 
@@ -73,7 +73,7 @@
               v-for="(img, index) in productImages" 
               :key="index"
               class="w-[60px] h-[60px] rounded-xl overflow-hidden cursor-pointer border-2 flex-shrink-0 transition-all duration-150 flex items-center justify-center bg-white dark:bg-gray-900 p-1 relative"
-              :class="currentImageIndex === index ? 'border-primary-600 ring-2 ring-primary-100 dark:ring-blue-950/40' : 'border-gray-200 dark:border-gray-800 hover:border-gray-350'"
+              :class="currentImageIndex === index ? 'border-primary-600 ring-2 ring-primary-100 dark:ring-blue-950/40' : 'border-gray-200 dark:border-gray-800 hover:border-gray-300'"
               @click="setMobileImage(index)"
             >
               <div v-if="isVideoUrl(img)" class="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800 rounded-lg">
@@ -91,7 +91,7 @@
 
           <!-- Desktop: Main Image + Thumbnails Below -->
           <div class="hidden md:block">
-            <div class="aspect-square bg-white dark:bg-gray-900 rounded-2xl overflow-hidden relative group mb-4 border border-gray-150 dark:border-gray-800 flex items-center justify-center cursor-zoom-in p-6" @click="openLightbox(currentImageIndex)">
+            <div class="aspect-square bg-white dark:bg-gray-900 rounded-2xl overflow-hidden relative group mb-4 border border-gray-200 dark:border-gray-800 flex items-center justify-center cursor-zoom-in p-6" @click="openLightbox(currentImageIndex)">
               <div v-if="isVideoUrl(selectedImage)" class="w-full h-full relative flex items-center justify-center bg-gray-50 dark:bg-gray-950 rounded-xl">
                 <div class="absolute inset-0 flex items-center justify-center">
                   <span class="w-20 h-20 rounded-full bg-primary-600 text-white flex items-center justify-center shadow-xl hover:scale-105 active:scale-95 transition-all">
@@ -134,7 +134,7 @@
                 v-for="(img, index) in productImages" 
                 :key="index"
                 class="w-[70px] h-[70px] rounded-xl overflow-hidden cursor-pointer border-2 transition-all duration-150 flex items-center justify-center bg-white dark:bg-gray-900 p-1 relative"
-                :class="currentImageIndex === index ? 'border-primary-600 ring-2 ring-primary-100 dark:ring-blue-950/40' : 'border-gray-200 dark:border-gray-800 hover:border-gray-350'"
+                :class="currentImageIndex === index ? 'border-primary-600 ring-2 ring-primary-100 dark:ring-blue-950/40' : 'border-gray-200 dark:border-gray-800 hover:border-gray-300'"
                 @click="currentImageIndex = index"
               >
                 <div v-if="isVideoUrl(img)" class="w-full h-full flex items-center justify-center bg-gray-100 dark:bg-gray-800 rounded-lg">
@@ -213,7 +213,7 @@
           </div>
 
           <!-- Estimated Delivery Date -->
-          <div class="flex items-center gap-2.5 text-sm font-bold text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border border-gray-150 dark:border-gray-800 p-3 rounded-xl mb-5 select-none">
+          <div class="flex items-center gap-2.5 text-sm font-bold text-gray-700 dark:text-gray-300 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-800 p-3 rounded-xl mb-5 select-none">
             <i class="las la-truck text-xl text-primary-600 dark:text-primary-400"></i>
             <span>Livraison estimée le : <span class="text-primary-600 dark:text-primary-400 font-extrabold">{{ formatDeliveryDate(product.stock > 0 ? (product.buyBox?.shipping_days_max || 3) : 20) }}</span></span>
           </div>
@@ -279,7 +279,7 @@
             </div>
 
             <!-- Stock status -->
-            <div class="text-[10px] text-gray-550 dark:text-gray-400 font-black uppercase tracking-wider">
+            <div class="text-[10px] text-gray-500 dark:text-gray-400 font-black uppercase tracking-wider">
               <span v-if="product.stock > 0 && product.stock <= 5" class="text-red-500 flex items-center gap-1 animate-pulse">
                 <i class="las la-exclamation-circle text-sm"></i>
                 Plus que {{ product.stock }} articles restants !
@@ -310,7 +310,7 @@
             <button
               @click="addToCart(product.buyBox)"
               :disabled="isAddingToCart || (product.buyBox && product.buyBox.stock <= 0)"
-              class="flex-1 bg-white dark:bg-gray-900 border-2 border-primary-600 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-gray-850 font-bold text-[10px] sm:text-xs uppercase tracking-wider py-3.5 px-3 sm:px-6 rounded-xl active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-1 sm:gap-2 disabled:opacity-50"
+              class="flex-1 bg-white dark:bg-gray-900 border-2 border-primary-600 text-primary-600 dark:text-primary-400 hover:bg-primary-50 dark:hover:bg-gray-800 font-bold text-[10px] sm:text-xs uppercase tracking-wider py-3.5 px-3 sm:px-6 rounded-xl active:scale-[0.99] transition-all duration-200 flex items-center justify-center gap-1 sm:gap-2 disabled:opacity-50"
             >
               <i v-if="isAddingToCart" class="las la-spinner la-spin text-sm sm:text-base"></i>
               <i v-else class="las la-shopping-cart text-sm sm:text-base"></i>
@@ -366,7 +366,7 @@
           </div>
 
           <!-- Vendor Store Location Banner Box -->
-          <div v-if="product.store || product.buyBox" class="mt-6 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-blue-50/80 dark:from-gray-900 dark:to-gray-850 border border-blue-100 dark:border-gray-800 p-4 rounded-2xl flex items-center justify-between gap-4 flex-wrap">
+          <div v-if="product.store || product.buyBox" class="mt-6 bg-gradient-to-r from-blue-50/80 via-indigo-50/50 to-blue-50/80 dark:from-gray-900 dark:to-gray-800 border border-blue-100 dark:border-gray-800 p-4 rounded-2xl flex items-center justify-between gap-4 flex-wrap">
             <div class="flex items-center gap-3">
               <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center text-lg flex-shrink-0 shadow-md">
                 <i class="fas fa-store"></i>
@@ -414,7 +414,7 @@
             <p class="font-medium text-sm leading-relaxed mb-6">{{ product.description }}</p>
             
             <!-- Features list (if available) -->
-            <div v-if="product.features && product.features.length > 0" class="bg-gray-50 dark:bg-gray-900 p-6 rounded-2xl border border-gray-150 dark:border-gray-850">
+            <div v-if="product.features && product.features.length > 0" class="bg-gray-50 dark:bg-gray-900 p-6 rounded-2xl border border-gray-200 dark:border-gray-800">
               <h4 class="text-xs font-black text-gray-900 dark:text-white mb-4 uppercase tracking-widest">{{ $t('products.features') }}</h4>
               <ul class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <li v-for="(feature, index) in product.features" :key="index" class="flex items-start text-xs text-gray-700 dark:text-gray-300 font-semibold">
@@ -426,7 +426,7 @@
           </div>
 
           <!-- Specifications (Additional Info) Tab -->
-          <div v-if="activeTab === 'specs'" class="overflow-x-auto border border-gray-150 dark:border-gray-850 rounded-xl shadow-sm max-w-full">
+          <div v-if="activeTab === 'specs'" class="overflow-x-auto border border-gray-200 dark:border-gray-800 rounded-xl shadow-sm max-w-full">
             <table class="w-full border-collapse text-xs text-left">
               <thead>
                 <tr class="bg-primary-600 text-white font-black uppercase tracking-wider text-[10px]">
@@ -434,14 +434,14 @@
                   <th class="py-3.5 px-5">Valeur / Détail</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-gray-100 dark:divide-gray-850">
+              <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
                 <tr
                   v-for="(value, key, index) in product.specifications"
                   :key="key"
                   :class="index % 2 === 0 ? 'bg-white dark:bg-gray-900/30' : 'bg-gray-50/30 dark:bg-gray-900/80'"
                 >
                   <td class="py-3.5 px-5 font-bold text-gray-900 dark:text-gray-200 w-1/3">{{ key }}</td>
-                  <td class="py-3.5 px-5 text-gray-650 dark:text-gray-400 font-medium">{{ value }}</td>
+                  <td class="py-3.5 px-5 text-gray-600 dark:text-gray-400 font-medium">{{ value }}</td>
                 </tr>
                 <tr v-if="!product.specifications || Object.keys(product.specifications).length === 0" class="bg-white dark:bg-gray-900/30">
                   <td colspan="2" class="py-6 px-5 text-center text-sm text-gray-500 dark:text-gray-400">
@@ -480,9 +480,9 @@
                 </div>
               </div>
               <div class="mb-5">
-                <textarea v-model="newReview.comment" class="w-full rounded-xl border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-850 focus:bg-white dark:focus:bg-gray-900 focus:ring-2 focus:ring-primary-500 transition-all p-4 text-xs" rows="3" :placeholder="$t('products.comment_placeholder')"></textarea>
+                <textarea v-model="newReview.comment" class="w-full rounded-xl border-gray-200 dark:border-gray-800 bg-gray-50 dark:bg-gray-800 focus:bg-white dark:focus:bg-gray-900 focus:ring-2 focus:ring-primary-500 transition-all p-4 text-xs" rows="3" :placeholder="$t('products.comment_placeholder')"></textarea>
               </div>
-              <div class="mb-6 bg-gray-50 dark:bg-gray-850 border border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-4 text-center">
+              <div class="mb-6 bg-gray-50 dark:bg-gray-800 border border-dashed border-gray-300 dark:border-gray-700 rounded-xl p-4 text-center">
                 <label class="cursor-pointer flex flex-col items-center justify-center gap-2 select-none">
                   <i class="las la-camera text-3xl text-gray-400"></i>
                   <span class="text-xs font-semibold text-gray-600 dark:text-gray-400">{{ $t('products.add_photo') }}</span>
@@ -490,7 +490,7 @@
                 </label>
                 <div v-if="uploadingReviewImage" class="text-xs text-blue-600 mt-2"><i class="las la-spinner la-spin"></i> {{ $t('products.uploading_image') }}</div>
                 <div v-if="newReviewImage" class="mt-4 relative inline-block">
-                  <img :src="newReviewImage" class="h-20 object-cover rounded-lg shadow-sm border border-gray-200 dark:border-gray-850" />
+                  <img :src="newReviewImage" class="h-20 object-cover rounded-lg shadow-sm border border-gray-200 dark:border-gray-800" />
                   <button @click="newReviewImage = ''" class="absolute -top-3 -right-3 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center hover:scale-110 shadow-lg text-xs transition-transform"><i class="las la-times"></i></button>
                 </div>
               </div>
@@ -527,16 +527,16 @@
             <!-- Reviews list -->
             <div class="space-y-4">
               <div v-if="filteredReviews.length === 0" class="text-center py-16 bg-gray-50 dark:bg-gray-900 rounded-2xl border border-dashed border-gray-300 dark:border-gray-800">
-                <div class="w-16 h-16 bg-gray-100 dark:bg-gray-850 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div class="w-16 h-16 bg-gray-100 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-4">
                    <i class="las la-comment bg-transparent text-3xl text-gray-300 dark:text-gray-600"></i>
                 </div>
-                <p class="text-gray-550 dark:text-gray-400 text-xs font-semibold">{{ $t('products.no_reviews') }}</p>
+                <p class="text-gray-500 dark:text-gray-400 text-xs font-semibold">{{ $t('products.no_reviews') }}</p>
               </div>
 
               <div 
                 v-for="review in filteredReviews" 
                 :key="review.id" 
-                class="bg-white dark:bg-gray-900 p-6 rounded-2xl border border-gray-100 dark:border-gray-850 shadow-sm"
+                class="bg-white dark:bg-gray-900 p-6 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm"
               >
                 <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
                   <div class="flex items-center">
@@ -569,7 +569,7 @@
                 </div>
 
                 <!-- Vote on review -->
-                <div class="flex items-center gap-4 mt-4 pl-[52px] text-[10px] text-gray-500 dark:text-gray-400 border-t border-gray-50 dark:border-gray-850 pt-3 select-none">
+                <div class="flex items-center gap-4 mt-4 pl-[52px] text-[10px] text-gray-500 dark:text-gray-400 border-t border-gray-50 dark:border-gray-800 pt-3 select-none">
                   <span>Cet avis vous a-t-il été utile ?</span>
                   <button 
                     @click="handleVoteReview(review.id, 'helpful')"
@@ -603,14 +603,14 @@
           <div class="flex gap-2">
             <button 
               @click="scrollRelated('left')"
-              class="p-2.5 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-850 dark:text-white transition-colors"
+              class="p-2.5 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-white transition-colors"
               aria-label="Scroll left"
             >
               <i class="fas fa-chevron-left text-xs"></i>
             </button>
             <button 
               @click="scrollRelated('right')"
-              class="p-2.5 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-850 dark:text-white transition-colors"
+              class="p-2.5 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-white transition-colors"
               aria-label="Scroll right"
             >
               <i class="fas fa-chevron-right text-xs"></i>
@@ -637,17 +637,17 @@
       <div v-if="sellerProducts.length > 0" class="mt-16">
         <div class="flex items-center justify-between mb-6">
           <div>
-            <h2 class="text-2xl font-bold text-gray-900 flex items-center gap-3">
-              <span class="w-10 h-10 rounded-full bg-blue-50 flex items-center justify-center">
-                <i class="fas fa-store text-blue-600"></i>
+            <h2 class="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-3">
+              <span class="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
+                <i class="fas fa-store text-blue-600 dark:text-blue-400"></i>
               </span>
               {{ $t('products.more_from_seller') }}
             </h2>
-            <p v-if="product?.store?.name || product?.buyBox?.store?.name" class="text-sm text-gray-400 font-medium mt-1 ml-13 pl-[52px]">
+            <p v-if="product?.store?.name || product?.buyBox?.store?.name" class="text-sm text-gray-400 font-medium mt-1 ml-12 pl-1">
               {{ $t('products.view_store') }}
               <router-link 
                 :to="{ name: 'store-view', params: { id: product?.buyBox?.storeId || product?.store?.id } }"
-                class="text-blue-600 font-bold hover:underline"
+                class="text-blue-600 dark:text-blue-400 font-bold hover:underline"
               >
                 {{ product?.buyBox?.store?.name || product?.store?.name }}
                 <i class="fas fa-arrow-right text-xs ml-1"></i>
@@ -657,14 +657,14 @@
           <div class="flex gap-2">
             <button 
               @click="scrollSellerProducts('left')"
-              class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-800 transition-colors"
+              class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 transition-colors"
               aria-label="Scroll left"
             >
               <i class="fas fa-chevron-left"></i>
             </button>
             <button 
               @click="scrollSellerProducts('right')"
-              class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 text-gray-800 transition-colors"
+              class="p-2 rounded-full bg-gray-100 hover:bg-gray-200 dark:bg-gray-800 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 transition-colors"
               aria-label="Scroll right"
             >
               <i class="fas fa-chevron-right"></i>
@@ -699,7 +699,7 @@
         @click="closeLightbox"
         class="absolute top-6 right-6 text-white bg-black/60 p-3 rounded-full hover:bg-white/20 transition-all z-[10000] shadow-lg active:scale-95"
       >
-        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-6 h-6 md:w-8 h-8">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2.5" stroke="currentColor" class="w-6 h-6 md:w-8 md:h-8">
           <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>

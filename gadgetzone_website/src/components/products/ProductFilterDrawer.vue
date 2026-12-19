@@ -1,12 +1,12 @@
 <template>
 <Transition name="slide-up">
-    <div v-if="isOpen" class="fixed inset-0 z-[110] flex flex-col bg-white">
+    <div v-if="isOpen" class="fixed inset-0 z-[110] flex flex-col bg-white dark:bg-gray-900">
       <!-- Header -->
-      <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100">
-        <h2 class="text-lg font-bold text-gray-900">{{ drawerTitle }}</h2>
+      <div class="flex items-center justify-between px-4 py-3 border-b border-gray-100 dark:border-gray-800">
+        <h2 class="text-lg font-bold text-gray-900 dark:text-white">{{ drawerTitle }}</h2>
         <button
           @click="close"
-          class="p-2 -mr-2 text-gray-400 hover:text-gray-600 rounded-full hover:bg-gray-100"
+          class="p-2 -mr-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800"
         >
           <i class="fas fa-times text-xl"></i>
         </button>
@@ -17,12 +17,12 @@
         
         <!-- Sort -->
         <section v-if="showSection('sort')">
-          <h3 v-if="activeTab === 'all'" class="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">
+          <h3 v-if="activeTab === 'all'" class="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider mb-3">
             Trier par
           </h3>
           <div class="space-y-2">
-            <label class="flex items-center justify-between p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-500 transition-colors" :class="{'ring-2 ring-blue-500 border-blue-500': localSortBy === 'price' && localSortOrder === 'asc'}">
-              <span class="text-sm font-medium text-gray-700">Prix croissant</span>
+            <label class="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:border-blue-500 transition-colors" :class="{'ring-2 ring-blue-500 border-blue-500': localSortBy === 'price' && localSortOrder === 'asc'}">
+              <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Prix croissant</span>
               <input
                 type="radio"
                 name="sort"
@@ -35,8 +35,8 @@
               </div>
             </label>
             
-            <label class="flex items-center justify-between p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-500 transition-colors" :class="{'ring-2 ring-blue-500 border-blue-500': localSortBy === 'price' && localSortOrder === 'desc'}">
-              <span class="text-sm font-medium text-gray-700">Prix décroissant</span>
+            <label class="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:border-blue-500 transition-colors" :class="{'ring-2 ring-blue-500 border-blue-500': localSortBy === 'price' && localSortOrder === 'desc'}">
+              <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Prix décroissant</span>
               <input
                 type="radio"
                 name="sort"
@@ -49,8 +49,8 @@
               </div>
             </label>
 
-            <label class="flex items-center justify-between p-3 rounded-lg border border-gray-200 cursor-pointer hover:border-blue-500 transition-colors" :class="{'ring-2 ring-blue-500 border-blue-500': localSortBy === 'name' && localSortOrder === 'asc'}">
-              <span class="text-sm font-medium text-gray-700">Nom (A-Z)</span>
+            <label class="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:border-blue-500 transition-colors" :class="{'ring-2 ring-blue-500 border-blue-500': localSortBy === 'name' && localSortOrder === 'asc'}">
+              <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Nom (A-Z)</span>
                <input
                 type="radio"
                 name="sort"
@@ -65,11 +65,11 @@
           </div>
         </section>
 
-        <hr v-if="showSection('sort') && showSection('category')" class="border-gray-100" />
+        <hr v-if="showSection('sort') && showSection('category')" class="border-gray-100 dark:border-gray-800" />
 
         <!-- Categories -->
         <section v-if="showSection('category')">
-          <h3 v-if="activeTab === 'all'" class="text-sm font-bold text-gray-900 uppercase tracking-wider mb-3">
+          <h3 v-if="activeTab === 'all'" class="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-wider mb-3">
             Catégories
           </h3>
           <div class="space-y-1">
@@ -80,9 +80,9 @@
                 type="radio" 
                 :value="null" 
                 v-model="localCategoryId"
-                class="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                class="w-5 h-5 text-blue-600 rounded border-gray-300 dark:border-gray-600 focus:ring-blue-500"
               />
-              <span class="ml-3 text-sm text-gray-700">Toutes les catégories</span>
+              <span class="ml-3 text-sm text-gray-700 dark:text-gray-200">Toutes les catégories</span>
             </label>
 
             <label 
@@ -94,9 +94,9 @@
                 type="radio" 
                 :value="category.id" 
                 v-model="localCategoryId"
-                class="w-5 h-5 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                class="w-5 h-5 text-blue-600 rounded border-gray-300 dark:border-gray-600 focus:ring-blue-500"
               />
-              <span class="ml-3 text-sm text-gray-700">{{ category.name }}</span>
+              <span class="ml-3 text-sm text-gray-700 dark:text-gray-200">{{ category.name }}</span>
             </label>
           </div>
         </section>

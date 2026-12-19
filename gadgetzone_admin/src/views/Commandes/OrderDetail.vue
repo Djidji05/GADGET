@@ -508,7 +508,7 @@ const exportToPDF = () => {
   // Header Title
   doc.setFontSize(22);
   doc.setTextColor(themeColor[0], themeColor[1], themeColor[2]);
-  doc.text('HTFASIL', 14, 22);
+  doc.text('PANYEM', 14, 22);
   
   doc.setFontSize(10);
   doc.setTextColor(100);

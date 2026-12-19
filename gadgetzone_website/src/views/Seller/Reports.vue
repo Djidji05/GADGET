@@ -106,7 +106,7 @@
             <div class="space-y-3">
                  <div v-for="sale in filteredRecentSales" :key="sale.id" class="bg-white p-4 rounded-2xl shadow-sm border border-gray-50 flex items-center gap-4 active:scale-[0.99] transition-transform">
                      <div class="w-12 h-12 rounded-xl bg-gray-50 p-1 flex-shrink-0 border border-gray-100">
-                         <img alt="" :src="sale.image || '/placeholder.png'" class="w-full h-full object-cover rounded-lg mix-blend-multiply" />
+                         <img alt="" :src="sale.image || '/placeholder-product.svg'" class="w-full h-full object-cover rounded-lg mix-blend-multiply" />
                      </div>
                      <div class="flex-1 min-w-0">
                          <h4 class="font-bold text-gray-900 text-sm truncate">{{ sale.productName }}</h4>

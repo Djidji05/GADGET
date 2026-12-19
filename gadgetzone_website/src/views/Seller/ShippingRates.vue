@@ -32,7 +32,7 @@
                 </button>
                 <div>
                     <h1 class="text-2xl font-bold text-gray-900">Tarifs et Zones de Livraison</h1>
-                    <p class="text-gray-550 text-sm mt-1">Gérez vos zones de livraison ainsi que les tarifs appliqués à vos clients.</p>
+                    <p class="text-gray-500 text-sm mt-1">Gérez vos zones de livraison ainsi que les tarifs appliqués à vos clients.</p>
                 </div>
             </div>
             <button 
@@ -52,7 +52,7 @@
                     <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-sm"><i class="fas fa-plus-circle"></i></span>
                     Ajouter une zone de livraison
                 </h3>
-                              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-end bg-gray-55/30 p-4 rounded-2xl border border-gray-150/50">
+                              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-end bg-gray-50/30 p-4 rounded-2xl border border-gray-200/50">
                     <div>
                         <label class="block text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">Ville / Zone *</label>
                         <select 

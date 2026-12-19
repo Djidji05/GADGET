@@ -95,7 +95,7 @@ export default {
         cat_super_camping: "Kaping & Deyò",
     },
     home: {
-        title: "Byenveni sou panyem",
+        title: "Byenveni sou Panyem",
         subtitle: "Dekouvri dènye pwodui teknoloji nou yo",
         newProducts: "Nouvo pwodui",
         featuredProducts: "Pwodui espesyal",
@@ -147,7 +147,7 @@ export default {
         shop: "Boutik",
         support: "Sèvis Kliyan",
         contact_us: "Kontakte nou",
-        rights: "© 2024 panyem. Tout dwa rezève.",
+        rights: "© 2026 Panyem. Tout dwa rezève.",
         privacy: "Konfidansyalite",
         terms: "Kondisyon yo",
         sitemap: "Plan sit la",

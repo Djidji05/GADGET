@@ -1,5 +1,5 @@
 <template>
-<footer class="bg-gray-900 text-gray-300 mt-auto font-sans pb-24 md:pb-0">
+<footer class="bg-gray-900 text-gray-300 mt-auto font-sans pb-28 lg:pb-0">
     <!-- Newsletter Section -->
     <div class="border-b border-gray-800 bg-gray-800/50">
       <div class="container mx-auto px-4 py-8">
@@ -20,7 +20,7 @@
                 type="email" 
                 :placeholder="$t('footer.email_placeholder')" 
                 @keyup.enter="subscribeNewsletter"
-                class="w-full bg-gray-900 border border-gray-700 text-white px-4 py-3 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
+                class="w-full bg-gray-900 border border-gray-700 text-white px-4 pr-36 py-3 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 transition-all"
               >
               <button 
                 @click="subscribeNewsletter"
@@ -177,7 +177,7 @@
               <div class="w-8 h-8 rounded bg-gray-800 flex items-center justify-center flex-shrink-0 text-blue-500">
                 <i class="fas fa-phone-alt"></i>
               </div>
-              <span class="font-semibold text-white text-sm">+509 34 56 78 90</span>
+              <span class="font-semibold text-white text-sm">+509 41 39 35 44</span>
             </li>
             <li class="flex items-center gap-3">
               <div class="w-8 h-8 rounded bg-gray-800 flex items-center justify-center flex-shrink-0 text-blue-500">

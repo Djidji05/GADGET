@@ -35,7 +35,7 @@
                 <i class="fas fa-times-circle text-red-400"></i>
               </div>
               <div class="ml-3">
-                <p class="text-sm font-medium text-red-800 dark:text-red-350">{{ errorMessage }}</p>
+                <p class="text-sm font-medium text-red-800 dark:text-red-300">{{ errorMessage }}</p>
               </div>
             </div>
           </div>

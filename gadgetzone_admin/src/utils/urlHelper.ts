@@ -1,9 +1,9 @@
 export const normalizeImageUrl = (input: string | any | null | undefined): string => {
-    if (!input) return '/placeholder-product.jpg';
+    if (!input) return '/images/logo/logo-panyem.png';
 
     const url = typeof input === 'object' ? (input.url || input.fallback || input.logoUrl || input.bannerUrl) : input;
 
-    if (!url || typeof url !== 'string') return '/placeholder-product.jpg';
+    if (!url || typeof url !== 'string') return '/images/logo/logo-panyem.png';
 
     let normalized = url.trim();
 

@@ -906,25 +906,45 @@ router.get('/customer-demographics', cacheMiddleware(5), async (req, res) => {
  */
 router.get('/security-alerts', authenticateToken, requireAdmin, async (req, res) => {
   try {
+    const whereClause = {
+      status: 'unread',
+      severity: {
+        [sequelize.Sequelize.Op.in]: ['medium', 'high', 'critical']
+      }
+    };
+
     const alerts = await SecurityLog.findAll({
-      where: {
-        status: 'unread',
-        severity: {
-          [sequelize.Sequelize.Op.in]: ['medium', 'high', 'critical']
-        }
-      },
+      where: whereClause,
       order: [['created_at', 'DESC']],
       limit: 10
     });
 
     const count = await SecurityLog.count({
-      where: { status: 'unread' }
+      where: whereClause
     });
 
     res.json({ alerts, count });
   } catch (error) {
     console.error('❌ Error fetching security alerts:', error);
     res.status(500).json({ error: 'Erreur lors de la récupération des alertes de sécurité' });
+  }
+});
+
+/**
+ * PUT /api/stats/security-alerts/resolve-all
+ * Marquer toutes les alertes non lues comme résolues
+ */
+router.put('/security-alerts/resolve-all', authenticateToken, requireAdmin, async (req, res) => {
+  try {
+    await SecurityLog.update(
+      { status: 'resolved' },
+      { where: { status: 'unread' } }
+    );
+
+    res.json({ success: true, message: 'Toutes les alertes ont été marquées comme résolues' });
+  } catch (error) {
+    console.error('❌ Error resolving all security alerts:', error);
+    res.status(500).json({ error: 'Erreur lors de la résolution des alertes de sécurité' });
   }
 });
 

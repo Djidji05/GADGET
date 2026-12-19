@@ -7,12 +7,12 @@
           <i class="las la-check text-3xl font-bold"></i>
         </div>
         <h1 class="text-xl font-black text-black dark:text-white uppercase tracking-wider mb-2">Paiement Réussi !</h1>
-        <p class="text-xs text-gray-550 dark:text-gray-400 font-medium">Merci pour votre confiance. Votre commande a été enregistrée avec succès.</p>
+        <p class="text-xs text-gray-500 dark:text-gray-400 font-medium">Merci pour votre confiance. Votre commande a été enregistrée avec succès.</p>
       </div>
 
       <!-- Information Box -->
       <div v-if="orderNumber" class="bg-[#eff6ff] dark:bg-gray-800/30 border border-primary-100 dark:border-gray-700/50 p-4 rounded-xl mb-6 text-center">
-        <span class="block text-[10px] text-gray-450 uppercase font-black tracking-widest mb-1">Numéro de commande</span>
+        <span class="block text-[10px] text-gray-400 uppercase font-black tracking-widest mb-1">Numéro de commande</span>
         <span class="text-sm font-black text-primary-600 dark:text-primary-400 tracking-wider">{{ formattedOrderNumber }}</span>
       </div>
 
@@ -28,7 +28,7 @@
 
         <router-link
           to="/products"
-          class="flex-1 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-750 text-gray-700 dark:text-gray-300 font-bold text-sm py-3.5 px-6 rounded-2xl flex items-center justify-center gap-2 active:scale-[0.99] transition-all duration-200 border border-gray-200/60 dark:border-gray-700/50"
+          class="flex-1 bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-300 font-bold text-sm py-3.5 px-6 rounded-2xl flex items-center justify-center gap-2 active:scale-[0.99] transition-all duration-200 border border-gray-200/60 dark:border-gray-700/50"
         >
           <i class="las la-shopping-bag text-lg"></i>
           <span>Continuer mes achats</span>

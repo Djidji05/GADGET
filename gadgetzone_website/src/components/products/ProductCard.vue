@@ -55,7 +55,7 @@
       <div>
         <!-- Title -->
         <h3 
-          class="font-semibold text-gray-800 dark:text-gray-250 leading-tight line-clamp-2 group-hover:text-blue-600 transition-colors"
+          class="font-semibold text-gray-800 dark:text-gray-100 leading-tight line-clamp-2 group-hover:text-blue-600 transition-colors"
           :class="viewMode === 'list' ? 'text-base md:text-xl mb-1' : 'text-sm md:text-[15px]'"
         >
           {{ product.name }}

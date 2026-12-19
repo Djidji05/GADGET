@@ -634,7 +634,7 @@ const handleSendInfo = () => {
  <td class="px-6 py-4 whitespace-nowrap">
  <div class="flex items-center">
  <div class="h-10 w-10 rounded-lg bg-gray-50 flex items-center justify-center overflow-hidden mr-3 border border-gray-100">
- <img alt="" :src="tx.image || '/placeholder.png'" class="h-full w-full object-cover" />
+ <img alt="" :src="tx.image || '/placeholder-product.svg'" class="h-full w-full object-cover" />
  </div>
  <div>
  <p class="text-sm font-bold text-gray-900 truncate max-w-[150px]">{{ tx.productName }}</p>

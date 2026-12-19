@@ -62,7 +62,7 @@
               'px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-xl transition-all shadow-sm',
               selectedStatus === status.value
                 ? 'bg-blue-600 text-white'
-                : 'bg-white dark:bg-gray-900 border border-gray-150 dark:border-gray-800 text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-850'
+                : 'bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 text-gray-600 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
             ]"
           >
             {{ status.label }}
@@ -82,10 +82,10 @@
       </div>
 
       <div class="p-6">
-        <div class="max-w-full overflow-x-auto rounded-xl border border-gray-150 dark:border-gray-800">
+        <div class="max-w-full overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
           <table class="w-full text-sm">
             <thead>
-              <tr class="bg-gray-50/80 dark:bg-gray-900/80 border-b border-gray-150 dark:border-gray-800 text-left text-gray-500 font-black uppercase text-[10px] tracking-wider">
+              <tr class="bg-gray-50/80 dark:bg-gray-900/80 border-b border-gray-200 dark:border-gray-800 text-left text-gray-500 font-black uppercase text-[10px] tracking-wider">
                 <th class="py-3.5 px-6">ID Litige</th>
                 <th class="py-3.5 px-6">Client / Acheteur</th>
                 <th class="py-3.5 px-6">Motif du litige</th>
@@ -103,7 +103,7 @@
               </tr>
               <tr v-else-if="filteredDisputes.length === 0">
                 <td colspan="7" class="py-12 text-center text-gray-500">
-                  <i class="las la-gavel text-4xl text-gray-300 dark:text-gray-650 mb-2 block"></i>
+                  <i class="las la-gavel text-4xl text-gray-300 dark:text-gray-400 mb-2 block"></i>
                   Aucun litige trouvé.
                 </td>
               </tr>
@@ -111,7 +111,7 @@
                 v-else 
                 v-for="dispute in filteredDisputes" 
                 :key="dispute.id" 
-                class="hover:bg-gray-50/50 dark:hover:bg-gray-850/50 transition-colors font-medium text-gray-700 dark:text-gray-300 cursor-pointer"
+                class="hover:bg-gray-50/50 dark:hover:bg-gray-800/50 transition-colors font-medium text-gray-700 dark:text-gray-300 cursor-pointer"
                 @click="$router.push(`/support/disputes/${dispute.id}`)"
               >
                 <td class="py-4 px-6 text-gray-400 font-bold">#{{ dispute.id }}</td>
@@ -129,8 +129,8 @@
                 <td class="py-4 px-6">
                   <span
                     :class="[
-                      'inline-flex rounded-xl px-2.5 py-1 text-[10px] font-black uppercase tracking-wider bg-opacity-10',
-                      statusClasses[dispute.status] || 'bg-gray-500 text-gray-500'
+                      'inline-flex rounded-xl px-2.5 py-1 text-[10px] font-black uppercase tracking-wider',
+                      statusClasses[dispute.status] || 'bg-gray-500/15 text-gray-600 dark:text-gray-300'
                     ]"
                   >
                     {{ formatStatus(dispute.status) }}
@@ -140,7 +140,7 @@
                   {{ formatDate(dispute.created_at) }}
                 </td>
                 <td class="py-4 px-6 text-right">
-                  <button class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors border border-blue-100 text-xs font-bold dark:bg-blue-950/20 dark:text-blue-450 dark:border-blue-900/30">
+                  <button class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-blue-50 text-blue-600 hover:bg-blue-100 rounded-lg transition-colors border border-blue-100 text-xs font-bold dark:bg-blue-950/20 dark:text-blue-400 dark:border-blue-900/30">
                     <i class="las la-eye text-sm"></i>
                     Examiner
                   </button>
@@ -177,10 +177,10 @@ const statusOptions = [
 ]
 
 const statusClasses: Record<string, string> = {
-  pending: 'bg-warning text-warning',
-  under_review: 'bg-primary text-primary',
-  resolved: 'bg-success text-success',
-  closed: 'bg-gray-500 text-gray-500'
+  pending: 'bg-warning/10 text-warning',
+  under_review: 'bg-primary/10 text-primary',
+  resolved: 'bg-success/10 text-success',
+  closed: 'bg-gray-500/15 text-gray-600 dark:text-gray-300'
 }
 
 const loadDisputes = async () => {

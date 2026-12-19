@@ -155,7 +155,7 @@
                     <div class="h-8 w-8 rounded-full bg-gray-100 dark:bg-gray-700 flex items-center justify-center text-gray-500 dark:text-gray-400 mr-2 uppercase text-xs font-bold">
                       {{ (order.user?.name || 'U').charAt(0) }}
                     </div>
-                    <span class="text-sm text-gray-900 dark:text-white">{{ order.user?.name || 'Utilisateur inconnu' }}</span>
+                    <span class="text-sm text-gray-900 dark:text-white max-w-[220px] truncate" :title="order.user?.name || 'Utilisateur inconnu'">{{ order.user?.name || 'Utilisateur inconnu' }}</span>
                   </div>
                 </td>
                 <td class="whitespace-nowrap px-6 py-4 text-sm text-gray-500 dark:text-gray-400">
@@ -458,7 +458,7 @@ const exportPDF = (period: string = 'all') => {
   // Header
   doc.setFontSize(20);
   doc.setTextColor(themeColor[0], themeColor[1], themeColor[2]);
-  doc.text('HTFASIL', 14, 20);
+  doc.text('PANYEM', 14, 20);
   
   doc.setFontSize(10);
   doc.setTextColor(100);

@@ -18,7 +18,7 @@
           <svg class="stroke-current" width="16" height="16" viewBox="0 0 20 20" fill="none">
             <path d="M17.7 8.5C17.1 5.2 14.3 2.7 11 2.7C7.7 2.7 4.9 5.2 4.3 8.5M2.3 11.5C2.9 14.8 5.7 17.3 9 17.3C12.3 17.3 15.1 14.8 15.7 11.5" stroke-width="1.5" stroke-linecap="round"/>
           </svg>
-          <span class="hidden xs:inline">Actualiser</span>
+          <span class="hidden sm:inline">Actualiser</span>
         </button>
 
         <router-link
@@ -46,27 +46,27 @@
       <table class="min-w-full">
         <thead>
           <tr class="border-t border-gray-100 dark:border-gray-800">
-            <th class="py-3 text-left">
+            <th class="py-3 px-3 sm:px-4 text-left">
               <p class="font-medium text-gray-500 text-xs uppercase tracking-wider dark:text-gray-400">
                 ID
               </p>
             </th>
-            <th class="py-3 text-left">
+            <th class="py-3 px-3 sm:px-4 text-left">
               <p class="font-medium text-gray-500 text-xs uppercase tracking-wider dark:text-gray-400">
                 Client
               </p>
             </th>
-            <th class="py-3 text-left">
+            <th class="py-3 px-3 sm:px-4 text-left">
               <p class="font-medium text-gray-500 text-xs uppercase tracking-wider dark:text-gray-400">
                 Montant
               </p>
             </th>
-            <th class="py-3 text-left">
+            <th class="py-3 px-3 sm:px-4 text-left">
               <p class="font-medium text-gray-500 text-xs uppercase tracking-wider dark:text-gray-400">
                 Date
               </p>
             </th>
-            <th class="py-3 text-left">
+            <th class="py-3 px-3 sm:px-4 text-left">
               <p class="font-medium text-gray-500 text-xs uppercase tracking-wider dark:text-gray-400">
                 Statut
               </p>
@@ -80,12 +80,12 @@
             class="border-t border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-white/[0.02] transition-colors cursor-pointer"
             @click="goToOrder(order.id)"
           >
-            <td class="py-3 whitespace-nowrap">
+            <td class="py-3 px-3 sm:px-4 whitespace-nowrap">
               <p class="font-mono text-sm font-medium text-gray-800 dark:text-white/90">
                 #{{ order.id.toString().padStart(4, '0') }}
               </p>
             </td>
-            <td class="py-3 whitespace-nowrap">
+            <td class="py-3 px-3 sm:px-4 whitespace-nowrap">
               <div>
                 <p class="font-medium text-sm text-gray-800 dark:text-white/90">
                   {{ order.user_name || 'Client inconnu' }}
@@ -95,15 +95,15 @@
                 }}</span>
               </div>
             </td>
-            <td class="py-3 whitespace-nowrap">
+            <td class="py-3 px-3 sm:px-4 whitespace-nowrap">
               <p class="text-sm font-semibold text-gray-800 dark:text-white/90">
                 {{ formatCurrency(order.total_amount) }}
               </p>
             </td>
-            <td class="py-3 whitespace-nowrap">
+            <td class="py-3 px-3 sm:px-4 whitespace-nowrap">
               <p class="text-sm text-gray-500 dark:text-gray-400">{{ formatDate(order.created_at) }}</p>
             </td>
-            <td class="py-3 whitespace-nowrap">
+            <td class="py-3 px-3 sm:px-4 whitespace-nowrap">
               <span
                 :class="{
                   'rounded-full px-3 py-1 text-xs font-semibold': true,

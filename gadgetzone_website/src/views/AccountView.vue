@@ -14,9 +14,6 @@
               class="w-full h-full object-cover"
             />
           </div>
-          <button class="absolute bottom-0 right-0 bg-blue-600 text-white rounded-full p-2 shadow-lg hover:bg-blue-700 transition-colors">
-            <i class="fas fa-camera text-xs"></i>
-          </button>
         </div>
 
         <div class="text-center md:text-left flex-1">
@@ -46,7 +43,7 @@
 
       <!-- 2. Sécurité & connexion -->
       <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
-        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-850/50 flex items-center gap-3">
+        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex items-center gap-3">
            <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center">
              <i class="fas fa-shield-alt"></i>
            </div>
@@ -77,7 +74,7 @@
 
       <!-- 3. Commandes / Activités -->
       <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
-        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-850/50 flex items-center gap-3">
+        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex items-center gap-3">
            <div class="w-8 h-8 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
              <i class="fas fa-box"></i>
            </div>
@@ -112,7 +109,7 @@
 
       <!-- 4. Paiement -->
       <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
-        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-850/50 flex items-center gap-3">
+        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex items-center gap-3">
            <div class="w-8 h-8 rounded-full bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center">
              <i class="fas fa-credit-card"></i>
            </div>
@@ -128,7 +125,7 @@
 
       <!-- 5. Adresses -->
       <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
-        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-850/50 flex items-center gap-3">
+        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex items-center gap-3">
            <div class="w-8 h-8 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center">
              <i class="fas fa-map-marker-alt"></i>
            </div>
@@ -147,7 +144,7 @@
 
        <!-- 6. Préférences -->
       <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
-        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-850/50 flex items-center gap-3">
+        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex items-center gap-3">
            <div class="w-8 h-8 rounded-full bg-purple-100 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 flex items-center justify-center">
              <i class="fas fa-cog"></i>
            </div>
@@ -167,7 +164,7 @@
 
        <!-- 7. Aide & support -->
       <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
-        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-850/50 flex items-center gap-3">
+        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex items-center gap-3">
            <div class="w-8 h-8 rounded-full bg-teal-100 dark:bg-teal-900/30 text-teal-600 dark:text-teal-400 flex items-center justify-center">
              <i class="fas fa-life-ring"></i>
            </div>
@@ -191,7 +188,7 @@
 
        <!-- 8. Informations légales -->
       <div class="bg-white dark:bg-gray-900 rounded-xl shadow-sm border border-gray-100 dark:border-gray-800 overflow-hidden">
-        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-850/50 flex items-center gap-3">
+        <div class="p-4 border-b border-gray-50 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50 flex items-center gap-3">
            <div class="w-8 h-8 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400 flex items-center justify-center">
              <i class="fas fa-file-alt"></i>
            </div>
@@ -306,7 +303,7 @@
           <p class="text-sm text-gray-600 dark:text-gray-400">{{ $t('account.notif_settings_desc') }}</p>
           
           <div class="space-y-4">
-             <div @click="notifForm.notif_email = !notifForm.notif_email" class="flex items-center justify-between p-3.5 bg-gray-50 dark:bg-gray-800 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-750 transition-colors">
+             <div @click="notifForm.notif_email = !notifForm.notif_email" class="flex items-center justify-between p-3.5 bg-gray-50 dark:bg-gray-800 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
                 <div class="flex items-center gap-3">
                    <div class="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 flex items-center justify-center">
                       <i class="far fa-envelope text-lg"></i>
@@ -319,7 +316,7 @@
                 <input type="checkbox" v-model="notifForm.notif_email" @click.stop class="w-5 h-5 rounded border-gray-300 dark:border-gray-700 bg-transparent text-blue-600 focus:ring-blue-500 cursor-pointer" />
              </div>
 
-             <div @click="notifForm.notif_push = !notifForm.notif_push" class="flex items-center justify-between p-3.5 bg-gray-50 dark:bg-gray-800 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-750 transition-colors">
+             <div @click="notifForm.notif_push = !notifForm.notif_push" class="flex items-center justify-between p-3.5 bg-gray-50 dark:bg-gray-800 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
                 <div class="flex items-center gap-3">
                    <div class="w-10 h-10 rounded-full bg-indigo-100 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                       <i class="far fa-bell text-lg"></i>
@@ -332,7 +329,7 @@
                 <input type="checkbox" v-model="notifForm.notif_push" @click.stop class="w-5 h-5 rounded border-gray-300 dark:border-gray-700 bg-transparent text-blue-600 focus:ring-blue-500 cursor-pointer" />
              </div>
 
-             <div @click="notifForm.notif_sms = !notifForm.notif_sms" class="flex items-center justify-between p-3.5 bg-gray-50 dark:bg-gray-800 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-750 transition-colors">
+             <div @click="notifForm.notif_sms = !notifForm.notif_sms" class="flex items-center justify-between p-3.5 bg-gray-50 dark:bg-gray-800 rounded-xl cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors">
                 <div class="flex items-center gap-3">
                    <div class="w-10 h-10 rounded-full bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400 flex items-center justify-center">
                       <i class="fas fa-sms text-lg"></i>
@@ -519,7 +516,7 @@
        <template #footer>
           <div class="flex justify-end">
              <button @click="showPaymentModal = false" class="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 text-sm font-bold transition-colors">
-                {{ $t('common.cancel') }}
+                Fermer
              </button>
           </div>
        </template>

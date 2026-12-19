@@ -205,11 +205,11 @@
             <div class="space-y-4">
               <div class="flex justify-between text-sm">
                 <span class="text-gray-500">Plateforme</span>
-                <span class="font-medium dark:text-gray-300">{{ healthData.health?.os.platform }} ({{ healthData.health?.os.release }})</span>
+                <span class="font-medium dark:text-gray-300">{{ healthData.health?.os?.platform || 'N/A' }} ({{ healthData.health?.os?.release || 'N/A' }})</span>
               </div>
               <div class="flex justify-between text-sm">
                 <span class="text-gray-500">Processeurs</span>
-                <span class="font-medium dark:text-gray-300">{{ healthData.health?.os.cpus }} Cores</span>
+                <span class="font-medium dark:text-gray-300">{{ healthData.health?.os?.cpus ?? 0 }} Cores</span>
               </div>
               <div class="flex justify-between text-sm">
                 <span class="text-gray-500">Uptime Serveur</span>
@@ -236,16 +236,16 @@
               <div>
                 <div class="flex justify-between text-sm mb-1">
                   <span class="text-gray-500">Utilisation Système</span>
-                  <span class="font-medium dark:text-gray-300">{{ formatBytes(healthData.health?.os.totalMem - healthData.health?.os.freeMem) }} / {{ formatBytes(healthData.health?.os.totalMem) }}</span>
+                  <span class="font-medium dark:text-gray-300">{{ formatBytes(ramUsedBytes) }} / {{ formatBytes(healthData.health?.os?.totalMem) }}</span>
                 </div>
                 <div class="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
-                  <div class="bg-green-500 h-2 rounded-full" :style="{ width: ((healthData.health?.os.totalMem - healthData.health?.os.freeMem) / healthData.health?.os.totalMem * 100) + '%' }"></div>
+                  <div class="bg-green-500 h-2 rounded-full" :style="{ width: ramUsagePercent + '%' }"></div>
                 </div>
               </div>
               <div>
                 <div class="flex justify-between text-sm mb-1">
                   <span class="text-gray-500">Processus Node (RSS)</span>
-                  <span class="font-medium dark:text-gray-300">{{ formatBytes(healthData.health?.memory.rss) }}</span>
+                  <span class="font-medium dark:text-gray-300">{{ formatBytes(healthData.health?.memory?.rss) }}</span>
                 </div>
               </div>
             </div>
@@ -270,16 +270,16 @@
                 <span class="text-gray-500">Statut</span>
                 <span class="flex items-center gap-2 font-medium text-green-600 dark:text-green-400">
                   <span class="h-2 w-2 rounded-full bg-green-500 animate-pulse"></span>
-                  {{ healthData.health?.db.status }}
+                  {{ healthData.health?.db?.status || 'Inconnu' }}
                 </span>
               </div>
               <div class="flex justify-between text-sm">
                 <span class="text-gray-500">Dialecte</span>
-                <span class="font-medium dark:text-gray-300">{{ healthData.health?.db.dialect }}</span>
+                <span class="font-medium dark:text-gray-300">{{ healthData.health?.db?.dialect || 'N/A' }}</span>
               </div>
               <div class="flex justify-between text-sm">
                 <span class="text-gray-500">Version Node</span>
-                <span class="font-medium dark:text-gray-300">{{ healthData.health?.nodeVersion }}</span>
+                <span class="font-medium dark:text-gray-300">{{ healthData.health?.nodeVersion || 'N/A' }}</span>
               </div>
             </div>
             <div v-if="healthData.dictionary?.db" class="mt-4 pt-4 border-t border-gray-100 dark:border-gray-800">
@@ -296,7 +296,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, reactive } from 'vue'
+import { ref, onMounted, reactive, computed } from 'vue'
 import { seoService, healthService } from '@/services/api'
 import { 
   SettingsIcon, 
@@ -336,6 +336,18 @@ const seoData = reactive({
 const healthData = ref<any>({
   health: null,
   alerts: []
+})
+
+const ramUsedBytes = computed(() => {
+  const osInfo = healthData.value.health?.os
+  if (!osInfo) return 0
+  return Math.max(0, (osInfo.totalMem || 0) - (osInfo.freeMem || 0))
+})
+
+const ramUsagePercent = computed(() => {
+  const total = healthData.value.health?.os?.totalMem || 0
+  if (total <= 0) return 0
+  return Math.min(100, Math.max(0, Math.round((ramUsedBytes.value / total) * 100)))
 })
 
 const fetchSEO = async () => {
@@ -401,8 +413,8 @@ const formatUptime = (seconds: number) => {
   return `${h}h ${m}m`
 }
 
-const formatBytes = (bytes: number) => {
-  if (!bytes) return '0 B'
+const formatBytes = (bytes?: number) => {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '0 B'
   const k = 1024
   const sizes = ['B', 'KB', 'MB', 'GB']
   const i = Math.floor(Math.log(bytes) / Math.log(k))

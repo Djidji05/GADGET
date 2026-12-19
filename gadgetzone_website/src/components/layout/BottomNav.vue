@@ -133,7 +133,7 @@ const isActive = (path: string) => {
   stroke-width: 2;
 }
 
-span {
+.nav-item > span {
   font-size: 0.75rem;
   font-weight: 500;
 }

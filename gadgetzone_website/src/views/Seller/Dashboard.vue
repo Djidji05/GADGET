@@ -463,7 +463,7 @@
               </div>
               
               <div v-if="lowStockProducts.length > 0" class="flex items-center gap-3 bg-slate-50 p-3 rounded-lg border border-slate-100">
-                <img alt="" :src="currentStockItem.image_url || '/placeholder.png'" class="w-10 h-10 object-cover rounded-md bg-white border border-slate-200" />
+                <img alt="" :src="currentStockItem.image_url || '/placeholder-product.svg'" class="w-10 h-10 object-cover rounded-md bg-white border border-slate-200" />
                 <div class="min-w-0 flex-1">
                   <h4 class="font-semibold text-xs text-slate-800 truncate">{{ currentStockItem.name }}</h4>
                   <p class="text-red-500 font-bold text-xs">{{ currentStockItem.stock }} unités restantes</p>
@@ -513,7 +513,7 @@
                 <td class="py-4">
                   <div class="flex items-center gap-3">
                     <div class="w-10 h-10 rounded-lg border border-slate-100 p-0.5 bg-white flex-shrink-0">
-                      <img alt="" :src="order.items[0]?.product?.image_url || '/placeholder.png'" class="w-full h-full rounded-md object-cover"/>
+                      <img alt="" :src="order.items[0]?.product?.image_url || '/placeholder-product.svg'" class="w-full h-full rounded-md object-cover"/>
                     </div>
                     <div class="min-w-0">
                       <div class="font-semibold text-slate-800 text-sm truncate max-w-[200px]">{{ order.items[0]?.product?.name }}</div>

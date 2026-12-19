@@ -39,7 +39,7 @@
           <div class="space-y-4">
             <button
               @click="toggleScanner"
-              class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-lg shadow-indigo-150 transition-all flex items-center justify-center gap-2"
+              class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-lg shadow-indigo-100 transition-all flex items-center justify-center gap-2"
             >
               <i class="fas" :class="showScanner ? 'fa-video-slash' : 'fa-camera'"></i>
               {{ showScanner ? 'Fermer la caméra' : 'Démarrer le scanner caméra' }}
@@ -108,8 +108,8 @@ const statusMessage = ref('');
 const statusType = ref<'success' | 'error' | ''>('');
 
 const statusClass = computed(() => {
-  if (statusType.value === 'success') return 'bg-green-50 text-green-700 border border-green-150';
-  if (statusType.value === 'error') return 'bg-red-50 text-red-700 border border-red-150';
+  if (statusType.value === 'success') return 'bg-green-50 text-green-700 border border-green-100';
+  if (statusType.value === 'error') return 'bg-red-50 text-red-700 border border-red-100';
   return '';
 });
 

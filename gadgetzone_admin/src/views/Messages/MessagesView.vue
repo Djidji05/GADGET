@@ -628,7 +628,7 @@ const filteredList = computed(() => {
               >
                 <div class="w-10 h-10 rounded-full bg-blue-100 dark:bg-blue-900/30 flex items-center justify-center text-blue-600 font-bold overflow-hidden">
                   <img v-if="user.logoUrl" :src="user.logoUrl" class="w-full h-full object-cover" />
-                  <span class="text-xs">{{ user.name.charAt(0).toUpperCase() }}</span>
+                  <span v-else class="text-xs">{{ user.name.charAt(0).toUpperCase() }}</span>
                 </div>
                 <div class="flex-1">
                   <h4 class="font-bold text-gray-900 dark:text-gray-100">{{ user.name }}</h4>

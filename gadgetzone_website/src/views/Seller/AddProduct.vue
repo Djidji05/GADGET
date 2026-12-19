@@ -199,7 +199,7 @@
                     </div>
 
                     <!-- Specifications Grid Section -->
-                    <div class="border-t border-gray-150 pt-5 space-y-4">
+                    <div class="border-t border-gray-200 pt-5 space-y-4">
                         <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Spécifications du produit</label>
                         
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -457,7 +457,7 @@
                 </div>
             </div>
 
-            <div v-if="error" class="bg-red-50 text-red-650 p-4 rounded-xl text-sm font-medium text-center border border-red-100">
+            <div v-if="error" class="bg-red-50 text-red-600 p-4 rounded-xl text-sm font-medium text-center border border-red-100">
                 <i class="fas fa-exclamation-circle mr-2"></i> {{ error }}
             </div>
 

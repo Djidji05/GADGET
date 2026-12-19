@@ -69,7 +69,7 @@
         <div class="mt-4 flex items-end justify-between">
           <div>
             <h4 class="text-title-md font-bold text-black dark:text-white">Node Version</h4>
-            <p class="text-sm font-medium">{{ health?.nodeVersion }}</p>
+            <p class="text-sm font-medium">{{ health?.nodeVersion || 'N/A' }}</p>
           </div>
         </div>
       </div>
@@ -123,7 +123,7 @@
           <div class="p-6 space-y-4">
             <div>
               <label class="block text-sm font-medium text-gray-500">Plateforme</label>
-              <p class="text-black dark:text-white">{{ health?.platform || 'windows' }}</p>
+              <p class="text-black dark:text-white">{{ health?.platform || 'N/A' }}</p>
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-500">Heure Serveur</label>
@@ -188,15 +188,20 @@ const endpoints = [
 ];
 
 const heapPercentage = computed(() => {
-  if (!health.value?.memory) return 0;
-  return Math.round((health.value.memory.heapUsed / health.value.memory.heapTotal) * 100);
+  if (!health.value?.memory?.heapTotal) return 0;
+  return Math.min(100, Math.max(0, Math.round((health.value.memory.heapUsed / health.value.memory.heapTotal) * 100)));
 });
 
 const refreshHealth = async () => {
   loading.value = true;
   const start = Date.now();
   try {
-    health.value = await healthService.checkHealth();
+    const stats = await healthService.getStats();
+    health.value = {
+      status: 'OK',
+      ...(stats?.health || {}),
+      platform: stats?.health?.platform || stats?.health?.os?.platform || null
+    };
     ping.value = Date.now() - start;
   } catch (error) {
     console.error('Failed to fetch health data:', error);
@@ -205,8 +210,8 @@ const refreshHealth = async () => {
   }
 };
 
-const formatBytes = (bytes: number) => {
-  if (!bytes) return '0 B';
+const formatBytes = (bytes?: number) => {
+  if (!bytes || !Number.isFinite(bytes) || bytes <= 0) return '0 B';
   const k = 1024;
   const sizes = ['B', 'KB', 'MB', 'GB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));

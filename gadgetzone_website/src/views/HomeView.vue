@@ -12,7 +12,7 @@
           <!-- Carousel Slides -->
           <div
             v-for="(banner, index) in banners"
-            :key="banner.id"
+            :key="`${banner.id}-${index}`"
             v-show="currentBannerIndex === index"
             class="absolute inset-0 transition-opacity duration-1000 flex items-start justify-center"
           >
@@ -336,7 +336,7 @@
       </div>
 
       <div v-if="productsStore.isLoading" key="new-products-skeleton" class="product-grid">
-        <div v-for="n in 8" :key="'np-skeleton-' + n" class="bg-gray-100 dark:bg-gray-850 rounded-2xl aspect-[4/5] animate-pulse"></div>
+        <div v-for="n in 8" :key="'np-skeleton-' + n" class="bg-gray-100 dark:bg-gray-800 rounded-2xl aspect-[4/5] animate-pulse"></div>
       </div>
       <div v-else key="new-products-content" class="space-y-6">
         <div class="product-grid">
@@ -371,7 +371,7 @@
   <button
     @click="scrollToTop"
     aria-label="Retour en haut de la page"
-    class="hidden md:block fixed bottom-6 right-6 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg transition-all duration-300 z-50"
+    class="hidden lg:block fixed bottom-6 right-6 bg-blue-600 hover:bg-blue-700 text-white p-3 rounded-full shadow-lg transition-all duration-300 z-50"
     :class="{ 'opacity-0 invisible': !showScrollTop, 'opacity-100 visible': showScrollTop }"
   >
     <i class="fas fa-arrow-up text-lg"></i>
@@ -467,7 +467,7 @@ const browsingHistoryCards = computed(() => {
     name: p.name,
     image: p.image || p.image_url || '/placeholder-product.svg',
     link: `/products/${p.id}`,
-    subtext: `${p.viewCount} ${p.viewCount > 1 ? t('home.views', { count: p.viewCount }) : t('home.views', { count: p.viewCount })}`
+    subtext: t('home.views', { count: p.viewCount })
   }))
 
   return [

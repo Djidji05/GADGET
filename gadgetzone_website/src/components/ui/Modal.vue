@@ -24,35 +24,35 @@
           >
             <div
               v-if="isOpen"
-              class="relative transform overflow-hidden rounded-lg bg-white shadow-xl transition-all"
+              class="relative transform overflow-hidden rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 shadow-xl transition-all"
               :class="[sizeClasses, className]"
               @click.stop
             >
               <!-- Header -->
-              <div v-if="title || showCloseButton" class="border-b border-gray-200 px-6 py-4">
+              <div v-if="title || showCloseButton" class="border-b border-gray-200 dark:border-gray-800 px-6 py-4">
                 <div class="flex items-center justify-between">
-                  <h3 v-if="title" class="text-lg font-medium text-gray-900">
+                  <h3 v-if="title" class="text-lg font-medium text-gray-900 dark:text-white">
                     {{ title }}
                   </h3>
                   <button
                     v-if="showCloseButton"
                     @click="close"
-                    class="rounded-md text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
+                    class="rounded-md text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary-500 p-1"
                   >
-                    <i class="las la-times text-xl"></i>
+                    <i class="fas fa-times text-lg"></i>
                   </button>
                 </div>
               </div>
 
               <!-- Body -->
-              <div class="px-6 py-4">
+              <div class="px-6 py-4 text-gray-700 dark:text-gray-200">
                 <slot>
-                  <div v-if="content" class="text-gray-600" v-html="sanitizeHtml(content)"></div>
+                  <div v-if="content" class="text-gray-600 dark:text-gray-300" v-html="sanitizeHtml(content)"></div>
                 </slot>
               </div>
 
               <!-- Footer -->
-              <div v-if="$slots.footer" class="border-t border-gray-200 px-6 py-4">
+              <div v-if="$slots.footer" class="border-t border-gray-200 dark:border-gray-800 px-6 py-4">
                 <slot name="footer"></slot>
               </div>
             </div>

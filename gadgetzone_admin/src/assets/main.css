@@ -6,7 +6,6 @@
 
 
 @theme {
-  --font-*: initial;
   --font-outfit: Outfit, sans-serif;
 
   --breakpoint-*: initial;
@@ -19,21 +18,20 @@
   --breakpoint-xl: 1280px;
   --breakpoint-2xl: 1536px;
 
-  /* Utilitaires de base */
-  --spacing-*: initial;
-  --spacing-0: 0px;
-  --spacing-1: 0.25rem;
-  --spacing-2: 0.5rem;
-  --spacing-3: 0.75rem;
-  --spacing-4: 1rem;
-  --spacing-5: 1.25rem;
-  --spacing-6: 1.5rem;
-  --spacing-8: 2rem;
-  --spacing-10: 2.5rem;
-  --spacing-12: 3rem;
-  --spacing-16: 4rem;
-  --spacing-20: 5rem;
-  --spacing-24: 6rem;
+  /* TailAdmin v3 compatibility tokens */
+  --color-boxdark: #1d2939;
+  --color-stroke: #e4e7ec;
+  --color-strokedark: #344054;
+  --color-form-strokedark: #344054;
+  --color-form-input: #1d2939;
+  --color-meta-2: #f2f4f7;
+  --color-meta-4: #344054;
+  --color-gray-2: #f9fafb;
+  --color-dark-900: #101828;
+  --color-primary: #465fff;
+  --color-success: #12b76a;
+  --color-warning: #f79009;
+  --color-danger: #f04438;
 
   --text-title-2xl: 72px;
   --text-title-2xl--line-height: 90px;
@@ -200,6 +198,11 @@
   button:not(:disabled),
   [role='button']:not(:disabled) {
     cursor: pointer;
+  }
+
+  html,
+  body {
+    overflow-x: clip;
   }
 
   body {

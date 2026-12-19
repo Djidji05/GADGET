@@ -42,7 +42,7 @@
             v-if="layout === 'slider'"
             key="btn-left"
             @click="scroll('left')"
-            class="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-white/90 dark:bg-gray-800/95 hover:bg-white dark:hover:bg-gray-700 text-gray-800 dark:text-gray-250 w-10 h-10 hidden md:flex items-center justify-center rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 opacity-0 group-hover:opacity-100 -left-2 md:-left-5 pointer-events-auto"
+            class="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-white/90 dark:bg-gray-800/95 hover:bg-white dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 w-10 h-10 hidden md:flex items-center justify-center rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 opacity-0 group-hover:opacity-100 -left-2 md:-left-5 pointer-events-auto"
             aria-label="Scroll left"
           >
             <i class="fas fa-chevron-left"></i>
@@ -52,7 +52,7 @@
             v-if="layout === 'slider'"
             key="btn-right"
             @click="scroll('right')"
-            class="absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-white/90 dark:bg-gray-800/95 hover:bg-white dark:hover:bg-gray-700 text-gray-800 dark:text-gray-250 w-10 h-10 hidden md:flex items-center justify-center rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 opacity-0 group-hover:opacity-100 -right-2 md:-right-5 pointer-events-auto"
+            class="absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-white/90 dark:bg-gray-800/95 hover:bg-white dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 w-10 h-10 hidden md:flex items-center justify-center rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 opacity-0 group-hover:opacity-100 -right-2 md:-right-5 pointer-events-auto"
             aria-label="Scroll right"
           >
             <i class="fas fa-chevron-right"></i>

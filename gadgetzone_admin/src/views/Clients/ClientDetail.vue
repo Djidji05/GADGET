@@ -1,5 +1,5 @@
 <template>
-  <div class="p-6 space-y-6">
+  <div class="p-4 sm:p-6 space-y-6 w-full max-w-full overflow-x-clip">
     <!-- En-tête -->
     <div class="flex items-center justify-between">
       <div class="flex items-center gap-4">
@@ -95,7 +95,7 @@
           </div>
           <div>
             <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Email</p>
-            <p class="text-base font-medium text-gray-900 dark:text-white">{{ client.email }}</p>
+            <p class="text-base font-medium text-gray-900 dark:text-white break-all">{{ client.email }}</p>
           </div>
           <div>
             <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">Téléphone</p>
@@ -129,33 +129,33 @@
           </svg>
           <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">Aucune commande</p>
         </div>
-        <div v-else class="overflow-x-auto">
-          <table class="min-w-full">
+        <div v-else class="overflow-hidden">
+          <table class="w-full table-fixed">
             <thead class="border-b border-gray-200 dark:border-gray-700">
               <tr>
-                <th class="text-left py-3 px-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">N°</th>
-                <th class="text-left py-3 px-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Date</th>
-                <th class="text-left py-3 px-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Montant</th>
-                <th class="text-left py-3 px-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Statut</th>
-                <th class="text-left py-3 px-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Actions</th>
+                <th class="text-left py-3 px-2 sm:px-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase w-[18%]">N°</th>
+                <th class="hidden sm:table-cell text-left py-3 px-2 sm:px-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase w-[22%]">Date</th>
+                <th class="text-left py-3 px-2 sm:px-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase w-[24%]">Montant</th>
+                <th class="text-left py-3 px-2 sm:px-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase w-[30%] sm:w-[20%]">Statut</th>
+                <th class="text-left py-3 px-2 sm:px-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase w-[28%] sm:w-[16%]">Actions</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
               <tr v-for="order in recentOrders" :key="order.id" class="hover:bg-gray-50 dark:hover:bg-gray-700/50">
-                <td class="py-3 px-4 text-sm font-mono">#{{ order.id.toString().padStart(4, '0') }}</td>
-                <td class="py-3 px-4 text-sm">{{ formatDate(order.created_at) }}</td>
-                <td class="py-3 px-4 text-sm font-semibold">{{ formatCurrency(order.total_amount) }}</td>
-                <td class="py-3 px-4 text-sm">
-                  <span :class="getStatusBadgeClass(order.status)" class="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
+                <td class="py-3 px-2 sm:px-4 text-sm font-mono truncate">#{{ order.id.toString().padStart(4, '0') }}</td>
+                <td class="hidden sm:table-cell py-3 px-2 sm:px-4 text-sm truncate">{{ formatDate(order.created_at) }}</td>
+                <td class="py-3 px-2 sm:px-4 text-sm font-semibold truncate">{{ formatCurrency(order.total_amount) }}</td>
+                <td class="py-3 px-2 sm:px-4 text-sm">
+                  <span :class="getStatusBadgeClass(order.status)" class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold max-w-full truncate">
                     {{ getStatusLabel(order.status) }}
                   </span>
                 </td>
-                <td class="py-3 px-4 text-sm">
+                <td class="py-3 px-2 sm:px-4 text-sm">
                   <button
                     @click="viewOrder(order.id)"
-                    class="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                    class="text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300 truncate"
                   >
-                    Voir détails
+                    Voir
                   </button>
                 </td>
               </tr>

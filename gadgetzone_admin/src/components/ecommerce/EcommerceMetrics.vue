@@ -1,8 +1,8 @@
 <template>
-  <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+  <div :class="metrics?.counts?.boostsRevenue !== undefined ? 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-6' : 'grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6'">
     <!-- Clients Card -->
     <div
-      class="group sm:rounded-2xl sm:border border-transparent sm:border-gray-200 sm:bg-white p-5 sm:dark:border-gray-800 sm:dark:bg-white/[0.03] bg-transparent dark:bg-transparent md:p-6 hover:shadow-lg transition-all duration-300 hover:border-blue-300 dark:hover:border-blue-700"
+      class="group rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6 hover:shadow-lg transition-all duration-300 hover:border-blue-300 dark:hover:border-blue-700"
     >
       <div
         class="flex items-center justify-center w-14 h-14 bg-gradient-to-br from-blue-50 to-blue-100 rounded-xl dark:from-blue-900/30 dark:to-blue-800/30 group-hover:scale-110 transition-transform duration-300"
@@ -65,7 +65,7 @@
 
     <!-- Commandes Card -->
     <div
-      class="group sm:rounded-2xl sm:border border-transparent sm:border-gray-200 sm:bg-white p-5 sm:dark:border-gray-800 sm:dark:bg-white/[0.03] bg-transparent dark:bg-transparent md:p-6 hover:shadow-lg transition-all duration-300 hover:border-purple-300 dark:hover:border-purple-700"
+      class="group rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6 hover:shadow-lg transition-all duration-300 hover:border-purple-300 dark:hover:border-purple-700"
     >
       <div
         class="flex items-center justify-center w-14 h-14 bg-gradient-to-br from-purple-50 to-purple-100 rounded-xl dark:from-purple-900/30 dark:to-purple-800/30 group-hover:scale-110 transition-transform duration-300"
@@ -128,7 +128,7 @@
 
     <!-- Revenus Card -->
     <div
-      class="group sm:rounded-2xl sm:border border-transparent sm:border-gray-200 sm:bg-white p-5 sm:dark:border-gray-800 sm:dark:bg-white/[0.03] bg-transparent dark:bg-transparent md:p-6 hover:shadow-lg transition-all duration-300 hover:border-emerald-300 dark:hover:border-emerald-700"
+      class="group rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6 hover:shadow-lg transition-all duration-300 hover:border-emerald-300 dark:hover:border-emerald-700"
     >
       <div
         class="flex items-center justify-center w-14 h-14 bg-gradient-to-br from-emerald-50 to-emerald-100 rounded-xl dark:from-emerald-900/30 dark:to-emerald-800/30 group-hover:scale-110 transition-transform duration-300"
@@ -194,7 +194,7 @@
 
     <!-- Produits Card -->
     <div
-      class="group sm:rounded-2xl sm:border border-transparent sm:border-gray-200 sm:bg-white p-5 sm:dark:border-gray-800 sm:dark:bg-white/[0.03] bg-transparent dark:bg-transparent md:p-6 hover:shadow-lg transition-all duration-300 hover:border-orange-300 dark:hover:border-orange-700"
+      class="group rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6 hover:shadow-lg transition-all duration-300 hover:border-orange-300 dark:hover:border-orange-700"
     >
       <div
         class="flex items-center justify-center w-14 h-14 bg-gradient-to-br from-orange-50 to-orange-100 rounded-xl dark:from-orange-900/30 dark:to-orange-800/30 group-hover:scale-110 transition-transform duration-300"
@@ -249,7 +249,7 @@
 
     <!-- Vendeurs Card -->
     <div
-      class="group sm:rounded-2xl sm:border border-transparent sm:border-gray-200 sm:bg-white p-5 sm:dark:border-gray-800 sm:dark:bg-white/[0.03] bg-transparent dark:bg-transparent md:p-6 hover:shadow-lg transition-all duration-300 hover:border-indigo-300 dark:hover:border-indigo-700"
+      class="group rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6 hover:shadow-lg transition-all duration-300 hover:border-indigo-300 dark:hover:border-indigo-700"
     >
       <div
         class="flex items-center justify-center w-14 h-14 bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl dark:from-indigo-900/30 dark:to-indigo-800/30 group-hover:scale-110 transition-transform duration-300"
@@ -303,7 +303,7 @@
     <!-- Revenus Boosts Card -->
     <div
       v-if="metrics?.counts?.boostsRevenue !== undefined"
-      class="group sm:rounded-2xl sm:border border-transparent sm:border-gray-200 sm:bg-white p-5 sm:dark:border-gray-800 sm:dark:bg-white/[0.03] bg-transparent dark:bg-transparent md:p-6 hover:shadow-lg transition-all duration-300 hover:border-yellow-300 dark:hover:border-yellow-700"
+      class="group rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-white/[0.03] md:p-6 hover:shadow-lg transition-all duration-300 hover:border-yellow-300 dark:hover:border-yellow-700"
     >
       <div
         class="flex items-center justify-center w-14 h-14 bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-xl dark:from-yellow-900/30 dark:to-yellow-800/30 group-hover:scale-110 transition-transform duration-300"

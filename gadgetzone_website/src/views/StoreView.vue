@@ -213,7 +213,7 @@ watch(() => route.params.id, () => {
                         </div>
 
                         <!-- Avis Clients (Orange) -->
-                        <div class="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/20 text-orange-700 dark:text-orange-450 border border-orange-100/70 dark:border-orange-900/30 text-xs font-bold shadow-sm">
+                        <div class="flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full bg-orange-50 dark:bg-orange-950/20 text-orange-700 dark:text-orange-400 border border-orange-100/70 dark:border-orange-900/30 text-xs font-bold shadow-sm">
                             <i class="fas fa-star text-[10px]"></i>
                             <span>{{ store?.averageRating || '4.8' }} ({{ store?.reviewCount || 0 }} avis)</span>
                         </div>
@@ -353,7 +353,7 @@ watch(() => route.params.id, () => {
                                         <div class="w-4 h-4 rounded-full border-2 border-gray-200 dark:border-gray-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 transition-all flex items-center justify-center">
                                             <div class="w-1.5 h-1.5 bg-white rounded-full opacity-0 peer-checked:opacity-100"></div>
                                         </div>
-                                        <span class="ml-3 text-xs font-semibold text-gray-500 dark:text-gray-450 group-hover:text-gray-900 dark:group-hover:text-white peer-checked:text-gray-900 dark:peer-checked:text-white transition-colors">{{ opt.l }}</span>
+                                        <span class="ml-3 text-xs font-semibold text-gray-500 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white peer-checked:text-gray-900 dark:peer-checked:text-white transition-colors">{{ opt.l }}</span>
                                     </label>
                                 </div>
                             </section>
@@ -367,7 +367,7 @@ watch(() => route.params.id, () => {
                                         <div class="w-4 h-4 rounded-md border-2 border-gray-200 dark:border-gray-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 transition-all flex items-center justify-center">
                                             <i class="fas fa-check text-[8px] text-white opacity-0 peer-checked:opacity-100"></i>
                                         </div>
-                                        <span class="ml-3 text-xs font-semibold text-gray-500 dark:text-gray-450 group-hover:text-gray-900 dark:group-hover:text-white peer-checked:text-gray-900 dark:peer-checked:text-white transition-colors">{{ $t('products.allCategories') }}</span>
+                                        <span class="ml-3 text-xs font-semibold text-gray-500 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white peer-checked:text-gray-900 dark:peer-checked:text-white transition-colors">{{ $t('products.allCategories') }}</span>
                                     </label>
                                     <label v-for="cat in categories" :key="cat.name" class="flex items-center group cursor-pointer justify-between">
                                         <div class="flex items-center min-w-0">
@@ -375,7 +375,7 @@ watch(() => route.params.id, () => {
                                             <div class="w-4 h-4 rounded-md border-2 border-gray-200 dark:border-gray-700 peer-checked:border-blue-600 peer-checked:bg-blue-600 transition-all flex items-center justify-center flex-shrink-0">
                                                 <i class="fas fa-check text-[8px] text-white opacity-0 peer-checked:opacity-100"></i>
                                             </div>
-                                            <span class="ml-3 text-xs font-semibold text-gray-500 dark:text-gray-450 group-hover:text-gray-900 dark:group-hover:text-white peer-checked:text-gray-900 dark:peer-checked:text-white transition-colors truncate max-w-[120px]">{{ cat.name }}</span>
+                                            <span class="ml-3 text-xs font-semibold text-gray-500 dark:text-gray-400 group-hover:text-gray-900 dark:group-hover:text-white peer-checked:text-gray-900 dark:peer-checked:text-white transition-colors truncate max-w-[120px]">{{ cat.name }}</span>
                                         </div>
                                         <span class="text-[10px] font-bold px-1.5 py-0.5 bg-gray-50 dark:bg-gray-800 text-gray-400 dark:text-gray-500 rounded-md group-hover:bg-blue-50 dark:group-hover:bg-blue-950/40 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{{ cat.count }}</span>
                                     </label>
@@ -383,12 +383,12 @@ watch(() => route.params.id, () => {
                             </section>
 
                             <!-- Promotions Toggle -->
-                            <section class="pt-6 border-t border-gray-50 dark:border-gray-850">
+                            <section class="pt-6 border-t border-gray-50 dark:border-gray-800">
                                 <label class="flex items-center justify-between cursor-pointer group">
                                     <span class="text-xs font-bold text-gray-700 dark:text-gray-300">{{ $t('store.promo_only') }}</span>
                                     <div class="relative inline-block w-10 h-6 align-middle select-none">
                                         <input type="checkbox" v-model="showOnlyPromos" class="sr-only peer" />
-                                        <div class="w-10 h-6 bg-gray-200 dark:bg-gray-850 rounded-full peer-checked:bg-blue-600 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-gray-200 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
+                                        <div class="w-10 h-6 bg-gray-200 dark:bg-gray-800 rounded-full peer-checked:bg-blue-600 transition-colors after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white dark:after:bg-gray-200 after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:after:translate-x-full"></div>
                                     </div>
                                 </label>
                             </section>
@@ -412,7 +412,7 @@ watch(() => route.params.id, () => {
                         </button>
                     </div>
 
-                    <div v-else-if="products.length === 0" class="bg-white dark:bg-gray-900 p-20 rounded-3xl border border-dashed border-gray-200 dark:border-gray-850 text-center shadow-sm">
+                    <div v-else-if="products.length === 0" class="bg-white dark:bg-gray-900 p-20 rounded-3xl border border-dashed border-gray-200 dark:border-gray-800 text-center shadow-sm">
                         <div class="w-24 h-24 bg-gray-50 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-6">
                             <i class="fas fa-box-open text-gray-200 dark:text-gray-700 text-4xl"></i>
                         </div>
@@ -435,7 +435,7 @@ watch(() => route.params.id, () => {
                         
                         <!-- Empty results -->
                         <div v-if="filteredProducts.length === 0" class="bg-white dark:bg-gray-900 py-20 px-6 rounded-3xl text-center border border-gray-100 dark:border-gray-800">
-                            <div class="w-20 h-20 bg-gray-50 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-6 text-gray-200 dark:text-gray-750">
+                            <div class="w-20 h-20 bg-gray-50 dark:bg-gray-800 rounded-full flex items-center justify-center mx-auto mb-6 text-gray-200 dark:text-gray-700">
                                 <i class="fas fa-search text-3xl"></i>
                             </div>
                             <h3 class="text-lg font-bold text-gray-900 dark:text-white">Aucun résultat trouvé</h3>

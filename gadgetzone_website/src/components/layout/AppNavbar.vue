@@ -85,7 +85,7 @@
               <!-- Main Filter Button -->
               <button 
                 @click="openFilterDrawer('all')"
-                class="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 rounded-lg text-xs font-medium text-gray-700 whitespace-nowrap active:bg-gray-200"
+                class="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-200 whitespace-nowrap active:bg-gray-200 dark:active:bg-gray-700"
               >
                 <i class="fas fa-sliders-h"></i>
                 {{ $t('products.filter') || 'Filtrer' }}
@@ -94,7 +94,7 @@
               <!-- Brand -->
               <button 
                 @click="openFilterDrawer('brand')"
-                class="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-medium text-gray-700 whitespace-nowrap active:bg-gray-50"
+                class="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-200 whitespace-nowrap active:bg-gray-50 dark:active:bg-gray-700"
               >
                 {{ $t('products.brand') || 'Marque' }}
                 <i class="fas fa-chevron-down text-[10px] text-gray-400"></i>
@@ -103,7 +103,7 @@
               <!-- Price -->
               <button 
                 @click="openFilterDrawer('price')"
-                class="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-medium text-gray-700 whitespace-nowrap active:bg-gray-50"
+                class="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-200 whitespace-nowrap active:bg-gray-50 dark:active:bg-gray-700"
               >
                 {{ $t('products.price') || 'Prix' }}
                 <i class="fas fa-chevron-down text-[10px] text-gray-400"></i>
@@ -112,7 +112,7 @@
                <!-- Category -->
               <button 
                 @click="openFilterDrawer('category')"
-                class="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-medium text-gray-700 whitespace-nowrap active:bg-gray-50"
+                class="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-200 whitespace-nowrap active:bg-gray-50 dark:active:bg-gray-700"
               >
                 {{ $t('products.category') || 'Catégorie' }}
                 <i class="fas fa-chevron-down text-[10px] text-gray-400"></i>
@@ -121,7 +121,7 @@
               <!-- Sort -->
               <button 
                 @click="openFilterDrawer('sort')"
-                class="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-gray-200 rounded-lg text-xs font-medium text-gray-700 whitespace-nowrap active:bg-gray-50"
+                class="flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg text-xs font-medium text-gray-700 dark:text-gray-200 whitespace-nowrap active:bg-gray-50 dark:active:bg-gray-700"
               >
                 {{ $t('products.sort') || 'Trier' }}
                 <i class="fas fa-chevron-down text-[10px] text-gray-400"></i>
@@ -244,7 +244,7 @@
         <!-- Search & Categories Container (Guest) -->
         <div v-if="!isProductPage && !route.meta.hideNavSearch" class="relative bg-white dark:bg-gray-950 pb-1">
           <!-- Search bar mobile -->
-          <div class="mobile-search-bar border-b border-gray-150 dark:border-gray-800">
+          <div class="mobile-search-bar border-b border-gray-200 dark:border-gray-800">
             <div class="relative flex-1">
               <input
                 type="search"
@@ -307,7 +307,7 @@
         <div class="flex items-center space-x-3">
           <router-link to="/contact" class="hover:underline cursor-pointer text-xs">{{ $t('nav.help') }}</router-link>
           <router-link to="/promotions" class="hover:underline cursor-pointer text-xs">{{ $t('nav.offers') }}</router-link>
-          <router-link v-if="!isSeller" to="/become-seller" class="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center space-x-1">
+          <router-link v-if="!isSeller" to="/become-seller" class="text-xs font-semibold text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 flex items-center space-x-1">
             <i class="fas fa-store text-xs"></i>
             <span>{{ $t('nav.sell') }}</span>
           </router-link>
@@ -321,7 +321,7 @@
 
     <!-- Main Bar -->
     <div
-      class="bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-250 border-b border-gray-200 dark:border-gray-800 py-2 transition-all duration-300 ease-in-out relative z-50"
+      class="bg-white dark:bg-gray-950 text-gray-700 dark:text-gray-200 border-b border-gray-200 dark:border-gray-800 py-2 transition-all duration-300 ease-in-out relative z-50"
       :class="{
         'transform -translate-y-full opacity-0': !props.transparent,
         'transform translate-y-0 opacity-100': props.transparent,
@@ -376,7 +376,7 @@
             class="flex items-center gap-1.5 border border-gray-300 dark:border-gray-800 rounded-full px-2.5 py-1 text-xs cursor-pointer hover:border-blue-500 hover:bg-gray-50 dark:hover:bg-gray-900 transition-all bg-white dark:bg-gray-900 shadow-sm text-gray-700 dark:text-gray-300"
           >
             <img :src="currentLanguage.flag" :alt="currentLanguage.name" class="w-4 h-4 rounded-full object-cover" />
-            <span class="font-bold text-gray-700">{{ currentLanguage.name }}</span>
+            <span class="font-bold text-gray-700 dark:text-gray-200">{{ currentLanguage.name }}</span>
             <i class="fas fa-chevron-down text-[10px] text-gray-400"></i>
           </button>
 
@@ -501,7 +501,7 @@
           <router-link
             v-if="authStore.isAuthenticated"
             to="/notifications"
-            class="flex items-center cursor-pointer text-gray-750 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors relative px-2"
+            class="flex items-center cursor-pointer text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors relative px-2"
             title="Notifications"
           >
             <i class="fas fa-bell text-2xl"></i>
@@ -516,7 +516,7 @@
           <!-- Cart -->
           <router-link
             to="/cart"
-            class="flex items-center cursor-pointer text-gray-750 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors relative"
+            class="flex items-center cursor-pointer text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition-colors relative"
             :class="{ 'cart-animate': uiStore.isCartAnimating }"
           >
             <i class="fas fa-shopping-cart text-2xl"></i>
@@ -547,7 +547,7 @@
             </router-link>
             <router-link
               to="/register"
-              class="bg-white border border-blue-400 text-blue-400 hover:bg-blue-50 px-4 py-2 rounded text-sm font-semibold transition-colors inline-block"
+              class="bg-white dark:bg-gray-800 border border-blue-400 dark:border-blue-500 text-blue-500 dark:text-blue-300 hover:bg-blue-50 dark:hover:bg-gray-700 px-4 py-2 rounded text-sm font-semibold transition-colors inline-block"
             >
               {{ $t('nav.register') }}
             </router-link>
@@ -559,7 +559,7 @@
     <!-- Categories Menu -->
     <div
       v-if="!isMobileOrTablet && !route.meta.hideNavSearch"
-      class="bg-gray-100 dark:bg-gray-950 border-b border-gray-200 dark:border-gray-850 py-2 shadow-sm dark:shadow-gray-900/20"
+      class="bg-gray-100 dark:bg-gray-950 border-b border-gray-200 dark:border-gray-800 py-2 shadow-sm dark:shadow-gray-900/20"
       :class="{
         'fixed top-0 left-0 right-0 z-40 shadow-lg dark:shadow-gray-950 bg-opacity-95 backdrop-blur-sm':
           !props.transparent,
@@ -574,7 +574,7 @@
               to="/products"
               class="flex items-center space-x-2 cursor-pointer hover:text-blue-600 transition-colors py-1"
             >
-              <i class="fas fa-th-large text-gray-600"></i>
+              <i class="fas fa-th-large text-gray-600 dark:text-gray-400"></i>
               <span>{{ $t('nav.cat_all') }}</span>
               <span class="bg-green-500 text-white text-xs px-2 py-1 rounded-full">Promo</span>
             </router-link>
@@ -897,7 +897,7 @@
         
         <!-- Drawer Footer (Socials or Info) -->
         <div class="p-6 border-t border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900 text-center text-xs text-gray-400 dark:text-gray-500">
-          <p>© 2024 Panyem. Tous droits réservés.</p>
+          <p>© {{ new Date().getFullYear() }} Panyem. Tous droits réservés.</p>
         </div>
       </div>
     </Transition>

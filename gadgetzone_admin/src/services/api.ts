@@ -567,6 +567,16 @@ export const statsService = {
     }
   },
 
+  resolveAllSecurityAlerts: async () => {
+    try {
+      const response = await api.put('/stats/security-alerts/resolve-all');
+      return response.data;
+    } catch (error) {
+      console.error('⚠️ Resolve all security alerts failed:', error);
+      throw error;
+    }
+  },
+
   getRevenueEvolution: async (type: string) => {
     try {
       const response = await api.get('/stats/revenue-evolution', { params: { type } });

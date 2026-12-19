@@ -204,8 +204,8 @@
                         <span class="text-blue-600 dark:text-blue-300 font-medium">{{ produit.name.charAt(0) }}</span>
                       </div>
                     </div>
-                    <div class="ml-4">
-                      <div class="text-sm font-medium text-gray-900 dark:text-white">{{ produit.name }}</div>
+                    <div class="ml-4 min-w-0">
+                      <div class="text-sm font-medium text-gray-900 dark:text-white max-w-[220px] truncate" :title="produit.name">{{ produit.name }}</div>
                       <div class="text-sm text-gray-500 dark:text-gray-400">#PROD-00{{ produit.id }}</div>
                     </div>
                   </div>

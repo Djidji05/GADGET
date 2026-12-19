@@ -57,6 +57,9 @@ export const getSystemHealth = async (req, res) => {
 
         const systemInfo = {
             ...health,
+            memory: process.memoryUsage(),
+            nodeVersion: process.version,
+            platform: os.platform(),
             os: {
                 platform: os.platform(),
                 release: os.release(),
