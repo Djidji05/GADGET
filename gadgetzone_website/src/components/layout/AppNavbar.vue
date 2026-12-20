@@ -29,7 +29,7 @@
       key="mobile-header"
       class="mobile-header fixed top-0 left-0 right-0 z-[100] w-full bg-white/95 dark:bg-gray-950/95 backdrop-blur-md shadow-sm dark:shadow-gray-900/50 transition-transform duration-300 ease-out will-change-transform"
       :class="[
-        isScrollingUp || currentScrollY <= 50 ? 'translate-y-0' : '-translate-y-full pointer-events-none'
+        isScrollingUp || currentScrollY <= Math.max(mobileHeaderHeight, 50) ? 'translate-y-0' : '-translate-y-full pointer-events-none'
       ]"
     >
       <!-- Unauth Banner Removed -->

@@ -81,19 +81,19 @@
             </div>
           </div>
 
-          <!-- Carousel Indicators -->
-          <div class="absolute bottom-4 md:bottom-8 lg:bottom-56 left-1/2 transform -translate-x-1/2 flex space-x-1 z-20">
+          <!-- Carousel Indicators (toujours 2 points max quel que soit le nombre de bannières) -->
+          <div v-if="banners.length > 1" class="absolute bottom-1.5 md:bottom-6 lg:bottom-56 left-1/2 transform -translate-x-1/2 flex items-center gap-1 z-20">
             <button
-              v-for="(banner, index) in banners"
-              :key="index"
-              @click="goToBanner(index)"
-              :aria-label="'Bannière ' + (index + 1)"
-              class="p-2.5 min-w-[44px] min-h-[44px] flex items-center justify-center focus:outline-none"
+              v-for="dotIdx in 2"
+              :key="dotIdx"
+              @click="goToBanner(dotIdx === 1 ? (currentBannerIndex - 1 + banners.length) % banners.length : (currentBannerIndex + 1) % banners.length)"
+              :aria-label="dotIdx === 1 ? 'Bannière précédente' : 'Bannière suivante'"
+              class="p-1.5 flex items-center justify-center focus:outline-none"
             >
               <span
                 :class="[
                   'h-2 rounded-full transition-all shadow-sm block',
-                  currentBannerIndex === index
+                  currentBannerIndex % 2 === dotIdx - 1
                     ? 'bg-white w-6 md:w-8'
                     : 'bg-white/50 hover:bg-white/80 w-2'
                 ]"
@@ -108,48 +108,6 @@
     <div v-if="personalizationStore.isLoading || mainDiscoveryCards.length > 0" class="relative z-20 mt-4 md:mt-6 max-w-7xl mx-auto px-4" :class="banners.length > 0 ? 'lg:-mt-48 xl:-mt-52' : ''">
       <DiscoverySlider :cards="mainDiscoveryCards as any" :cards-per-view="4" :is-loading="personalizationStore.isLoading" />
     </div>
-
-    <!-- Commercial Trust & Services Bar (PC Desktop ONLY) -->
-    <section class="hidden lg:block max-w-7xl mx-auto px-4 my-8">
-      <div class="grid grid-cols-2 md:grid-cols-4 gap-4 bg-white dark:bg-gray-900 rounded-3xl p-4 md:p-6 shadow-md border border-gray-100 dark:border-gray-800">
-        <div class="flex items-center gap-3.5 p-2">
-          <div class="w-11 h-11 md:w-12 md:h-12 rounded-2xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center text-lg md:text-xl flex-shrink-0">
-            <i class="fas fa-shipping-fast"></i>
-          </div>
-          <div>
-            <h4 class="font-bold text-xs md:text-sm text-gray-900 dark:text-white">Livraison Express</h4>
-            <p class="text-[10px] md:text-xs text-gray-500 dark:text-gray-400">Expédition rapide 24h-48h</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-3.5 p-2">
-          <div class="w-11 h-11 md:w-12 md:h-12 rounded-2xl bg-green-50 dark:bg-green-950/40 text-green-600 dark:text-green-400 flex items-center justify-center text-lg md:text-xl flex-shrink-0">
-            <i class="fas fa-shield-alt"></i>
-          </div>
-          <div>
-            <h4 class="font-bold text-xs md:text-sm text-gray-900 dark:text-white">Produits Certifiés</h4>
-            <p class="text-[10px] md:text-xs text-gray-500 dark:text-gray-400">100% Vérifiés & Garantis</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-3.5 p-2">
-          <div class="w-11 h-11 md:w-12 md:h-12 rounded-2xl bg-purple-50 dark:bg-purple-950/40 text-purple-600 dark:text-purple-400 flex items-center justify-center text-lg md:text-xl flex-shrink-0">
-            <i class="fas fa-lock"></i>
-          </div>
-          <div>
-            <h4 class="font-bold text-xs md:text-sm text-gray-900 dark:text-white">Paiement Sécurisé</h4>
-            <p class="text-[10px] md:text-xs text-gray-500 dark:text-gray-400">MonCash, QR, Carte bancaire</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-3.5 p-2">
-          <div class="w-11 h-11 md:w-12 md:h-12 rounded-2xl bg-orange-50 dark:bg-orange-950/40 text-orange-600 dark:text-orange-400 flex items-center justify-center text-lg md:text-xl flex-shrink-0">
-            <i class="fas fa-headset"></i>
-          </div>
-          <div>
-            <h4 class="font-bold text-xs md:text-sm text-gray-900 dark:text-white">Support Local 24/7</h4>
-            <p class="text-[10px] md:text-xs text-gray-500 dark:text-gray-400">Assistance rapide à votre service</p>
-          </div>
-        </div>
-      </div>
-    </section>
 
     <!-- Flash Sales Section -->
     <FlashSalesSection />
