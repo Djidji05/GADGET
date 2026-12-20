@@ -303,8 +303,8 @@
           <div>
             <p class="text-sm text-gray-700 dark:text-gray-300">
               Affichage de <span class="font-medium">{{ (currentPage - 1) * itemsPerPage + 1 }}</span> à 
-              <span class="font-medium">{{ Math.min(currentPage * itemsPerPage, filteredUsers.length) }}</span> sur 
-              <span class="font-medium">{{ filteredUsers.length }}</span> clients
+              <span class="font-medium">{{ Math.min(currentPage * itemsPerPage, totalClients) }}</span> sur 
+              <span class="font-medium">{{ totalClients }}</span> clients
             </p>
           </div>
           <div>
@@ -380,16 +380,25 @@ const loading = ref(false);
 const error = ref('');
 const searchQuery = ref('');
 
-// Pagination
+// Pagination serveur
 const currentPage = ref(1);
 const itemsPerPage = 10;
+const totalClients = ref(0);
+const serverTotalPages = ref(1);
+let searchDebounce: ReturnType<typeof setTimeout> | null = null;
 
 const loadUsers = async () => {
   try {
     loading.value = true;
     error.value = '';
-    const data = await userService.getAll();
-    users.value = data;
+    const res = await userService.getPaginated({
+      page: currentPage.value,
+      limit: itemsPerPage,
+      search: searchQuery.value.trim() || undefined
+    });
+    users.value = res.clients;
+    totalClients.value = res.pagination?.total ?? res.clients.length;
+    serverTotalPages.value = Math.max(1, res.pagination?.totalPages ?? 1);
   } catch (err: any) {
     error.value = err.message || 'Erreur lors du chargement des clients. Vérifiez que le serveur backend est démarré.';
     users.value = [];
@@ -402,32 +411,26 @@ onMounted(() => {
   loadUsers();
 });
 
-// Reset pagination when searching
+watch(currentPage, () => {
+  loadUsers();
+});
+
 watch(searchQuery, () => {
-  currentPage.value = 1;
+  if (searchDebounce) clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(() => {
+    if (currentPage.value !== 1) {
+      currentPage.value = 1;
+    } else {
+      loadUsers();
+    }
+  }, 250);
 });
 
-const filteredUsers = computed(() => {
-  if (!searchQuery.value) return users.value;
-  const query = searchQuery.value.toLowerCase();
-  return users.value.filter(user => 
-    user.name?.toLowerCase().includes(query) ||
-    user.email?.toLowerCase().includes(query) ||
-    (user.phone && user.phone.includes(query))
-  );
-});
+const filteredUsers = computed(() => users.value);
 
-// Users paginés
-const paginatedUsers = computed(() => {
-  const start = (currentPage.value - 1) * itemsPerPage;
-  const end = start + itemsPerPage;
-  return filteredUsers.value.slice(start, end);
-});
+const paginatedUsers = computed(() => users.value);
 
-// Total pages
-const totalPages = computed(() => {
-  return Math.ceil(filteredUsers.value.length / itemsPerPage);
-});
+const totalPages = computed(() => serverTotalPages.value);
 
 const visiblePages = computed<(number | '...')[]>(() => {
   const total = totalPages.value;

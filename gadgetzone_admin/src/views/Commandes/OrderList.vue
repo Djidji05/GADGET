@@ -246,8 +246,8 @@
           <div class="hidden sm:flex-1 sm:flex sm:items-center sm:justify-between">
             <div class="text-sm text-gray-700 dark:text-gray-300">
               Affichage de <span class="font-medium text-gray-900 dark:text-white">{{ (currentPage - 1) * itemsPerPage + 1 }}</span> à 
-              <span class="font-medium text-gray-900 dark:text-white">{{ Math.min(currentPage * itemsPerPage, filteredOrders.length) }}</span> sur 
-              <span class="font-medium text-gray-900 dark:text-white">{{ filteredOrders.length }}</span> commandes
+              <span class="font-medium text-gray-900 dark:text-white">{{ Math.min(currentPage * itemsPerPage, totalOrdersCount) }}</span> sur 
+              <span class="font-medium text-gray-900 dark:text-white">{{ totalOrdersCount }}</span> commandes
             </div>
             <nav class="relative z-0 inline-flex rounded-lg shadow-sm -space-x-px" aria-label="Pagination">
               <button 
@@ -294,7 +294,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, computed } from 'vue'
+import { ref, onMounted, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { orderService } from '@/services/api'
@@ -321,34 +321,15 @@ const exportPeriods = {
 
 const currentPage = ref(1)
 const itemsPerPage = 10
+const totalOrdersCount = ref(0)
+const serverTotalPages = ref(1)
+let searchDebounce: ReturnType<typeof setTimeout> | null = null
 
-// Filter orders
-const filteredOrders = computed(() => {
-  let filtered = orders.value
-  
-  if (statusFilter.value) {
-    filtered = filtered.filter(order => order.status === statusFilter.value)
-  }
-  
-  if (searchQuery.value) {
-    const query = searchQuery.value.toLowerCase()
-    filtered = filtered.filter(order =>
-      order.id.toString().includes(query) ||
-      (order.user?.name && order.user.name.toLowerCase().includes(query))
-    )
-  }
-  
-  return filtered
-})
+const filteredOrders = computed(() => orders.value)
 
-// Pagination
-const paginatedOrders = computed(() => {
-  const start = (currentPage.value - 1) * itemsPerPage
-  const end = start + itemsPerPage
-  return filteredOrders.value.slice(start, end)
-})
+const paginatedOrders = computed(() => orders.value)
 
-const totalPages = computed(() => Math.ceil(filteredOrders.value.length / itemsPerPage))
+const totalPages = computed(() => serverTotalPages.value)
 
 // Smart pagination display (show start, end, and around current)
 const shouldShowPage = (page: number) => {
@@ -408,18 +389,28 @@ const getStatusText = (status: any) => {
   return texts[status] || status
 }
 
-// API
+// API (pagination serveur)
 const fetchOrders = async () => {
   try {
     isLoading.value = true
-    const response = await orderService.getOrders()
-    // Handle specific response structure
+    const response = await orderService.getOrders({
+      page: currentPage.value,
+      limit: itemsPerPage,
+      status: statusFilter.value || undefined,
+      search: searchQuery.value.trim() || undefined
+    })
     if (response && response.orders) {
         orders.value = response.orders
+        totalOrdersCount.value = response.pagination?.total ?? response.orders.length
+        serverTotalPages.value = Math.max(1, response.pagination?.totalPages ?? 1)
     } else if (Array.isArray(response)) {
         orders.value = response
+        totalOrdersCount.value = response.length
+        serverTotalPages.value = 1
     } else {
         orders.value = []
+        totalOrdersCount.value = 0
+        serverTotalPages.value = 1
         console.warn('Structure de réponse commandes inattendue:', response)
     }
   } catch (error) {
@@ -428,6 +419,29 @@ const fetchOrders = async () => {
     isLoading.value = false
   }
 }
+
+watch(currentPage, () => {
+  fetchOrders()
+})
+
+watch(statusFilter, () => {
+  if (currentPage.value !== 1) {
+    currentPage.value = 1
+  } else {
+    fetchOrders()
+  }
+})
+
+watch(searchQuery, () => {
+  if (searchDebounce) clearTimeout(searchDebounce)
+  searchDebounce = setTimeout(() => {
+    if (currentPage.value !== 1) {
+      currentPage.value = 1
+    } else {
+      fetchOrders()
+    }
+  }, 250)
+})
 
 const viewOrder = (id: any) => {
   router.push(`/commandes/${id}`)
@@ -443,9 +457,20 @@ const exportPDF = async (period: string = 'all') => {
   const doc = new jsPDF();
   const themeColor: [number, number, number] = [37, 99, 235]; // Blue-600
   
-  // Filtrage par période
+  // Filtrage par période (charge les données complètes pour l'export uniquement au clic)
   const now = new Date();
   let filteredForExport = filteredOrders.value;
+  try {
+    const exportRes = await orderService.getOrders({
+      page: 1,
+      limit: 1000,
+      status: statusFilter.value || undefined,
+      search: searchQuery.value.trim() || undefined
+    });
+    if (exportRes?.orders?.length) {
+      filteredForExport = exportRes.orders;
+    }
+  } catch {}
 
   if (period !== 'all') {
     const startDate = new Date();

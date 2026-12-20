@@ -5,7 +5,7 @@ import { getCache, setCache, delCache, delCacheByPattern } from '../config/redis
 import { clearCache } from '../middleware/cacheMiddleware.js';
 import searchService from './SearchService.js';
 import OfferRepository from '../repositories/OfferRepository.js';
-import { Product, Offer, Store, User } from '../models/index.js';
+import { Product, Offer, Store, User, Category } from '../models/index.js';
 import LocalFileService from './LocalFileService.js';
 import { slugify } from '../utils/slugify.js';
 
@@ -85,33 +85,61 @@ export default class ProductService extends BaseService {
             }
         }
 
-        // Instant search with Meilisearch if 'q' is provided and no category filter (which requires recursive SQL)
-        if (filters.q && !filters.isAdmin && !filters.storeId && !filters.category) {
-            console.log('🔍 Using Meilisearch for query:', filters.q);
-            const searchResults = await searchService.search(filters.q, 
-                "status = 'active' AND moderation_status = 'approved'",
-                { 
-                    lat: filters.lat, 
+        // Instant search with Meilisearch if 'q' is provided (supports category & numeric storeId filters)
+        const canUseMeiliStore = !filters.storeId || filters.storeId === 'undefined' || !isNaN(parseInt(filters.storeId));
+        const canUseMeiliCat = !filters.category || !isNaN(parseInt(filters.category));
+        if (filters.q && !filters.isAdmin && !filters.brand && !filters.ids && filters.promotions !== 'true' && canUseMeiliStore && canUseMeiliCat) {
+            const filterParts = ["status = 'active'", "moderation_status = 'approved'"];
+
+            if (filters.category && !isNaN(parseInt(filters.category))) {
+                const categoryId = parseInt(filters.category);
+                let allCategories = await getCache('categories:tree:ids');
+                if (!allCategories) {
+                    allCategories = await Category.findAll({ attributes: ['id', 'parentId'], raw: true });
+                    await setCache('categories:tree:ids', allCategories, 300);
+                }
+                const getDescendants = (pid, list) => {
+                    const children = list.filter(c => c.parentId === pid);
+                    let ids = children.map(c => c.id);
+                    for (const cid of ids) ids = ids.concat(getDescendants(cid, list));
+                    return ids;
+                };
+                const allCategoryIds = [categoryId, ...getDescendants(categoryId, allCategories)];
+                filterParts.push(`category_id IN [${allCategoryIds.join(', ')}]`);
+            }
+
+            if (filters.storeId && filters.storeId !== 'undefined' && !isNaN(parseInt(filters.storeId))) {
+                filterParts.push(`store_id = ${parseInt(filters.storeId)}`);
+            }
+
+            const limit = Math.min(Math.max(parseInt(filters.limit) || 12, 1), 100);
+            const page = Math.max(parseInt(filters.page) || 1, 1);
+            const searchResults = await searchService.search(filters.q,
+                filterParts.join(' AND '),
+                {
+                    lat: filters.lat,
                     lng: filters.lng,
-                    limit: filters.limit || 12 
+                    limit,
+                    page
                 }
             );
-            
+
             if (searchResults && searchResults.hits) {
+                const total = searchResults.estimatedTotalHits ?? searchResults.nbHits ?? searchResults.hits.length;
                 const responseList = {
                     products: searchResults.hits,
                     pagination: {
-                        total: searchResults.nbHits,
-                        page: 1,
-                        limit: searchResults.limit,
-                        totalPages: 1
+                        total,
+                        page,
+                        limit,
+                        totalPages: Math.max(1, Math.ceil(total / limit))
                     }
                 };
-                
+
                 if (isPublicSearch) {
                     await setCache(cacheKey, responseList, 600);
                 }
-                
+
                 return responseList;
             }
         }

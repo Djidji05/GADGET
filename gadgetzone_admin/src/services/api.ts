@@ -316,8 +316,8 @@ export const authService = {
 // Services pour les produits
 // Services pour les produits
 export const productService = {
-  getAll: async (): Promise<Product[]> => {
-    const response = await api.get('/products', { params: { limit: 1000 } })
+  getAll: async (params?: { page?: number; limit?: number; q?: string; isAdmin?: boolean }): Promise<Product[]> => {
+    const response = await api.get('/products', { params: { limit: 200, ...params } })
     return response.data.products || response.data || []
   },
 
@@ -342,8 +342,16 @@ export const productService = {
 
 // Services pour les utilisateurs
 export const userService = {
+  getPaginated: async (params?: { page?: number; limit?: number; search?: string }): Promise<{ clients: User[]; pagination: { page: number; limit: number; total: number; totalPages: number } }> => {
+    const response = await api.get('/clients', { params })
+    return {
+      clients: response.data.clients || response.data || [],
+      pagination: response.data.pagination || { page: 1, limit: 10, total: 0, totalPages: 1 }
+    }
+  },
+
   getAll: async (): Promise<User[]> => {
-    const response = await api.get('/clients', { params: { limit: 1000 } })
+    const response = await api.get('/clients', { params: { limit: 200 } })
     return response.data.clients || response.data || []
   },
 
@@ -378,9 +386,9 @@ export const orderService = {
     return response.data.orders || response.data || []
   },
 
-  // Alias pour getAll avec format de réponse paginé
-  getOrders: async (): Promise<{ orders: Order[], pagination?: any }> => {
-    const response = await api.get('/orders', { params: { limit: 1000 } })
+  // Format de réponse paginé
+  getOrders: async (params?: { page?: number; limit?: number; status?: string; search?: string }): Promise<{ orders: Order[], pagination?: any }> => {
+    const response = await api.get('/orders', { params: params || { limit: 1000 } })
     return {
       orders: response.data.orders || response.data || [],
       pagination: response.data.pagination

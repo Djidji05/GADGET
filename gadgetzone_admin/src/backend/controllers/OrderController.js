@@ -31,7 +31,19 @@ class OrderController {
 
             const pageNum = Math.max(parseInt(req.query.page) || 1, 1);
             const limitNum = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 1000);
-            const { status } = req.query;
+            const { status, search } = req.query;
+            const whereClause = status ? { status } : { status: { [Op.ne]: 'payment_pending' } };
+            if (search && String(search).trim()) {
+                const q = String(search).trim();
+                const searchOr = [
+                    { '$user.name$': { [Op.iLike]: `%${q}%` } },
+                    { '$user.email$': { [Op.iLike]: `%${q}%` } }
+                ];
+                if (/^\d+$/.test(q)) {
+                    searchOr.push({ id: parseInt(q, 10) });
+                }
+                whereClause[Op.or] = searchOr;
+            }
             const options = {
                 page: pageNum,
                 limit: limitNum,
@@ -39,7 +51,8 @@ class OrderController {
                     { model: User, as: 'user', attributes: ['id', 'name', 'email'] }
                 ],
                 order: [['created_at', 'DESC']],
-                where: status ? { status } : { status: { [Op.ne]: 'payment_pending' } } // 🔒 Filtrer les brouillons
+                where: whereClause,
+                subQuery: false
             };
 
             const result = await this.orderService.getAllPaginated(options);

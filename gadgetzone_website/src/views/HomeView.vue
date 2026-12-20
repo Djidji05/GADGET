@@ -124,7 +124,7 @@
     <AdBanner />
 
     <!-- Featured Products -->
-    <section class="container mx-auto px-4 pt-4">
+    <section v-if="isLoadingFeatured || featuredProductsRow1.length > 0" class="container mx-auto px-4 pt-4">
       <div class="text-center mb-8">
         <h2 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">{{ $t('home.featured_title') }}</h2>
         <p class="text-sm md:text-base text-gray-600 dark:text-gray-400">{{ $t('home.featured_subtitle') }}</p>
@@ -228,6 +228,7 @@
 
     <!-- Weather & Practical Picks Section -->
     <DiscoverySlider 
+      v-if="personalizationStore.isLoading || weatherPicksCards.length > 0"
       :section-title="$t('home.weather_picks')" 
       :section-subtitle="$t('home.weather_subtitle')"
       :cards="weatherPicksCards" 
@@ -256,7 +257,7 @@
     />
 
 
-    <section class="container mx-auto px-4 py-4">
+    <section v-if="productsStore.isLoading || activeVendors.length > 0" class="container mx-auto px-4 py-4">
       <div class="text-center mb-4">
         <h2 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">{{ $t('home.vendors_title') }}</h2>
         <p class="text-sm md:text-base text-gray-600 dark:text-gray-400">{{ $t('home.vendors_subtitle') }}</p>
@@ -289,7 +290,7 @@
     </section>
 
     <!-- 40 Produits Supplémentaires -->
-    <section class="container mx-auto px-4 py-4">
+    <section v-if="productsStore.isLoading || newProducts.length > 0" class="container mx-auto px-4 py-4">
       <div class="text-center mb-8">
         <h2 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">{{ $t('home.new_products_title') }}</h2>
         <p class="text-sm md:text-base text-gray-600 dark:text-gray-400">{{ $t('home.new_products_subtitle') }}</p>
@@ -317,6 +318,7 @@
 
     <!-- Final Discovery Section -->
     <DiscoverySlider 
+      v-if="productsStore.isLoading || personalizationStore.isLoading || itemsYouMayLikeCards.length > 0"
       :section-title="$t('home.tech_news')" 
       :section-subtitle="$t('home.tech_subtitle')"
       :cards="itemsYouMayLikeCards as any" 

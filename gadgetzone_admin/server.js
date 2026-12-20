@@ -278,10 +278,35 @@ const startServer = async () => {
       try { startAbandonedCartCron(); } catch (e) { console.warn('Cron cart error:', e.message); }
       try { startPaymentTimeoutCron(); } catch (e) { console.warn('Cron payment error:', e.message); }
 
-      // Lancer la correction des descriptions en arrière-plan (non bloquant)
+      // Lancer la correction des descriptions, sync Meilisearch et purge des visites > 90 jours
       setTimeout(() => {
         repairProductDescriptions().catch(err => console.warn('[RepairDescriptions] Warning:', err.message));
       }, 3000);
+
+      setTimeout(async () => {
+        try {
+          const { default: searchService } = await import('./src/backend/services/SearchService.js');
+          const { default: ProductService } = await import('./src/backend/services/ProductService.js');
+          await searchService.setupIndex();
+          await new ProductService().syncAllToSearch();
+        } catch (err) {
+          console.warn('[Meilisearch] Startup sync warning:', err.message);
+        }
+      }, 5000);
+
+      const purgeOldVisits = async () => {
+        try {
+          const { Op } = await import('sequelize');
+          const { Visit } = await import('./src/backend/models/index.js');
+          const cutoff = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000);
+          const deleted = await Visit.destroy({ where: { created_at: { [Op.lt]: cutoff } } });
+          if (deleted > 0) console.log(`🧹 Purged ${deleted} visits older than 90 days`);
+        } catch (err) {
+          console.warn('[VisitsPurge] Warning:', err.message);
+        }
+      };
+      setTimeout(purgeOldVisits, 60000).unref();
+      setInterval(purgeOldVisits, 24 * 60 * 60 * 1000).unref();
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);
