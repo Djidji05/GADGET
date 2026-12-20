@@ -210,11 +210,18 @@ const resetFilters = () => {
 
 const handleQueryChange = (query: any) => {
   if (query.category) {
-    // Normaliser le nom de la catégorie recherchée
-    const categoryName = query.category.toLowerCase().trim()
-    
-    // Mapping manuel pour les cas courants
-    const categoryAliases: Record<string, string[]> = {
+    // Normaliser le nom ou l'ID de la catégorie recherchée
+    const rawCategory = String(query.category).trim()
+    const categoryName = rawCategory.toLowerCase()
+
+    // Support direct par ID numérique (ex: liens depuis HomeView ?category=12)
+    if (/^\d+$/.test(rawCategory)) {
+      const numericId = Number(rawCategory)
+      const byId = categories.value.find(cat => cat.id === numericId)
+      productsStore.selectedCategory = byId ? byId.id : numericId
+    } else {
+      // Mapping manuel pour les cas courants
+      const categoryAliases: Record<string, string[]> = {
       'smartphone': ['smartphone', 'téléphone', 'phone', 'mobile'],
       'laptop': ['laptop', 'ordinateur', 'pc', 'computer'],
       'audio': ['audio', 'casque', 'écouteur', 'headphone', 'speaker', 'enceinte'],
@@ -268,12 +275,13 @@ const handleQueryChange = (query: any) => {
       }
     }
     
-    if (foundCategory) {
-      productsStore.selectedCategory = foundCategory.id
-      console.log(`✅ Category matched: "${query.category}" → "${foundCategory.name}" (ID: ${foundCategory.id})`)
-    } else if (categories.value.length > 0) {
-      console.warn(`⚠️ Category not found: ${query.category}`)
-      productsStore.selectedCategory = null
+      if (foundCategory) {
+        productsStore.selectedCategory = foundCategory.id
+        console.log(`✅ Category matched: "${query.category}" → "${foundCategory.name}" (ID: ${foundCategory.id})`)
+      } else if (categories.value.length > 0) {
+        console.warn(`⚠️ Category not found: ${query.category}`)
+        productsStore.selectedCategory = null
+      }
     }
   } else {
     productsStore.selectedCategory = null
