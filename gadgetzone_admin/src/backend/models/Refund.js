@@ -86,7 +86,7 @@ const Refund = sequelize.define('Refund', {
     tableName: 'refunds',
     timestamps: false,
     indexes: [
-        { fields: ['order_id'] },
+        { fields: ['order_id'], unique: true },
         { fields: ['user_id'] },
         { fields: ['status'] },
         { fields: ['created_at'] }

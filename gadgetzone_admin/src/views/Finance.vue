@@ -657,12 +657,13 @@
             </button>
             <button
               type="submit"
-              class="flex-1 px-6 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
+              :disabled="isSubmittingExpense"
+              class="flex-1 px-6 py-3 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
             >
               <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
               </svg>
-              Enregistrer la dépense
+              {{ isSubmittingExpense ? 'Enregistrement...' : 'Enregistrer la dépense' }}
             </button>
           </div>
         </form>
@@ -955,13 +956,7 @@ const expensesChartOptions = ref<any>({
             fontFamily: 'inherit',
             fontWeight: 500,
             color: '#6b7280',
-            formatter: function (w: any) {
-              const total = w.globals.seriesTotals.reduce((a: number, b: number, index: number) => {
-                // exclude hidden series
-                return w.globals.collapsedSeriesIndices.indexOf(index) === -1 ? a + b : a
-              }, 0)
-              return formatCurrency(total)
-            }
+            formatter: () => formatCurrency(totalExpenses.value)
           }
         }
       }
@@ -974,7 +969,7 @@ const expensesChartOptions = ref<any>({
       fontFamily: 'inherit'
     },
     y: {
-      formatter: (value: number) => formatCurrency(value)
+      formatter: (value: number) => `${value}%`
     }
   }
 });
@@ -1137,8 +1132,9 @@ const loadFinanceData = async () => {
     paymentMethodsSeries.value = paymentMethods.percentages;
     paymentMethodsChartOptions.value.labels = paymentMethods.methods;
 
-    // Mettre à jour les transactions récentes
+    // Mettre à jour les transactions récentes et la liste complète des dépenses
     recentTransactions.value = transactions.transactions;
+    expensesList.value = Array.isArray(expensesData) ? expensesData : (expensesData?.expenses || []);
 
   } catch (err) {
     console.error('❌ Erreur chargement données finance:', err);
@@ -1148,18 +1144,16 @@ const loadFinanceData = async () => {
   }
 };
 
+const expensesList = ref<any[]>([]);
+const isSubmittingExpense = ref(false);
+
 const handleAddExpense = async () => {
+  if (isSubmittingExpense.value) return;
   try {
-    console.log('💰 Ajout de la dépense...', expenseForm.value);
-    
+    isSubmittingExpense.value = true;
     await financeService.createExpense(expenseForm.value);
-    
-    console.log('✅ Dépense ajoutée avec succès');
-    
-    // Recharger toutes les données
     await loadFinanceData();
-    
-    // Reset form and close modal
+
     expenseForm.value = {
       category: '',
       description: '',
@@ -1173,6 +1167,8 @@ const handleAddExpense = async () => {
   } catch (err) {
     console.error('❌ Erreur ajout dépense:', err);
     alert('Erreur lors de l\'ajout de la dépense');
+  } finally {
+    isSubmittingExpense.value = false;
   }
 };
 
@@ -1180,7 +1176,7 @@ const handleAddExpense = async () => {
 const expenseFilter = ref('all');
 
 const filteredExpenses = computed(() => {
-  const expenses = recentTransactions.value.filter(t => t.type === 'expense');
+  const expenses = expensesList.value;
   if (expenseFilter.value === 'all') {
     return expenses;
   }

@@ -82,7 +82,7 @@ const fetchPayouts = async (page = 1) => {
  
  if (statsRes.data) {
  totalSales.value = statsRes.data.sales || 0;
- netSales.value = statsRes.data.netSales || 0;
+ netSales.value = statsRes.data.lifetimeNetSales ?? statsRes.data.netSales ?? 0;
  totalDeposits.value = statsRes.data.totalDeposits || 0;
  }
 
@@ -116,7 +116,7 @@ const fetchTransactions = async (page = 1) => {
      tax: Number(tx.tax ?? tx.fee ?? 0),
      net: Number(tx.net ?? tx.amount ?? 0),
      orderDate: tx.orderDate || tx.created_at,
-     deliveryDate: tx.deliveryDate || (tx.status === 'delivered' ? tx.created_at : null)
+     deliveryDate: tx.deliveryDate || ((tx.status === 'delivered' || tx.status === 'completed') ? tx.created_at : null)
    }));
  transactions.value = salesOnly;
  if (res.data.pagination) {
@@ -259,10 +259,12 @@ const handleWithdraw = async () => {
  try {
  withdrawing.value = true;
  await api.post('/vendors/me/payouts', withdrawForm);
+ uiStore.showToast("Demande de retrait envoyée avec succès", "success");
  showWithdrawModal.value = false;
  withdrawForm.amount = 0;
  // Refresh data
  fetchPayouts();
+ fetchTransactions();
  } catch (e: any) {
  uiStore.showToast(e.response?.data?.message || "Erreur lors du retrait", "error");
  } finally {
@@ -661,7 +663,7 @@ const handleSendInfo = () => {
  <td class="px-6 py-4 whitespace-nowrap text-center">
  <span :class="[
  'px-2 py-0.5 text-[9px] font-bold rounded-full uppercase border',
- tx.status === 'delivered' ? 'bg-green-50 text-green-700 border-green-100' : 'bg-blue-50 text-blue-700 border-blue-100'
+ (tx.status === 'delivered' || tx.status === 'completed') ? 'bg-green-50 text-green-700 border-green-100' : 'bg-blue-50 text-blue-700 border-blue-100'
  ]">
  {{ tx.status }}
  </span>

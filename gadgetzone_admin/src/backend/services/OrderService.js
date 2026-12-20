@@ -414,20 +414,27 @@ export default class OrderService extends BaseService {
                     if (store) {
                         // 💸 UTILISATION DU SNAPSHOT : On utilise le montant net figé lors du paiement
                         // pour garantir la cohérence financière, même si les taux de la boutique changent.
-                        const netAmount = Number(order.seller_net_amount) > 0 
-                            ? Number(order.seller_net_amount) 
-                            : (items.reduce((sum, item) => sum + (Number(item.price) * (item.quantity || 1)), 0) * (1 - Number(store.commission_rate) / 100));
+                        const commissionSnapshot = Number(order.seller_commission_rate) > 0
+                            ? Number(order.seller_commission_rate)
+                            : Number(store.commission_rate || 5);
+                        const netAmount = Number(order.seller_net_amount) > 0
+                            ? Number(order.seller_net_amount)
+                            : (items.reduce((sum, item) => sum + (Number(item.price) * (item.quantity || 1)), 0) * (1 - commissionSnapshot / 100));
 
                         const [wallet] = await Wallet.findOrCreate({ 
                             where: { storeId },
                             defaults: { available_balance: 0, pending_balance: 0 },
                             transaction: t
                         });
+                        const lockedWallet = await Wallet.findByPk(wallet.id, { transaction: t, lock: t.LOCK.UPDATE });
 
-                        // 🔄 TRANSFERT : Libération des fonds (Pending -> Available)
-                        await wallet.decrement('pending_balance', { by: netAmount, transaction: t });
-                        await wallet.increment('available_balance', { by: netAmount, transaction: t });
-                        await wallet.increment('total_earned', { by: netAmount, transaction: t });
+                        // 🔄 TRANSFERT : Libération sécurisée des fonds (Pending -> Available sans solde négatif)
+                        const pendingToRelease = Math.min(Math.max(0, Number(lockedWallet.pending_balance || 0)), netAmount);
+                        if (pendingToRelease > 0) {
+                            await lockedWallet.decrement('pending_balance', { by: pendingToRelease, transaction: t });
+                        }
+                        await lockedWallet.increment('available_balance', { by: netAmount, transaction: t });
+                        await lockedWallet.increment('total_earned', { by: netAmount, transaction: t });
                         
                         // Action asynchrone sécurisée car le score n'est pas critique pour la finance
                         setImmediate(() => TrustScoreService.calculateStoreScore(storeId).catch(console.error));
@@ -565,18 +572,22 @@ export default class OrderService extends BaseService {
                 }
             }
 
-            const updated = await order.update({ status: 'cancelled', cancelled_at: new Date() }, { transaction: t });
+            const targetCancelStatus = (oldStatus === 'partially_paid' || Number(order.total_paid || 0) > 0)
+                ? 'cancelled_refund_pending'
+                : 'cancelled';
+
+            const updated = await order.update({ status: targetCancelStatus, cancelled_at: new Date() }, { transaction: t });
 
             await OrderLog.create({
                 order_id: id,
                 user_id: userId,
-                action: 'cancelled',
+                action: targetCancelStatus,
                 old_status: oldStatus,
-                new_status: 'cancelled',
+                new_status: targetCancelStatus,
                 details: role === 'system' ? 'Abandoned order auto-cancelled.' : 'Order cancelled by user/admin. Stock and Referral reverted.'
             }, { transaction: t });
 
-            notifyOrderStatusChange(updated, oldStatus, 'cancelled').catch(console.error);
+            notifyOrderStatusChange(updated, oldStatus, targetCancelStatus).catch(console.error);
             return updated;
         };
 
@@ -635,15 +646,21 @@ export default class OrderService extends BaseService {
                 transaction: t 
             });
 
-            if (wallet) {
+            const lockedWallet = await Wallet.findByPk(wallet.id, {
+                transaction: t,
+                lock: t.LOCK.UPDATE
+            });
+
+            if (lockedWallet) {
                 const netAmount = Number(order.seller_net_amount);
                 console.log(`💰 Crédit portefeuille SIM : ${netAmount} G pour la boutique ${order.store_id}`);
-                
-                // On décrémente le pending (si positif) et on incrémente l'available
-                // Note: En mode "Scan", on fait une libération atomique.
-                await wallet.decrement('pending_balance', { by: netAmount, transaction: t });
-                await wallet.increment('available_balance', { by: netAmount, transaction: t });
-                await wallet.increment('total_earned', { by: netAmount, transaction: t });
+
+                const pendingToRelease = Math.min(Math.max(0, Number(lockedWallet.pending_balance || 0)), netAmount);
+                if (pendingToRelease > 0) {
+                    await lockedWallet.decrement('pending_balance', { by: pendingToRelease, transaction: t });
+                }
+                await lockedWallet.increment('available_balance', { by: netAmount, transaction: t });
+                await lockedWallet.increment('total_earned', { by: netAmount, transaction: t });
                 
                 setImmediate(() => TrustScoreService.calculateStoreScore(order.store_id).catch(console.error));
 

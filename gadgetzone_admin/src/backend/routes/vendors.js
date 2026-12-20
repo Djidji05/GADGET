@@ -1072,6 +1072,7 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, cacheMidd
                     grossPrice: grossPrice,
                     netPrice: netPrice,
                     commissionRate: effectiveRate,
+                    quantity: item.quantity || 1,
                     date: item.created_at
                 };
             })
@@ -1290,13 +1291,20 @@ router.post('/me/payouts', authenticateToken, isSeller, checkStoreActive, async 
             await Store.findByPk(storeId, { transaction: t, lock: t.LOCK.UPDATE });
 
             // 1. Optimized Balance Calculation (Direct SQL using Order snapshots)
-            const [netSalesResult, depositStats, payoutStats] = await Promise.all([
+            const [netSalesResult, qrSalesResult, depositStats, payoutStats] = await Promise.all([
               // Net Sales from delivered orders based on snapshot seller_net_amount
               db.sequelize.query(`
                   SELECT COALESCE(SUM(o.seller_net_amount), 0) as total
                   FROM orders o
                   WHERE o.store_id = :storeId AND o.status = 'delivered'
               `, { replacements: { storeId }, type: db.sequelize.QueryTypes.SELECT, transaction: t }),
+
+              // Credits from paid QR Payments
+              db.sequelize.query(`
+                  SELECT COALESCE(SUM(amount), 0) as total
+                  FROM qr_payments
+                  WHERE store_id = :storeId AND status = 'paid'
+              `, { replacements: { storeId }, type: db.sequelize.QueryTypes.SELECT, transaction: t }).catch(() => [{ total: 0 }]),
 
               // Credits from logic deposits
               Deposit.findOne({
@@ -1316,10 +1324,11 @@ router.post('/me/payouts', authenticateToken, isSeller, checkStoreActive, async 
             ]);
 
             const totalNetSales = parseFloat(netSalesResult[0]?.total || 0);
+            const totalQrSales = parseFloat(qrSalesResult[0]?.total || 0);
             const totalDeposits = parseFloat(depositStats?.total || 0);
             const totalDebits = parseFloat(payoutStats?.total || 0);
             
-            const totalCredits = totalNetSales + totalDeposits;
+            const totalCredits = totalNetSales + totalQrSales + totalDeposits;
             const availableBalance = Math.round((totalCredits - totalDebits) * 100) / 100;
 
             console.log(`[Payout] Store #${storeId} - Credits: ${totalCredits}, Debits: ${totalDebits}, Available: ${availableBalance}, Requested: ${parsedAmount}`);
@@ -1485,8 +1494,10 @@ router.get('/me/transactions', authenticateToken, isSeller, checkStoreActive, as
         // Sort by date DESC
         allTransactions.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
-        // Pagination (Simple slice after merge, imperfect for deep pages but sufficient for now)
-        const paginatedTransactions = allTransactions.slice(0, parseInt(limit));
+        const pageNum = Math.max(parseInt(page) || 1, 1);
+        const limitNum = Math.min(Math.max(parseInt(limit) || 20, 1), 100);
+        const offset = (pageNum - 1) * limitNum;
+        const paginatedTransactions = allTransactions.slice(offset, offset + limitNum);
 
         res.json({
             transactions: paginatedTransactions,

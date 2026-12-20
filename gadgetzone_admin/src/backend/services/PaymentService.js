@@ -394,7 +394,8 @@ export default class PaymentService extends BaseService {
                 lock: t.LOCK.UPDATE 
             });
 
-            if (!lockedOrder || lockedOrder.status === 'confirmed') return;
+            const PAYABLE_STATUSES = ['pending', 'payment_pending', 'partially_paid'];
+            if (!lockedOrder || !PAYABLE_STATUSES.includes(lockedOrder.status)) return;
 
             const previousStatus = lockedOrder.status;
 

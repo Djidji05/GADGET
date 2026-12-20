@@ -801,7 +801,11 @@ const fetchWithdrawals = async () => {
   }
 }
 
+const processingPayoutId = ref<number | null>(null)
+const processingRefundId = ref<number | null>(null)
+
 const approveWithdrawal = async (payout: any) => {
+  if (processingPayoutId.value === payout.id) return
   const confirmed = await uiStore.confirm({
     title: 'Approuver le retrait',
     message: `Confirmez-vous le paiement de ${formatCurrency(payout.amount)} à la boutique ${payout.store?.name} ?`,
@@ -820,16 +824,20 @@ const approveWithdrawal = async (payout: any) => {
   if (reference === null) return
 
   try {
+    processingPayoutId.value = payout.id
     await adminService.approvePayout(payout.id, { reference })
     uiStore.addToast('Retrait approuvé avec succès', 'success')
     await fetchWithdrawals()
   } catch (error) {
     console.error('Erreur approbation retrait:', error)
     uiStore.addToast('Erreur lors de l\'approbation', 'error')
+  } finally {
+    processingPayoutId.value = null
   }
 }
 
 const rejectWithdrawal = async (payout: any) => {
+  if (processingPayoutId.value === payout.id) return
   const reason = await uiStore.prompt({
     title: 'Motif du rejet',
     message: `Pourquoi rejetez-vous la demande de retrait de ${payout.store?.name} ?`,
@@ -839,12 +847,15 @@ const rejectWithdrawal = async (payout: any) => {
   if (!reason) return
 
   try {
+    processingPayoutId.value = payout.id
     await adminService.rejectPayout(payout.id, { reason })
     uiStore.addToast('Retrait rejeté', 'info')
     await fetchWithdrawals()
   } catch (error) {
     console.error('Erreur rejet retrait:', error)
     uiStore.addToast('Erreur lors du rejet', 'error')
+  } finally {
+    processingPayoutId.value = null
   }
 }
 
@@ -868,7 +879,9 @@ const loadPaiementsData = async () => {
       // Map icons and colors based on name
       const map: Record<string, any> = {
         'Carte de crédit': { icon: 'fas fa-credit-card', color: 'text-blue-600', bgColor: 'bg-blue-100' },
+        'Stripe': { icon: 'fas fa-credit-card', color: 'text-blue-600', bgColor: 'bg-blue-100' },
         'Natcash': { icon: 'fas fa-mobile-alt', color: 'text-green-600', bgColor: 'bg-green-100' },
+        'MonCash': { icon: 'fas fa-wallet', color: 'text-purple-600', bgColor: 'bg-purple-100' },
         'Mon Cash Wise': { icon: 'fas fa-wallet', color: 'text-purple-600', bgColor: 'bg-purple-100' },
         'Zelle': { icon: 'fas fa-university', color: 'text-orange-600', bgColor: 'bg-orange-100' }
       }
@@ -1028,22 +1041,24 @@ const openRefundModal = (order: any) => {
 const updateRefundCalculation = () => {
   const method = refundForm.value.payment_method
   const amount = selectedRefundOrder.value?.total_amount || 0
-  const feeRate = refundForm.value.fee_rate_override !== null
-    ? refundForm.value.fee_rate_override
-    : (FEE_RATES[method] ?? 2)
+  const rawOverride = refundForm.value.fee_rate_override
+  const hasOverride = rawOverride !== null && rawOverride !== undefined && String(rawOverride).trim() !== ''
+  const feeRate = hasOverride ? Number(rawOverride) : (FEE_RATES[method] ?? 2)
   const feeAmount = parseFloat((amount * feeRate / 100).toFixed(2))
   const refundAmount = parseFloat((amount - feeAmount).toFixed(2))
   refundCalculation.value = { feeRate, feeAmount, refundAmount }
 }
 
 const submitRefund = async () => {
-  if (!refundForm.value.payment_method || !selectedRefundOrder.value) return
+  if (!refundForm.value.payment_method || !selectedRefundOrder.value || isSubmittingRefund.value) return
   isSubmittingRefund.value = true
+  const rawOverride = refundForm.value.fee_rate_override
+  const hasOverride = rawOverride !== null && rawOverride !== undefined && String(rawOverride).trim() !== ''
   try {
     await refundService.createRefund({
       order_id: selectedRefundOrder.value.id,
       payment_method: refundForm.value.payment_method,
-      fee_rate_override: refundForm.value.fee_rate_override ?? undefined,
+      fee_rate_override: hasOverride ? Number(rawOverride) : undefined,
       notes: refundForm.value.notes || undefined
     })
     uiStore.addToast('Remboursement créé avec succès', 'success')
@@ -1058,6 +1073,7 @@ const submitRefund = async () => {
 }
 
 const markProcessing = async (refund: any) => {
+  if (processingRefundId.value === refund.id) return
   const reference = await uiStore.prompt({
     title: 'Référence de transaction',
     message: 'Saisissez la référence de la transaction (ID MonCash, numéro de virement, etc.)',
@@ -1065,16 +1081,20 @@ const markProcessing = async (refund: any) => {
   })
   if (reference === null) return
   try {
+    processingRefundId.value = refund.id
     await refundService.processRefund(refund.id, { reference: reference || undefined })
     uiStore.addToast('Remboursement marqué en traitement', 'info')
     await loadRefundHistory()
     refundStats.value = await refundService.getStats()
   } catch (error) {
     uiStore.addToast('Erreur lors de la mise à jour', 'error')
+  } finally {
+    processingRefundId.value = null
   }
 }
 
 const markCompleted = async (refund: any) => {
+  if (processingRefundId.value === refund.id) return
   const confirmed = await uiStore.confirm({
     title: 'Confirmer le remboursement',
     message: `Confirmez-vous que le remboursement de ${formatCurrency(refund.refund_amount)} a bien été effectué ?`,
@@ -1082,16 +1102,20 @@ const markCompleted = async (refund: any) => {
   })
   if (!confirmed) return
   try {
+    processingRefundId.value = refund.id
     await refundService.completeRefund(refund.id, {})
     uiStore.addToast('Remboursement complété !', 'success')
     await loadRefundHistory()
     refundStats.value = await refundService.getStats()
   } catch (error) {
     uiStore.addToast('Erreur lors de la mise à jour', 'error')
+  } finally {
+    processingRefundId.value = null
   }
 }
 
 const markFailed = async (refund: any) => {
+  if (processingRefundId.value === refund.id) return
   const reason = await uiStore.prompt({
     title: 'Raison de l\'échec',
     message: 'Pourquoi ce remboursement a-t-il échoué ?',
@@ -1099,12 +1123,15 @@ const markFailed = async (refund: any) => {
   })
   if (!reason) return
   try {
+    processingRefundId.value = refund.id
     await refundService.failRefund(refund.id, { failure_reason: reason })
     uiStore.addToast('Remboursement marqué comme échoué', 'warning')
     await loadRefundHistory()
     refundStats.value = await refundService.getStats()
   } catch (error) {
     uiStore.addToast('Erreur lors de la mise à jour', 'error')
+  } finally {
+    processingRefundId.value = null
   }
 }
 

@@ -79,6 +79,10 @@ class PaymentController {
                     return res.status(403).json({ error: 'Action interdite : Cette commande ne vous appartient pas.' });
                 }
 
+                if (!['pending', 'payment_pending', 'partially_paid'].includes(targetOrder.status)) {
+                    return res.status(400).json({ error: `Cette commande (statut: ${targetOrder.status}) ne peut plus être payée.` });
+                }
+
                 const orderGroup = await Order.findAll({
                     where: targetOrder.payment_group_id
                         ? { payment_group_id: targetOrder.payment_group_id, user_id: targetOrder.user_id }
@@ -182,6 +186,10 @@ class PaymentController {
 
                 if (targetOrder.user_id !== userId && req.user.role !== 'admin') {
                     return res.status(403).json({ error: 'Action interdite : Cette commande ne vous appartient pas.' });
+                }
+
+                if (!['pending', 'payment_pending', 'partially_paid'].includes(targetOrder.status)) {
+                    return res.status(400).json({ error: `Cette commande (statut: ${targetOrder.status}) ne peut plus être payée.` });
                 }
 
                 const orderGroup = await Order.findAll({
@@ -333,31 +341,65 @@ class PaymentController {
                             }
                         });
                     } else {
-                        const { Order, sequelize } = await import('../models/index.js');
+                        const { Order, OrderPayment, sequelize } = await import('../models/index.js');
                         const targetOrder = await Order.findByPk(orderId);
                         if (targetOrder) {
-                            const orderGroup = await Order.findAll({
-                                where: targetOrder.payment_group_id
-                                    ? { payment_group_id: targetOrder.payment_group_id, user_id: targetOrder.user_id }
-                                    : { id: targetOrder.id },
-                                include: ['items']
-                            });
-
-                            const expectedDueHTG = orderGroup.reduce(
-                                (sum, o) => sum + Math.max(0, Number(o.total_amount || 0) - Number(o.total_paid || 0)),
-                                0
-                            );
-                            if (expectedDueHTG > 0 && !verifyExpectedCents(expectedDueHTG)) {
-                                console.error(`❌ Stripe Amount Mismatch [Order ${orderId}]: expected ~${expectedDueHTG} HTG, paid ${paidCents} cents`);
-                                return res.status(400).json({ error: 'Amount mismatch' });
-                            }
+                            let mismatch = false;
+                            let expectedDueForLog = 0;
 
                             await sequelize.transaction(async (t) => {
-                                for (const o of orderGroup) {
+                                // Idempotence sur transaction_id Stripe
+                                if (transactionId) {
+                                    const existingPayment = await OrderPayment.findOne({
+                                        where: { transaction_id: transactionId },
+                                        transaction: t
+                                    });
+                                    if (existingPayment) return;
+                                }
+
+                                const orderGroup = await Order.findAll({
+                                    where: targetOrder.payment_group_id
+                                        ? { payment_group_id: targetOrder.payment_group_id, user_id: targetOrder.user_id }
+                                        : { id: targetOrder.id },
+                                    transaction: t,
+                                    lock: t.LOCK.UPDATE
+                                });
+
+                                const payableOrders = orderGroup.filter(o =>
+                                    ['pending', 'payment_pending', 'partially_paid'].includes(o.status)
+                                );
+                                if (payableOrders.length === 0) return;
+
+                                const expectedDueHTG = payableOrders.reduce(
+                                    (sum, o) => sum + Math.max(0, Number(o.total_amount || 0) - Number(o.total_paid || 0)),
+                                    0
+                                );
+                                if (expectedDueHTG > 0 && !verifyExpectedCents(expectedDueHTG)) {
+                                    mismatch = true;
+                                    expectedDueForLog = expectedDueHTG;
+                                    return;
+                                }
+
+                                for (const o of payableOrders) {
+                                    const due = Math.max(0, Number(o.total_amount || 0) - Number(o.total_paid || 0));
+                                    if (transactionId && due > 0) {
+                                        await OrderPayment.create({
+                                            order_id: o.id,
+                                            amount: due,
+                                            payment_method: 'Stripe',
+                                            transaction_id: transactionId,
+                                            status: 'completed'
+                                        }, { transaction: t }).catch(() => {});
+                                    }
                                     await o.update({ total_paid: Number(o.total_amount) }, { transaction: t });
                                     await this.paymentService.finalizePayment(o, transactionId, 'Stripe', t);
                                 }
                             });
+
+                            if (mismatch) {
+                                console.error(`❌ Stripe Amount Mismatch [Order ${orderId}]: expected ~${expectedDueForLog} HTG, paid ${paidCents} cents`);
+                                return res.status(400).json({ error: 'Amount mismatch' });
+                            }
                         }
                     }
                 }

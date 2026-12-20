@@ -540,12 +540,18 @@ const storeCommissionRate = computed(() => {
     return ((authStore as any).store?.commission_rate || 5) / 100;
 });
 
-const commissionAmount = computed(() => {
-    return (stats.value.sales || 0) * storeCommissionRate.value;
+const netEarnings = computed(() => {
+    if (stats.value.netSales !== undefined && stats.value.netSales !== null) {
+        return Number(stats.value.netSales);
+    }
+    return (stats.value.sales || 0) * (1 - storeCommissionRate.value);
 });
 
-const netEarnings = computed(() => {
-    return (stats.value.sales || 0) - commissionAmount.value;
+const commissionAmount = computed(() => {
+    if (stats.value.netSales !== undefined && stats.value.netSales !== null) {
+        return Math.max(0, (stats.value.sales || 0) - Number(stats.value.netSales));
+    }
+    return (stats.value.sales || 0) * storeCommissionRate.value;
 });
 
 const formatPrice = (price: number) => {

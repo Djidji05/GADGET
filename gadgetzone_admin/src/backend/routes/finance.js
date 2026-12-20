@@ -168,7 +168,7 @@ router.get('/revenue-chart', async (req, res) => {
         SUM(total_amount) as revenue
       FROM orders
       WHERE status = 'delivered'
-        AND created_at >= NOW() - INTERVAL :interval
+        AND created_at >= NOW() - CAST(:interval AS INTERVAL)
       GROUP BY TO_CHAR(created_at, 'Mon'), EXTRACT(MONTH FROM created_at)
       ORDER BY EXTRACT(MONTH FROM created_at)
     `, { 
@@ -251,14 +251,15 @@ router.post('/expenses', async (req, res) => {
     try {
         const { category, description, amount, date, paymentMethod, notes, recurring } = req.body;
 
-        if (!category || !description || !amount || !date || !paymentMethod) {
-            return res.status(400).json({ error: 'Champs requis manquants' });
+        const parsedAmount = Number(amount);
+        if (!category || !description || !date || !paymentMethod || !Number.isFinite(parsedAmount) || parsedAmount <= 0) {
+            return res.status(400).json({ error: 'Champs requis manquants ou montant invalide (doit être > 0)' });
         }
 
         const expense = await Expense.create({
             category,
             description,
-            amount,
+            amount: parsedAmount,
             date,
             payment_method: paymentMethod,
             notes,
@@ -382,7 +383,7 @@ router.get('/profit-trend', async (req, res) => {
                     SUM(total_amount) / 1000 as revenue
                 FROM orders
                 WHERE status = 'delivered'
-                    AND created_at >= NOW() - INTERVAL :interval
+                    AND created_at >= NOW() - CAST(:interval AS INTERVAL)
                 GROUP BY EXTRACT(MONTH FROM created_at)
                 ORDER BY EXTRACT(MONTH FROM created_at)
             `, { replacements: { interval }, type: sequelize.QueryTypes.SELECT }),
@@ -391,7 +392,7 @@ router.get('/profit-trend', async (req, res) => {
                     EXTRACT(MONTH FROM date) as month_num,
                     SUM(amount) / 1000 as expenses
                 FROM expenses
-                WHERE date >= NOW() - INTERVAL :interval
+                WHERE date >= NOW() - CAST(:interval AS INTERVAL)
                 GROUP BY EXTRACT(MONTH FROM date)
                 ORDER BY EXTRACT(MONTH FROM date)
             `, { replacements: { interval }, type: sequelize.QueryTypes.SELECT })
@@ -483,7 +484,25 @@ router.get('/payment-methods', async (req, res) => {
  */
 router.get('/transactions', async (req, res) => {
     try {
-        const { limit = 10, type = 'all' } = req.query;
+        const { limit = 10, type = 'all', period = 'all' } = req.query;
+        const safeLimit = Math.min(Math.max(parseInt(limit) || 10, 1), 200);
+
+        let startDate = null;
+        if (period && period !== 'all') {
+            const d = new Date();
+            if (period === 'today') d.setHours(0, 0, 0, 0);
+            else if (period === 'week') d.setDate(d.getDate() - 7);
+            else if (period === 'month') d.setMonth(d.getMonth() - 1);
+            else if (period === 'year') d.setFullYear(d.getFullYear() - 1);
+            startDate = d;
+        }
+
+        const orderWhere = { status: { [Op.ne]: 'cancelled' } };
+        const expenseWhere = {};
+        if (startDate) {
+            orderWhere.created_at = { [Op.gte]: startDate };
+            expenseWhere.date = { [Op.gte]: startDate };
+        }
 
         const transactions = [];
 
@@ -491,17 +510,18 @@ router.get('/transactions', async (req, res) => {
         const [orders, expenses] = await Promise.all([
             (type === 'all' || type === 'revenue') 
                 ? Order.findAll({
-                    where: { status: { [Op.ne]: 'cancelled' } },
-                    attributes: ['id', 'total_amount', 'status', 'created_at'], // ⚡ Ne charger que le nécessaire
+                    where: orderWhere,
+                    attributes: ['id', 'total_amount', 'status', 'created_at'],
                     order: [['created_at', 'DESC']],
-                    limit: parseInt(limit),
+                    limit: safeLimit,
                     raw: true
                 })
                 : Promise.resolve([]),
             (type === 'all' || type === 'expense')
                 ? Expense.findAll({
+                    where: expenseWhere,
                     order: [['date', 'DESC']],
-                    limit: parseInt(limit),
+                    limit: safeLimit,
                     raw: true
                 })
                 : Promise.resolve([])
@@ -511,7 +531,7 @@ router.get('/transactions', async (req, res) => {
             orders.forEach(order => {
                 transactions.push({
                     id: `order-${order.id}`,
-                    date: order.created_at.toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
+                    date: new Date(order.created_at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: 'numeric' }),
                     description: `Vente commande #${order.id}`,
                     type: 'revenue',
                     amount: parseFloat(order.total_amount),
@@ -531,6 +551,8 @@ router.get('/transactions', async (req, res) => {
                     amount: parseFloat(expense.amount),
                     status: expense.status,
                     category: expense.category,
+                    paymentMethod: expense.payment_method,
+                    notes: expense.notes,
                     timestamp: new Date(expense.date).getTime()
                 });
             });
@@ -540,7 +562,7 @@ router.get('/transactions', async (req, res) => {
         transactions.sort((a, b) => b.timestamp - a.timestamp);
 
         res.json({
-            transactions: transactions.slice(0, parseInt(limit))
+            transactions: transactions.slice(0, safeLimit)
         });
 
     } catch (error) {

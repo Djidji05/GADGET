@@ -178,34 +178,30 @@ router.get('/', requireAdmin, async (req, res) => {
 router.get('/methods', requireAdmin, async (req, res) => {
   try {
     const successfulStatuses = ['confirmed', 'shipped', 'delivered'];
-    const totalRevenue = await Order.sum('total_amount', {
-      where: { status: { [Op.in]: successfulStatuses } }
-    }) || 0;
-
-    const totalCount = await Order.count({
-      where: { status: { [Op.in]: successfulStatuses } }
+    const rows = await Order.findAll({
+      where: { status: { [Op.in]: successfulStatuses } },
+      attributes: [
+        [sequelize.fn('COALESCE', sequelize.col('payment_method'), 'MonCash'), 'method'],
+        [sequelize.fn('COUNT', sequelize.col('id')), 'count'],
+        [sequelize.fn('COALESCE', sequelize.fn('SUM', sequelize.col('total_amount')), 0), 'amount']
+      ],
+      group: [sequelize.fn('COALESCE', sequelize.col('payment_method'), 'MonCash')],
+      raw: true
     });
 
-    const methods = [
-      {
-        name: 'MonCash',
-        count: Math.round(totalCount * 0.8),
-        percentage: 80,
-        amount: totalRevenue * 0.8
-      },
-      {
-        name: 'Natcash',
-        count: Math.round(totalCount * 0.1),
-        percentage: 10,
-        amount: totalRevenue * 0.1
-      },
-      {
-        name: 'Carte de crédit',
-        count: Math.round(totalCount * 0.1),
-        percentage: 10,
-        amount: totalRevenue * 0.1
-      }
-    ];
+    const totalRevenue = rows.reduce((sum, r) => sum + parseFloat(r.amount || 0), 0);
+    const totalCount = rows.reduce((sum, r) => sum + parseInt(r.count || 0, 10), 0);
+
+    const methods = rows.map(r => {
+      const count = parseInt(r.count || 0, 10);
+      const amount = parseFloat(r.amount || 0);
+      return {
+        name: r.method || 'MonCash',
+        count,
+        percentage: totalCount > 0 ? Math.round((count / totalCount) * 100) : 0,
+        amount
+      };
+    }).sort((a, b) => b.amount - a.amount);
 
     res.json(methods);
   } catch (error) {
@@ -274,8 +270,9 @@ router.get('/export', requireAdmin, async (req, res) => {
     const { format = 'csv' } = req.query;
 
     const orders = await Order.findAll({
-      include: [{ model: User, as: 'user' }],
-      order: [['created_at', 'DESC']]
+      include: [{ model: User, as: 'user', attributes: ['id', 'name', 'email'] }],
+      order: [['created_at', 'DESC']],
+      limit: 2000
     });
 
     const escapeCsv = (val) => {
