@@ -26,6 +26,10 @@ onMounted(async () => {
   const code = route.query.code as string
   const error = route.query.error as string
 
+  if (token || code) {
+    window.history.replaceState({}, '', route.path)
+  }
+
   if (token) {
     try {
       // Store token temporarily for the API interceptor

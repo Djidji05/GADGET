@@ -16,7 +16,7 @@ router.post('/track', (req, res) => {
 
   const { path, referrer, session_id } = req.body || {};
   const uaString = req.headers['user-agent'];
-  const ipAddress = req.ip || req.headers['x-forwarded-for'];
+  const ipAddress = req.ip || req.socket?.remoteAddress || '127.0.0.1';
 
   setImmediate(async () => {
     try {

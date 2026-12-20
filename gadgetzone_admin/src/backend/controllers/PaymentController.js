@@ -229,7 +229,10 @@ class PaymentController {
                 return res.status(403).json({ error: 'Forbidden: Missing HMAC signature' });
             }
 
-            const payloadBuffer = req.rawBody || Buffer.from(JSON.stringify(req.body), 'utf8');
+            if (!req.rawBody) {
+                return res.status(400).json({ error: 'Missing raw request body for HMAC verification' });
+            }
+            const payloadBuffer = req.rawBody;
             const expectedSignature = crypto.createHmac('sha256', webhookSecret).update(payloadBuffer).digest('hex');
 
             const sigBuf = Buffer.from(signature.trim(), 'utf8');
@@ -248,7 +251,7 @@ class PaymentController {
             }
         } catch (error) {
             console.error('❌ Controller Error [handleMonCashWebhook]:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Erreur serveur interne' : error.message });
         }
     };
 
@@ -408,7 +411,7 @@ class PaymentController {
             res.json({ received: true });
         } catch (error) {
             console.error('❌ Controller Error [handleStripeWebhook]:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Erreur serveur interne' : error.message });
         }
     };
 
@@ -428,7 +431,7 @@ class PaymentController {
             }
         } catch (error) {
             console.error('❌ Controller Error [verifyCallbackPayment]:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Erreur serveur interne' : error.message });
         }
     };
 
@@ -438,7 +441,7 @@ class PaymentController {
             res.json({ success });
         } catch (error) {
             console.error('❌ Controller Error [verifyPayment]:', error);
-            res.status(500).json({ error: error.message });
+            res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Erreur serveur interne' : error.message });
         }
     };
 

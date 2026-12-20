@@ -1,4 +1,5 @@
 import express from 'express';
+import crypto from 'crypto';
 import { authenticateToken, isSeller, checkStoreActive } from '../middleware/auth.js';
 import { QRPayment } from '../models/index.js';
 
@@ -15,8 +16,8 @@ router.post('/create', authenticateToken, isSeller, checkStoreActive, async (req
             return res.status(400).json({ error: 'Montant invalide', message: 'Veuillez saisir un montant positif.' });
         }
 
-        // Générer un code unique de référence
-        const ref = 'QR_' + Math.random().toString(36).substring(2, 10).toUpperCase() + Date.now().toString().slice(-4);
+        // Générer un code unique de référence cryptographiquement sûr
+        const ref = 'QR_' + crypto.randomBytes(8).toString('hex').toUpperCase();
 
         const qrPayment = await QRPayment.create({
             store_id: req.store.id,
@@ -60,7 +61,8 @@ router.get('/:ref', authenticateToken, async (req, res) => {
         const { Store } = await import('../models/index.js');
         const qrPayment = await QRPayment.findOne({
             where: { ref },
-            include: [{ model: Store, as: 'store', attributes: ['name', 'logoUrl'] }]
+            attributes: ['id', 'ref', 'amount', 'status', 'store_id', 'created_at'],
+            include: [{ model: Store, as: 'store', attributes: ['id', 'name', 'logoUrl'] }]
         });
 
         if (!qrPayment) {

@@ -15,31 +15,30 @@ export const analyticsService = {
   },
 
   injectGA(id: string) {
-    if (document.getElementById('ga-script')) return;
+    if (!/^(G|UA|AW|DC)-[A-Z0-9-]+$/i.test(id) || document.getElementById('ga-script')) return;
 
     const script1 = document.createElement('script');
     script1.async = true;
-    script1.src = `https://www.googletagmanager.com/gtag/js?id=${id}`;
+    script1.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
     script1.id = 'ga-script';
     document.head.appendChild(script1);
 
     const script2 = document.createElement('script');
-    script2.innerHTML = `
+    script2.textContent = `
       window.dataLayer = window.dataLayer || [];
       function gtag(){dataLayer.push(arguments);}
       gtag('js', new Date());
-      gtag('config', '${id}');
+      gtag('config', ${JSON.stringify(id)});
     `;
     document.head.appendChild(script2);
-    console.log('Google Analytics injected');
   },
 
   injectFBPixel(id: string) {
-    if (document.getElementById('fb-pixel-script')) return;
+    if (!/^\d+$/.test(id) || document.getElementById('fb-pixel-script')) return;
 
     const script = document.createElement('script');
     script.id = 'fb-pixel-script';
-    script.innerHTML = `
+    script.textContent = `
       !function(f,b,e,v,n,t,s)
       {if(f.fbq)return;n=f.fbq=function(){n.callMethod?
       n.callMethod.apply(n,arguments):n.queue.push(arguments)};
@@ -48,15 +47,19 @@ export const analyticsService = {
       t.src=v;s=b.getElementsByTagName(e)[0];
       s.parentNode.insertBefore(t,s)}(window, document,'script',
       'https://connect.facebook.net/en_US/fbevents.js');
-      fbq('init', '${id}');
+      fbq('init', ${JSON.stringify(id)});
       fbq('track', 'PageView');
     `;
     document.head.appendChild(script);
 
     const noscript = document.createElement('noscript');
-    noscript.innerHTML = `<img height="1" width="1" style="display:none" src="https://www.facebook.com/tr?id=${id}&ev=PageView&noscript=1" />`;
+    const img = document.createElement('img');
+    img.height = 1;
+    img.width = 1;
+    img.style.display = 'none';
+    img.src = `https://www.facebook.com/tr?id=${encodeURIComponent(id)}&ev=PageView&noscript=1`;
+    noscript.appendChild(img);
     document.body.appendChild(noscript);
-    console.log('Facebook Pixel injected');
   },
 
   trackEvent(name: string, params: object = {}) {

@@ -32,7 +32,7 @@ export const authenticateToken = async (req, res, next) => {
       throw new Error('JWT_SECRET is not configured');
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     const userId = decoded.userId;
 
     // Vérifier l'inactivité (60 minutes)
@@ -243,7 +243,7 @@ export const optionalAuth = async (req, res, next) => {
     const token = (authHeader && authHeader.split(' ')[1]) || req.cookies.token;
 
     if (token) {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
       const user = await User.findByPk(decoded.userId, {
         attributes: { exclude: ['password', 'resetPasswordToken', 'resetPasswordExpires', 'two_factor_code', 'two_factor_expires'] }
       });

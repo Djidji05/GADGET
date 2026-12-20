@@ -61,7 +61,7 @@ router.get('/conversations', authenticateToken, async (req, res) => {
         res.json(formattedConversations);
     } catch (error) {
         console.error('Get conversations error:', error);
-        res.status(500).json({ error: 'Server error', message: error.message });
+        res.status(500).json({ error: 'Server error', ...(process.env.NODE_ENV !== 'production' && { message: error.message }) });
     }
 });
 
@@ -107,7 +107,7 @@ router.get('/conversations/:id/messages', authenticateToken, async (req, res) =>
         res.json(messages);
     } catch (error) {
         console.error('Get messages error:', error);
-        res.status(500).json({ error: 'Server error', message: error.message });
+        res.status(500).json({ error: 'Server error', ...(process.env.NODE_ENV !== 'production' && { message: error.message }) });
     }
 });
 
@@ -121,16 +121,29 @@ router.post('/send', authenticateToken, async (req, res) => {
         const { receiverId, content } = req.body;
         const senderId = req.user.id;
 
-        if (!receiverId || !content) {
+        const parsedReceiverId = parseInt(receiverId, 10);
+        if (!Number.isFinite(parsedReceiverId) || typeof content !== 'string' || !content.trim()) {
             return res.status(400).json({ error: 'Receiver and content are required' });
+        }
+        if (parsedReceiverId === senderId) {
+            return res.status(400).json({ error: 'Cannot send message to yourself' });
+        }
+        const trimmedContent = content.trim();
+        if (trimmedContent.length > 5000) {
+            return res.status(400).json({ error: 'Message trop long (max 5000 caractères)' });
+        }
+
+        const receiver = await User.findByPk(parsedReceiverId, { attributes: ['id', 'status'] });
+        if (!receiver) {
+            return res.status(404).json({ error: 'Destinataire introuvable' });
         }
 
         // Find or create conversation
         let conversation = await Conversation.findOne({
             where: {
                 [Op.or]: [
-                    { [Op.and]: [{ participant1Id: senderId }, { participant2Id: receiverId }] },
-                    { [Op.and]: [{ participant1Id: receiverId }, { participant2Id: senderId }] }
+                    { [Op.and]: [{ participant1Id: senderId }, { participant2Id: parsedReceiverId }] },
+                    { [Op.and]: [{ participant1Id: parsedReceiverId }, { participant2Id: senderId }] }
                 ]
             }
         });
@@ -138,12 +151,12 @@ router.post('/send', authenticateToken, async (req, res) => {
         if (!conversation) {
             conversation = await Conversation.create({
                 participant1Id: senderId,
-                participant2Id: receiverId,
-                lastMessage: content,
+                participant2Id: parsedReceiverId,
+                lastMessage: trimmedContent.slice(0, 500),
                 lastMessageAt: new Date()
             });
         } else {
-            conversation.lastMessage = content;
+            conversation.lastMessage = trimmedContent.slice(0, 500);
             conversation.lastMessageAt = new Date();
             await conversation.save();
         }
@@ -151,15 +164,15 @@ router.post('/send', authenticateToken, async (req, res) => {
         const message = await Message.create({
             conversationId: conversation.id,
             senderId,
-            content
+            content: trimmedContent
         });
 
         // 📡 Envoyer en temps réel via SSE au destinataire
-        sendToUser(receiverId, 'new_message', {
+        sendToUser(parsedReceiverId, 'new_message', {
             id: message.id,
             conversationId: conversation.id,
             senderId,
-            content,
+            content: trimmedContent,
             createdAt: message.createdAt
         });
 
@@ -169,12 +182,12 @@ router.post('/send', authenticateToken, async (req, res) => {
             include: [{ model: Store, as: 'store', attributes: ['name'] }]
         });
         const senderName = sender?.store?.name || sender?.name || 'Quelqu\'un';
-        webPushService.notifyNewMessage(receiverId, senderName).catch(() => {});
+        webPushService.notifyNewMessage(parsedReceiverId, senderName).catch(() => {});
 
         res.status(201).json(message);
     } catch (error) {
         console.error('Send message error:', error);
-        res.status(500).json({ error: 'Server error', message: error.message });
+        res.status(500).json({ error: 'Server error', ...(process.env.NODE_ENV !== 'production' && { message: error.message }) });
     }
 });
 

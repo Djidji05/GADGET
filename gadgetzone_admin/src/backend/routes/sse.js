@@ -17,7 +17,7 @@ router.get('/stream', async (req, res) => {
 
     let userId;
     try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET);
+        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         if (!decoded?.userId) {
             return res.status(401).json({ error: 'Token invalide' });
         }

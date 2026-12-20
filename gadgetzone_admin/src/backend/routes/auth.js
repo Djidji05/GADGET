@@ -337,6 +337,16 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
   }
 });
 
+const twoFactorAttempts = new Map();
+const MAX_2FA_ATTEMPTS = 5;
+
+const timingSafeCodeEquals = (expected, provided) => {
+  const a = Buffer.from(String(expected || ''), 'utf8');
+  const b = Buffer.from(String(provided || ''), 'utf8');
+  if (a.length === 0 || a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+};
+
 /**
  * POST /api/auth/verify-2fa
  * Vérifier le code de double authentification
@@ -358,14 +368,22 @@ router.post('/verify-2fa', authLimiter, async (req, res) => {
       return res.status(403).json({ error: 'Ce compte a été fermé ou suspendu.' });
     }
 
-    if (!user.two_factor_code || !user.two_factor_expires || user.two_factor_code !== String(code).trim()) {
+    if (!user.two_factor_code || !user.two_factor_expires || new Date() > new Date(user.two_factor_expires)) {
+      return res.status(401).json({ error: 'Code invalide ou expiré' });
+    }
+
+    if (!timingSafeCodeEquals(user.two_factor_code, String(code).trim())) {
+      const fails = (twoFactorAttempts.get(user.id) || 0) + 1;
+      if (fails >= MAX_2FA_ATTEMPTS) {
+        twoFactorAttempts.delete(user.id);
+        await user.update({ two_factor_code: null, two_factor_expires: null });
+        return res.status(401).json({ error: 'Trop de tentatives. Veuillez vous reconnecter.' });
+      }
+      twoFactorAttempts.set(user.id, fails);
       return res.status(401).json({ error: 'Code invalide' });
     }
 
-    if (new Date() > new Date(user.two_factor_expires)) {
-      return res.status(401).json({ error: 'Code expiré' });
-    }
-
+    twoFactorAttempts.delete(user.id);
     // Reset code
     await user.update({ two_factor_code: null, two_factor_expires: null });
 
@@ -460,15 +478,27 @@ router.post('/2fa/setup', authenticateToken, async (req, res) => {
  * POST /api/auth/2fa/verify-enable
  * Vérifier le code et activer le 2FA
  */
-router.post('/2fa/verify-enable', authenticateToken, async (req, res) => {
+router.post('/2fa/verify-enable', authenticateToken, authLimiter, async (req, res) => {
   try {
     const { code } = req.body;
     const user = await User.findByPk(req.user.id);
 
-    if (!code || !user.two_factor_code || !user.two_factor_expires || user.two_factor_code !== String(code).trim() || new Date() > new Date(user.two_factor_expires)) {
+    if (!code || !user.two_factor_code || !user.two_factor_expires || new Date() > new Date(user.two_factor_expires)) {
       return res.status(401).json({ error: 'Code invalide ou expiré' });
     }
 
+    if (!timingSafeCodeEquals(user.two_factor_code, String(code).trim())) {
+      const fails = (twoFactorAttempts.get(user.id) || 0) + 1;
+      if (fails >= MAX_2FA_ATTEMPTS) {
+        twoFactorAttempts.delete(user.id);
+        await user.update({ two_factor_code: null, two_factor_expires: null });
+        return res.status(401).json({ error: 'Trop de tentatives. Veuillez demander un nouveau code.' });
+      }
+      twoFactorAttempts.set(user.id, fails);
+      return res.status(401).json({ error: 'Code invalide ou expiré' });
+    }
+
+    twoFactorAttempts.delete(user.id);
     await user.update({
       two_factor_enabled: true,
       two_factor_code: null,
@@ -550,10 +580,12 @@ router.put('/profile', authenticateToken, validateProfileUpdate, async (req, res
       fullName = `${firstName || ''} ${lastName || ''}`.trim();
     }
 
+    const normalizedEmail = email ? String(email).trim().toLowerCase() : undefined;
+
     // Vérifier si l'email est déjà utilisé par un autre utilisateur
-    if (email && email !== req.user.email) {
+    if (normalizedEmail && normalizedEmail !== req.user.email) {
       const existingUser = await User.findOne({
-        where: { email, id: { [Sequelize.Op.ne]: userId } }
+        where: { email: normalizedEmail, id: { [Sequelize.Op.ne]: userId } }
       });
 
       if (existingUser) {
@@ -566,7 +598,7 @@ router.put('/profile', authenticateToken, validateProfileUpdate, async (req, res
 
     const updates = {};
     if (fullName) updates.name = fullName;
-    if (email) updates.email = email;
+    if (normalizedEmail) updates.email = normalizedEmail;
     if (phone !== undefined) updates.phone = phone;
     if (notif_email !== undefined) updates.notif_email = Boolean(notif_email);
     if (notif_push !== undefined) updates.notif_push = Boolean(notif_push);

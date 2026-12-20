@@ -151,7 +151,12 @@
             <div v-else class="flex flex-col items-center py-12">
               <i class="fas fa-file-pdf text-6xl text-red-500 mb-4"></i>
               <p class="font-bold text-gray-900 dark:text-white mb-2">Justificatif PDF</p>
-              <a :href="application.settings.identityData" download class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-2xl font-bold shadow-lg shadow-blue-500/20 transition-all flex items-center gap-2">
+              <a
+                v-if="/^(data:application\/pdf;|https:\/\/|\/uploads\/)/i.test(application.settings.identityData)"
+                :href="application.settings.identityData"
+                download
+                class="bg-blue-600 hover:bg-blue-700 text-white px-8 py-3 rounded-2xl font-bold shadow-lg shadow-blue-500/20 transition-all flex items-center gap-2"
+              >
                 <i class="fas fa-download"></i>
                 Télécharger le document
               </a>

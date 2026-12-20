@@ -1,7 +1,7 @@
 import express from 'express';
 import jwt from 'jsonwebtoken';
 import rateLimit from 'express-rate-limit';
-import { authenticateToken, checkStoreActive } from '../middleware/auth.js';
+import { authenticateToken, isSeller, checkStoreActive } from '../middleware/auth.js';
 import deliveryController from '../controllers/DeliveryController.js';
 import { Order, OrderItem, Product } from '../models/index.js';
 import OrderService from '../services/OrderService.js';
@@ -34,7 +34,7 @@ router.post('/runner-verify', runnerVerifyLimiter, async (req, res) => {
         // 1. Vérifier la validité du jeton du livreur (JWT)
         let decoded;
         try {
-            decoded = jwt.verify(sessionToken, process.env.JWT_SECRET);
+            decoded = jwt.verify(sessionToken, process.env.JWT_SECRET, { algorithms: ['HS256'] });
         } catch (jwtError) {
             return res.status(401).json({ error: 'Session de livraison expirée ou invalide. Veuillez demander un nouveau lien de livraison.' });
         }
@@ -73,7 +73,7 @@ router.post('/runner-verify', runnerVerifyLimiter, async (req, res) => {
         res.json({ success: true, orderId: order.id, result });
     } catch (error) {
         console.error('❌ Error in runner-verify route:', error);
-        res.status(500).json({ error: error.message || 'Server error' });
+        res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Erreur serveur' : (error.message || 'Server error') });
     }
 });
 
@@ -91,7 +91,7 @@ router.post('/verify-scan', deliveryController.verifyScan);
  * POST /api/delivery/session
  * Générer un jeton de session de livraison temporaire (JWT valide 12 heures) pour le vendeur.
  */
-router.post('/session', checkStoreActive, async (req, res) => {
+router.post('/session', isSeller, checkStoreActive, async (req, res) => {
     try {
         if (!req.store) {
             return res.status(400).json({ error: 'Aucune boutique associée à ce compte.' });

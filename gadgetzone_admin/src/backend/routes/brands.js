@@ -4,7 +4,27 @@ import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import multer from 'multer';
 import path from 'path';
 import fs from 'fs';
+import sharp from 'sharp';
 import { clearCache } from '../middleware/cacheMiddleware.js';
+
+const isSafeBrandUrl = (url) => {
+    if (!url || typeof url !== 'string') return false;
+    const trimmed = url.trim();
+    return trimmed.startsWith('/uploads/') || /^https?:\/\//i.test(trimmed);
+};
+
+const reencodeBrandLogo = async (file) => {
+    const outputName = `${path.parse(file.filename).name}.webp`;
+    const outputPath = path.join(path.dirname(file.path), outputName);
+    await sharp(file.path)
+        .resize(600, 600, { withoutEnlargement: true, fit: 'inside' })
+        .webp({ quality: 85 })
+        .toFile(outputPath);
+    if (outputPath !== file.path && fs.existsSync(file.path)) {
+        fs.unlinkSync(file.path);
+    }
+    return `/uploads/brands/${outputName}`;
+};
 
 const router = express.Router();
 
@@ -68,9 +88,16 @@ router.post('/', authenticateToken, requireAdmin, (req, res, next) => {
             return res.status(400).json({ error: 'Le nom de la marque est requis.' });
         }
 
-        const logo_url = req.file 
-            ? `/uploads/brands/${req.file.filename}` 
-            : (req.body.logo_url || req.body.logo || null);
+        let logo_url = null;
+        if (req.file) {
+            logo_url = await reencodeBrandLogo(req.file);
+        } else if (req.body.logo_url || req.body.logo) {
+            const candidate = req.body.logo_url || req.body.logo;
+            if (!isSafeBrandUrl(candidate)) {
+                return res.status(400).json({ error: 'URL de logo invalide.' });
+            }
+            logo_url = candidate.trim();
+        }
 
         const brand = await Brand.create({
             name: name.trim(),
@@ -85,7 +112,7 @@ router.post('/', authenticateToken, requireAdmin, (req, res, next) => {
         if (error.name === 'SequelizeUniqueConstraintError') {
             return res.status(400).json({ error: 'Une marque portant ce nom existe déjà.' });
         }
-        res.status(500).json({ error: error.message || 'Erreur lors de la création de la marque' });
+        res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Erreur lors de la création de la marque' : (error.message || 'Erreur lors de la création de la marque') });
     }
 });
 
@@ -107,9 +134,12 @@ router.put('/:id', authenticateToken, requireAdmin, (req, res, next) => {
         if (name && name.trim()) brand.name = name.trim();
         if (description !== undefined) brand.description = description ? description.trim() : null;
         if (req.file) {
-            brand.logo_url = `/uploads/brands/${req.file.filename}`;
+            brand.logo_url = await reencodeBrandLogo(req.file);
         } else if (req.body.logo_url !== undefined) {
-            brand.logo_url = req.body.logo_url;
+            if (req.body.logo_url && !isSafeBrandUrl(req.body.logo_url)) {
+                return res.status(400).json({ error: 'URL de logo invalide.' });
+            }
+            brand.logo_url = req.body.logo_url ? req.body.logo_url.trim() : null;
         }
 
         await brand.save();
@@ -120,7 +150,7 @@ router.put('/:id', authenticateToken, requireAdmin, (req, res, next) => {
         if (error.name === 'SequelizeUniqueConstraintError') {
             return res.status(400).json({ error: 'Une marque portant ce nom existe déjà.' });
         }
-        res.status(500).json({ error: error.message || 'Erreur lors de la mise à jour' });
+        res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Erreur lors de la mise à jour' : (error.message || 'Erreur lors de la mise à jour') });
     }
 });
 
@@ -135,7 +165,7 @@ router.delete('/:id', authenticateToken, requireAdmin, async (req, res) => {
         res.json({ message: 'Marque supprimée' });
     } catch (error) {
         console.error('Error deleting brand:', error);
-        res.status(500).json({ error: error.message || 'Erreur lors de la suppression' });
+        res.status(500).json({ error: process.env.NODE_ENV === 'production' ? 'Erreur lors de la suppression' : (error.message || 'Erreur lors de la suppression') });
     }
 });
 
