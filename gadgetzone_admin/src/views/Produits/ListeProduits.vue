@@ -541,14 +541,12 @@ const loadProduits = async () => {
   try {
     const role = authStore.user?.role?.toLowerCase();
     
-    // Charger le catalogue normal
-    let data;
-    if (role === 'seller') {
-      data = await vendorService.getProducts();
-    } else {
-      data = await productService.getAll();
-    }
-    
+    // Charger le catalogue normal et la modération en parallèle
+    const [data, moderationData] = await Promise.all([
+      role === 'seller' ? vendorService.getProducts() : productService.getAll(),
+      authStore.isAdmin ? adminService.getProductsToModerate() : Promise.resolve(null)
+    ]);
+
     // Mapper les données de l'API vers le format d'affichage
     const productsArray = Array.isArray(data) ? data : (data?.products || []);
     produits.value = productsArray.map((p: any) => ({
@@ -566,9 +564,7 @@ const loadProduits = async () => {
       store_name: p.store?.name || 'Panyem'
     }));
 
-    // Si admin, charger aussi les produits en attente
-    if (authStore.isAdmin) {
-      const moderationData = await adminService.getProductsToModerate();
+    if (moderationData) {
       pendingProducts.value = moderationData.products || [];
     }
   } catch (e) {

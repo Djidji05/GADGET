@@ -14,17 +14,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, watch } from 'vue'
+import { computed, defineAsyncComponent, h, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useSettingsStore } from '@/stores/settings'
 import { inactivityTracker } from '@/services/inactivity'
-import AdminLayout from './components/layout/AdminLayout.vue'
 import AuthLayout from './components/layout/AuthLayout.vue'
 import ThemeProvider from './components/layout/ThemeProvider.vue'
 import SidebarProvider from './components/layout/SidebarProvider.vue'
 import NotificationProvider from './components/ui/NotificationProvider.vue'
-import { h } from 'vue'
+const AdminLayout = defineAsyncComponent(() => import('./components/layout/AdminLayout.vue'))
 
 const AdminLayoutWithProviders = {
   setup(props: any, { slots }: any) {
@@ -45,6 +44,16 @@ authStore.init()
 
 onMounted(() => {
   settingsStore.fetchGeneralSettings()
+  if (authStore.isAuthenticated) {
+    if (!localStorage.getItem('auth_token') && authStore.token) {
+      localStorage.setItem('auth_token', authStore.token)
+    }
+    if (!localStorage.getItem('user_data') && authStore.user) {
+      localStorage.setItem('user_data', JSON.stringify(authStore.user))
+    }
+    inactivityTracker.start()
+    startTokenRefresh()
+  }
 })
 
 const layout = computed(() => {
@@ -67,8 +76,8 @@ const startTokenRefresh = () => {
   stopTokenRefresh() // Nettoyer avant de démarrer
   
   refreshInterval = setInterval(async () => {
-    // Si l'utilisateur est connecté et a été actif récemment
-    if (authStore.isAuthenticated && !inactivityTracker.isInactive(ACTIVITY_THRESHOLD)) {
+    // Si l'utilisateur est connecté, onglet actif et a été actif récemment
+    if (document.visibilityState === 'visible' && authStore.isAuthenticated && !inactivityTracker.isInactive(ACTIVITY_THRESHOLD)) {
       await authStore.refreshToken()
     }
   }, REFRESH_RATE)
@@ -89,22 +98,6 @@ watch(() => authStore.isAuthenticated, (isAuthenticated) => {
   } else {
     inactivityTracker.stop()
     stopTokenRefresh()
-  }
-})
-
-onMounted(() => {
-  // Si l'utilisateur est déjà connecté (persistance)
-  if (authStore.isAuthenticated) {
-    // Synchroniser localStorage si les clés directes manquent
-    if (!localStorage.getItem('auth_token') && authStore.token) {
-      localStorage.setItem('auth_token', authStore.token)
-    }
-    if (!localStorage.getItem('user_data') && authStore.user) {
-      localStorage.setItem('user_data', JSON.stringify(authStore.user))
-    }
-    
-    inactivityTracker.start()
-    startTokenRefresh()
   }
 })
 

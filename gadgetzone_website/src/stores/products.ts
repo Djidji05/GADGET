@@ -194,30 +194,36 @@ export const useProductsStore = defineStore('products', () => {
     }
   }
 
+  let latestHomePromise: Promise<any> | null = null
+  let latestHomeKey = ''
+
+  const fetchLatestHomeProducts = async () => {
+    const key = `${userLat.value || ''}:${userLng.value || ''}`
+    if (latestHomePromise && latestHomeKey === key) {
+      return latestHomePromise
+    }
+    latestHomeKey = key
+    latestHomePromise = productsService.getProducts({
+      limit: 12,
+      lat: userLat.value || undefined,
+      lng: userLng.value || undefined
+    }).finally(() => {
+      setTimeout(() => { latestHomePromise = null }, 2000)
+    })
+    return latestHomePromise
+  }
+
   const loadFeaturedProducts = async () => {
     try {
-      console.log('⭐ Loading featured products...')
       startLoading()
       error.value = null
       usingFallback.value = false
 
-      // If no localStorage products, try API
-      const response = await productsService.getProducts({ 
-        limit: 12,
-        lat: userLat.value || undefined,
-        lng: userLng.value || undefined
-      })
-      console.log('⭐ Featured products response:', response)
+      const response = await fetchLatestHomeProducts()
 
       if (isValidApiResponse(response) && Array.isArray(response)) {
-        if (response.length === 0) {
-          // Keep empty if API returns empty, don't force fallback immediately unless error
-          console.log('⭐ No featured products found in API')
-        }
         featuredProducts.value = response
-        console.log('✅ Featured products loaded from API:', response.length)
       } else if (isValidApiResponse(response) && response.products && Array.isArray(response.products)) {
-        // Handle paginated response if any
         featuredProducts.value = response.products
       } else {
         throw new Error('Invalid API response')
@@ -229,7 +235,6 @@ export const useProductsStore = defineStore('products', () => {
         errorResponse.response?.data?.message ||
         'Impossible de charger les produits vedettes'
 
-      // Ne plus utiliser de fallback (Demande utilisateur)
       featuredProducts.value = []
       usingFallback.value = false
     } finally {
@@ -239,28 +244,21 @@ export const useProductsStore = defineStore('products', () => {
 
   const loadNewProducts = async () => {
     try {
-      console.log('🆕 Loading new products...')
       startLoading()
       error.value = null
       usingFallback.value = false
 
-      // Fetch latest 12 products (regardless of is_new flag) to ensure auto-update
-      const response = await productsService.getProducts({ 
-        limit: 12,
-        lat: userLat.value || undefined,
-        lng: userLng.value || undefined
-      })
-      console.log('🆕 New products response:', response)
+      const response = await fetchLatestHomeProducts()
 
       if (isValidApiResponse(response) && response.products && Array.isArray(response.products)) {
         newProducts.value = response.products
-        console.log('✅ New products loaded from API:', response.products.length)
+      } else if (isValidApiResponse(response) && Array.isArray(response)) {
+        newProducts.value = response
       } else {
         throw new Error('Invalid API response')
       }
     } catch (err: unknown) {
       console.warn('⚠️ New products API failed, using fallback')
-      // Fallback logic if needed
       newProducts.value = []
     } finally {
       stopLoading()

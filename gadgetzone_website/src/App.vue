@@ -1,21 +1,21 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, computed, watch } from 'vue'
+import { defineAsyncComponent, onMounted, onUnmounted, ref, computed, watch } from 'vue'
 import { RouterView, useRoute } from 'vue-router'
 import AppNavbar from '@/components/layout/AppNavbar.vue'
 import AppFooter from '@/components/layout/AppFooter.vue'
-import AIAssistant from '@/components/ui/AIAssistant.vue'
-import MobileSearchOverlay from '@/components/layout/MobileSearchOverlay.vue'
 import BottomNav from '@/components/layout/BottomNav.vue'
-import SellerBottomNav from '@/components/layout/SellerBottomNav.vue'
 import AnnouncementBar from '@/components/layout/AnnouncementBar.vue'
+import GlobalToastContainer from '@/components/ui/GlobalToastContainer.vue'
+const AIAssistant = defineAsyncComponent(() => import('@/components/ui/AIAssistant.vue'))
+const MobileSearchOverlay = defineAsyncComponent(() => import('@/components/layout/MobileSearchOverlay.vue'))
+const SellerBottomNav = defineAsyncComponent(() => import('@/components/layout/SellerBottomNav.vue'))
+const GlobalModal = defineAsyncComponent(() => import('@/components/ui/GlobalModal.vue'))
+const CookieConsent = defineAsyncComponent(() => import('@/components/ui/CookieConsent.vue'))
 import { useAuthStore } from '@/stores/auth'
 import { usePersonalizationStore } from '@/stores/personalization'
 import { useHistoryStore } from '@/stores/history'
 import { useDevice } from '@/composables/useDevice'
 import { useUiStore } from '@/stores/ui'
-import GlobalToastContainer from '@/components/ui/GlobalToastContainer.vue'
-import GlobalModal from '@/components/ui/GlobalModal.vue'
-import CookieConsent from '@/components/ui/CookieConsent.vue'
 import { useSSEStore } from '@/stores/sse'
 import { useLoyaltyStore } from '@/stores/loyalty'
 import { useNotificationsStore } from '@/stores/notifications'
@@ -139,7 +139,6 @@ onMounted(() => {
   authStore.initAuth()
   historyStore.init()
   personalizationStore.loadAds()
-  settingsStore.fetchGeneralSettings()
   window.addEventListener('scroll', handleScroll)
   handleScroll()
 
@@ -154,7 +153,7 @@ onMounted(() => {
 
   const REFRESH_INTERVAL = 5 * 60 * 1000
   refreshTimer = setInterval(() => {
-    if (authStore.isAuthenticated) {
+    if (authStore.isAuthenticated && document.visibilityState === 'visible') {
       authStore.fetchUserProfile().catch(() => {})
     }
   }, REFRESH_INTERVAL)

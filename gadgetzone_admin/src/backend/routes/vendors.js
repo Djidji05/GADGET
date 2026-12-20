@@ -4,6 +4,7 @@ import { slugify } from '../utils/slugify.js';
 import PaymentService from '../services/PaymentService.js';
 import OrderService from '../services/OrderService.js';
 import { authenticateToken, requireAdmin, isSeller, checkStoreActive, optionalAuth } from '../middleware/auth.js';
+import { cacheMiddleware } from '../middleware/cacheMiddleware.js';
 
 import { Op } from 'sequelize';
 import { notifyNewVendorApplication, notifyOrderStatusChange } from '../utils/notificationHelper.js';
@@ -14,7 +15,7 @@ const router = express.Router();
  * GET /api/vendors
  * Get all active vendors (public)
  */
-router.get('/', async (req, res) => {
+router.get('/', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'pub' }), async (req, res) => {
     try {
         const vendors = await Store.findAll({
             where: { status: 'active' },
@@ -508,7 +509,7 @@ router.get('/me/products', authenticateToken, isSeller, checkStoreActive, async 
  * GET /api/vendors/me/summary
  * Get quick stats for notifications (pending orders, unread messages)
  */
-router.get('/me/summary', authenticateToken, isSeller, checkStoreActive, async (req, res) => {
+router.get('/me/summary', authenticateToken, isSeller, checkStoreActive, cacheMiddleware(1, { allowAuthenticated: true, scopeByUser: true, prefix: 'vendor' }), async (req, res) => {
     try {
         const userId = req.user.id;
         const storeId = req.store.id;
@@ -859,7 +860,7 @@ router.patch('/me/orders/:id', authenticateToken, isSeller, checkStoreActive, as
  * GET /api/vendors/me/stats
  * Get detailed stats for the dashboard
  */
-router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, async (req, res) => {
+router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, cacheMiddleware(2, { allowAuthenticated: true, scopeByUser: true, prefix: 'vendor' }), async (req, res) => {
     try {
         const userId = req.user.id;
         const storeId = req.store.id;
@@ -967,12 +968,14 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, async (re
                 raw: true
             }),
 
-            // 8. Order Success Ratio (Health)
-            Order.findAll({
-                where: { store_id: storeId, status: { [Op.in]: ['delivered', 'cancelled'] } },
-                attributes: ['status'],
-                raw: true
-            }),
+            // 8. Order Success Ratio (Health) via SQL aggregation instead of full table scan
+            db.sequelize.query(`
+                SELECT
+                    COUNT(*) FILTER (WHERE status = 'delivered') AS delivered_count,
+                    COUNT(*) AS total_count
+                FROM orders
+                WHERE store_id = :storeId AND status IN ('delivered', 'cancelled')
+            `, { replacements: { storeId }, type: 'SELECT' }),
 
             // 9. Unread Messages for Vendor
             Message.count({
@@ -1031,9 +1034,11 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, async (re
 
         // Calculate Health Score
         let healthScoreValue = 100;
-        if (healthOrders && healthOrders.length > 0) {
-            const delivered = healthOrders.filter(o => o.status === 'delivered').length;
-            healthScoreValue = Math.round((delivered / healthOrders.length) * 100);
+        const healthRow = Array.isArray(healthOrders) ? healthOrders[0] : healthOrders;
+        const healthTotal = parseInt(healthRow?.total_count || 0);
+        if (healthTotal > 0) {
+            const delivered = parseInt(healthRow?.delivered_count || 0);
+            healthScoreValue = Math.round((delivered / healthTotal) * 100);
         }
 
         // Conversion Rate (Ratio of customers to products or orders to views)

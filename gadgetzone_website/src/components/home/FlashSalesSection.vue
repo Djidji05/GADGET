@@ -32,6 +32,8 @@
           <img 
             :src="normalizeImageUrl(sale.product?.image_url)" 
             :alt="sale.product?.name"
+            loading="lazy"
+            decoding="async"
             class="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
           >
           <div class="absolute top-2 left-2 bg-red-500 text-white text-[10px] font-black px-2 py-1 rounded-lg shadow">
@@ -111,8 +113,9 @@ onMounted(async () => {
     const { data } = await api.get('/flash-sales/active')
     flashSales.value = data.flash_sales || []
   } catch {}
-  // Timer tick chaque seconde
-  timerInterval = setInterval(() => { now.value = Date.now() }, 1_000)
+  if (flashSales.value.length > 0) {
+    timerInterval = setInterval(() => { now.value = Date.now() }, 1_000)
+  }
 })
 
 onUnmounted(() => {

@@ -288,7 +288,9 @@ let statsInterval: any = null;
 
 onMounted(() => {
   fetchNotificationStats();
-  statsInterval = setInterval(fetchNotificationStats, 60000);
+  statsInterval = setInterval(() => {
+    if (document.visibilityState === 'visible') fetchNotificationStats();
+  }, 60000);
 });
 
 onUnmounted(() => {

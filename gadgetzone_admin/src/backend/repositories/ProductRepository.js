@@ -1,6 +1,7 @@
 import BaseRepository from './BaseRepository.js';
 import { Product, Category, Brand, Review, Store, Offer, FlashSale, Boost } from '../models/index.js';
 import { Op, Sequelize } from 'sequelize';
+import { getCache, setCache } from '../config/redis.js';
 
 export default class ProductRepository extends BaseRepository {
     constructor() {
@@ -13,7 +14,14 @@ export default class ProductRepository extends BaseRepository {
                 { model: Category, as: 'category' },
                 { model: Brand, as: 'brand' },
                 { model: Store, as: 'store' },
-                { model: Review, as: 'reviews' },
+                {
+                    model: Review,
+                    as: 'reviews',
+                    where: { status: 'approved' },
+                    separate: true,
+                    order: [['created_at', 'DESC']],
+                    limit: 20
+                },
                 {
                     model: FlashSale,
                     as: 'flashSales',
@@ -37,7 +45,14 @@ export default class ProductRepository extends BaseRepository {
                 { model: Category, as: 'category' },
                 { model: Brand, as: 'brand' },
                 { model: Store, as: 'store' },
-                { model: Review, as: 'reviews' },
+                {
+                    model: Review,
+                    as: 'reviews',
+                    where: { status: 'approved' },
+                    separate: true,
+                    order: [['created_at', 'DESC']],
+                    limit: 20
+                },
                 {
                     model: FlashSale,
                     as: 'flashSales',
@@ -127,11 +142,15 @@ export default class ProductRepository extends BaseRepository {
         if (category) {
             const categoryId = parseInt(category);
             if (!isNaN(categoryId)) {
-                // Optimisé: Récupère toutes les catégories en une fois pour construire l'arbre en mémoire
-                const allCategories = await Category.findAll({
-                    attributes: ['id', 'parentId'],
-                    raw: true
-                });
+                // Optimisé: Récupère et met en cache l'arbre des catégories (TTL 5 min)
+                let allCategories = await getCache('categories:tree:ids');
+                if (!allCategories) {
+                    allCategories = await Category.findAll({
+                        attributes: ['id', 'parentId'],
+                        raw: true
+                    });
+                    await setCache('categories:tree:ids', allCategories, 300);
+                }
 
                 const getDescendants = (parentId, list) => {
                     const children = list.filter(c => c.parentId === parentId);
@@ -261,6 +280,7 @@ export default class ProductRepository extends BaseRepository {
                     attributes: ['id', 'price', 'stock', 'condition', 'sales_count'],
                     where: { is_active: true, stock: { [Op.gt]: 0 } },
                     required: false,
+                    separate: true,
                     limit: 1,
                     order: [['sales_count', 'DESC'], ['price', 'ASC']]
                 },
@@ -268,21 +288,21 @@ export default class ProductRepository extends BaseRepository {
                     model: FlashSale,
                     as: 'flashSales',
                     where: { status: 'active', end_at: { [Op.gt]: new Date() } },
-                    required: false
+                    required: false,
+                    separate: true
                 },
                 {
                     model: Boost,
                     as: 'boosts',
                     where: { status: 'active' },
-                    required: false
+                    required: false,
+                    separate: true
                 }
             ],
             attributes: {
                 exclude: ['description', 'specifications', 'features', 'images', 'variants', 'admin_note']
             },
-            order: this._getOrderClause(sortBy),
-            raw: true,
-            nest: true
+            order: this._getOrderClause(sortBy)
         });
 
         return {

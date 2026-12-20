@@ -137,11 +137,9 @@ router.post('/', authenticateToken, uploadLimiter, (req, res, next) => {
             };
         };
 
-        const imageResults = [];
-        for (const file of imageFiles) {
-            const uploaded = await uploadFileHelper(file, 'products');
-            imageResults.push(uploaded);
-        }
+        const imageResults = await Promise.all(
+            imageFiles.map(file => uploadFileHelper(file, 'products'))
+        );
 
         let videoResult = null;
         if (videoFiles.length > 0) {

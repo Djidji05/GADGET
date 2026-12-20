@@ -607,8 +607,6 @@ import { useRoute } from 'vue-router'
 import { adminService, refundService } from '@/services/api'
 import { paiementsService } from '@/services/paiements'
 import { useUIStore } from '@/stores/ui'
-import jsPDF from 'jspdf'
-import autoTable from 'jspdf-autotable'
 
 const route = useRoute()
 const uiStore = useUIStore()
@@ -902,8 +900,12 @@ const loadRevenueData = async () => {
   }
 }
 
-const handleExport = () => {
+const handleExport = async () => {
   try {
+    const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+      import('jspdf'),
+      import('jspdf-autotable')
+    ])
     const doc = new jsPDF()
     const timestamp = new Date().toISOString().split('T')[0]
     

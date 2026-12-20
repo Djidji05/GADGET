@@ -8,15 +8,16 @@ import { getCache, setCache, delCache, delCacheByPattern } from '../config/redis
 const memoryCache = new Map();
 const MAX_MEMORY_CACHE_ENTRIES = 500;
 
-export const cacheMiddleware = (durationInMinutes = 5) => {
+export const cacheMiddleware = (durationInMinutes = 5, options = {}) => {
+    const { allowAuthenticated = false, prefix = '', scopeByUser = false } = options;
     return async (req, res, next) => {
         // Only cache GET requests
         if (req.method !== 'GET') {
             return next();
         }
 
-        // Bypass cache for authenticated requests to prevent cross-role cache poisoning (e.g. admin vs public)
-        if (req.headers['authorization'] || req.cookies?.token) {
+        // Bypass cache for authenticated requests unless explicitly allowed (e.g. shared admin stats or public endpoints)
+        if (!allowAuthenticated && (req.headers['authorization'] || req.cookies?.token)) {
             return next();
         }
 
@@ -25,7 +26,9 @@ export const cacheMiddleware = (durationInMinutes = 5) => {
             return next();
         }
 
-        const key = req.originalUrl || req.url;
+        const rawUrl = req.originalUrl || req.url;
+        const userScope = scopeByUser && req.user?.id ? `:u${req.user.id}` : '';
+        const key = `${prefix ? `${prefix}:` : ''}${rawUrl}${userScope}`;
 
         try {
             // 1. Try Redis Cache first

@@ -1,6 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import HomeView from '../views/HomeView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -8,7 +7,7 @@ const router = createRouter({
     {
       path: '/',
       name: 'home',
-      component: HomeView,
+      component: () => import('../views/HomeView.vue'),
       meta: { title: 'Accueil - Panyem' },
     },
     {
@@ -546,9 +545,9 @@ router.beforeEach(async (to, from, next) => {
   const uiStore = useUiStore()
   const settingsStore = useSettingsStore()
 
-  // Fetch settings once if not yet loaded from backend
+  // Fetch settings in background without blocking initial route render
   if (!settingsStore.hasFetched) {
-    await settingsStore.fetchGeneralSettings()
+    settingsStore.fetchGeneralSettings().catch(() => {})
   }
 
   // Check Maintenance Mode (Only visible to non-admins and if route is not login/admin pages)

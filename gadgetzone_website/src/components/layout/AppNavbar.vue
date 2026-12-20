@@ -211,7 +211,7 @@
         <!-- Top bar mobile -->
         <div class="mobile-top-bar">
           <router-link to="/" class="flex items-center gap-2">
-            <img src="/images/logo.png" alt="Panyem" width="36" height="36" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
+            <img src="/images/logo-panyem.png" alt="Panyem" width="36" height="36" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
             <span class="text-base font-black tracking-tight text-gray-900 dark:text-white">Pan<span class="text-blue-600">yem</span></span>
           </router-link>
           
@@ -332,7 +332,7 @@
         <!-- Logo -->
         <div class="flex items-center mr-6">
           <router-link to="/" class="flex items-center gap-2.5" aria-label="Panyem - Page d'accueil">
-            <img src="/images/logo.png" alt="Panyem Logo" width="36" height="36" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
+            <img src="/images/logo-panyem.png" alt="Panyem Logo" width="36" height="36" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
             <span class="text-lg font-black tracking-tight text-gray-900 dark:text-white">Pan<span class="text-blue-600">yem</span></span>
           </router-link>
         </div>
@@ -877,7 +877,7 @@
              </div>
              
              <div v-else class="flex items-center gap-2.5">
-               <img src="/images/logo.png" class="h-10 w-10 rounded-xl object-cover shadow-sm" width="40" height="40" alt="Panyem">
+               <img src="/images/logo-panyem.png" class="h-10 w-10 rounded-xl object-cover shadow-sm" width="40" height="40" alt="Panyem">
                <span class="text-lg font-black tracking-tight text-gray-900 dark:text-white">Pan<span class="text-blue-600">yem</span></span>
              </div>
           </div>
@@ -1273,10 +1273,12 @@ const startPolling = () => {
     stopPolling()
     if (authStore.isAuthenticated) {
         notificationsStore.fetchNotifications()
-        // Poll for new notifications every 60 seconds
+        // Poll for new notifications every 60 seconds (only when tab is visible)
         notificationInterval = window.setInterval(() => {
             if (authStore.isAuthenticated) {
-                notificationsStore.fetchNotifications(true)
+                if (document.visibilityState === 'visible') {
+                    notificationsStore.fetchNotifications(true)
+                }
             } else {
                 stopPolling()
             }

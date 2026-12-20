@@ -56,11 +56,12 @@ export default class OrderRepository extends BaseRepository {
         const transaction = options.transaction || null;
         const order = await this.model.create(orderData, { transaction });
 
-        const itemPromises = itemsData.map(item =>
-            OrderItem.create({ ...item, order_id: order.id }, { transaction })
-        );
-
-        await Promise.all(itemPromises);
+        if (itemsData && itemsData.length > 0) {
+            await OrderItem.bulkCreate(
+                itemsData.map(item => ({ ...item, order_id: order.id })),
+                { transaction }
+            );
+        }
         return order;
     }
 }

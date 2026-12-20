@@ -47,7 +47,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, inject, watch } from 'vue'
 import VueApexCharts from 'vue3-apexcharts'
-import { api } from '@/services/api'
+import { getCachedSalesData } from '@/services/api'
 import { useTheme } from '../layout/ThemeProvider.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -178,16 +178,10 @@ const fetchSalesData = async (period: string) => {
 
   try {
     isLoading.value = true
-    console.log('📊 Fetching sales data for period:', period)
-    
-    const response = await api.get('/stats/sales-data', {
-      params: { period, year: new Date().getFullYear() }
-    })
-    
-    console.log('✅ Sales data received:', response.data)
-    salesData.value = response.data.sales || []
-    revenueData.value = response.data.revenue || []
-    categories.value = response.data.labels || []
+    const data = await getCachedSalesData(period)
+    salesData.value = data.sales || []
+    revenueData.value = data.revenue || []
+    categories.value = data.labels || []
   } catch (error) {
     console.error('❌ Error fetching sales data:', error)
     salesData.value = []

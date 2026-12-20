@@ -11,36 +11,36 @@ const router = express.Router();
  * PUBLIC: /api/stats/track
  * Enregistrer une visite anonyme pour les analyses d'appareils
  */
-router.post('/track', async (req, res) => {
-  try {
-    const { path, referrer, session_id } = req.body;
-    const uaString = req.headers['user-agent'];
-    
-    const parser = new UAParser(uaString);
-    const result = parser.getResult();
+router.post('/track', (req, res) => {
+  res.status(204).send();
 
-    // Normalisation du type d'appareil
-    let deviceType = result.device.type || 'desktop';
-    if (!['mobile', 'tablet', 'desktop', 'console', 'smarttv', 'wearable', 'embedded'].includes(deviceType)) {
+  const { path, referrer, session_id } = req.body || {};
+  const uaString = req.headers['user-agent'];
+  const ipAddress = req.ip || req.headers['x-forwarded-for'];
+
+  setImmediate(async () => {
+    try {
+      const parser = new UAParser(uaString);
+      const result = parser.getResult();
+
+      let deviceType = result.device.type || 'desktop';
+      if (!['mobile', 'tablet', 'desktop', 'console', 'smarttv', 'wearable', 'embedded'].includes(deviceType)) {
         deviceType = 'other';
+      }
+
+      await Visit.create({
+        ip_address: ipAddress,
+        device_type: deviceType,
+        browser: result.browser.name || 'Unknown',
+        os: result.os.name || 'Unknown',
+        referrer: referrer || 'Direct',
+        path: path || '/',
+        session_id: session_id || null
+      });
+    } catch (error) {
+      console.error('⚠️ Track Error:', error.message);
     }
-
-    await Visit.create({
-      ip_address: req.ip || req.headers['x-forwarded-for'],
-      device_type: deviceType,
-      browser: result.browser.name || 'Unknown',
-      os: result.os.name || 'Unknown',
-      referrer: referrer || 'Direct',
-      path: path || '/',
-      session_id: session_id || null
-    });
-
-    res.status(204).send();
-  } catch (error) {
-    // Échec silencieux pour ne pas impacter l'utilisateur final
-    console.error('⚠️ Track Error:', error.message);
-    res.status(204).send();
-  }
+  });
 });
 
 // 🔒 SÉCURITÉ: Toutes les autres routes de statistiques nécessitent une authentification admin
@@ -72,7 +72,7 @@ const getStartDate = (period) => {
  * GET /api/stats/overview
  * Vue d'ensemble des statistiques avec évolution
  */
-router.get('/overview', authenticateToken, requireAdmin, cacheMiddleware(5), async (req, res) => {
+router.get('/overview', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const period = req.query.period || '30j';
     const startDate = getStartDate(period);
@@ -194,7 +194,7 @@ router.get('/overview', authenticateToken, requireAdmin, cacheMiddleware(5), asy
  * GET /api/stats/notifications-count
  * Badges de notifications pour la sidebar (admin)
  */
-router.get('/notifications-count', cacheMiddleware(1), async (req, res) => {
+router.get('/notifications-count', cacheMiddleware(1, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     // 🚀 Optimisation : Exécuter toutes les requêtes en parallèle (batching)
     const results = await Promise.all([
@@ -256,7 +256,7 @@ router.get('/notifications-count', cacheMiddleware(1), async (req, res) => {
  * GET /api/stats/top-products
  * Top produits les plus vendus
  */
-router.get('/top-products', cacheMiddleware(5), async (req, res) => {
+router.get('/top-products', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 10;
 
@@ -303,7 +303,7 @@ router.get('/top-products', cacheMiddleware(5), async (req, res) => {
  * GET /api/stats/top-clients
  * Top clients par chiffre d'affaires
  */
-router.get('/top-clients', cacheMiddleware(5), async (req, res) => {
+router.get('/top-clients', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 5;
 
@@ -344,7 +344,7 @@ router.get('/top-clients', cacheMiddleware(5), async (req, res) => {
  * GET /api/stats/traffic-sources
  * Sources de trafic (Données réelles ou vides)
  */
-router.get('/traffic-sources', cacheMiddleware(5), async (req, res) => {
+router.get('/traffic-sources', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const period = req.query.period || '30j';
     const startDate = getStartDate(period);
@@ -382,7 +382,7 @@ router.get('/traffic-sources', cacheMiddleware(5), async (req, res) => {
  * GET /api/stats/device-stats
  * Répartition des types d'appareils (Mobile, Desktop, Tablet, etc.)
  */
-router.get('/device-stats', cacheMiddleware(5), async (req, res) => {
+router.get('/device-stats', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const period = req.query.period || '30j';
     const startDate = getStartDate(period);
@@ -419,7 +419,7 @@ router.get('/device-stats', cacheMiddleware(5), async (req, res) => {
  * GET /api/stats/conversion-rate
  * Taux de conversion (Basé sur les commandes réelles vs 1 visite min pour éviter div/0)
  */
-router.get('/conversion-rate', cacheMiddleware(5), async (req, res) => {
+router.get('/conversion-rate', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const period = req.query.period || '30j';
 
@@ -444,10 +444,10 @@ router.get('/conversion-rate', cacheMiddleware(5), async (req, res) => {
  * GET /api/stats/inventory-alerts
  * Alerte de stocks bas pour les tests
  */
-router.get('/inventory-alerts', authenticateToken, requireAdmin, async (req, res) => {
+router.get('/inventory-alerts', cacheMiddleware(2, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
-    const limit = parseInt(req.query.limit) || 10;
-    const page = parseInt(req.query.page) || 1;
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 100);
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
     const offset = (page - 1) * limit;
 
     const { Product } = await import('../models/index.js');
@@ -483,7 +483,7 @@ router.get('/inventory-alerts', authenticateToken, requireAdmin, async (req, res
  * GET /api/stats/alerts
  * Alertes intelligentes basées sur l'analyse des données réelles
  */
-router.get('/alerts', cacheMiddleware(5), async (req, res) => {
+router.get('/alerts', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const alerts = [];
     const actions = [];
@@ -614,7 +614,7 @@ router.get('/alerts', cacheMiddleware(5), async (req, res) => {
  * GET /api/stats/revenue-evolution
  * Évolution du chiffre d'affaires par période
  */
-router.get('/revenue-evolution', cacheMiddleware(5), async (req, res) => {
+router.get('/revenue-evolution', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const type = req.query.type || 'mois'; // jour, semaine, mois
 
@@ -671,7 +671,7 @@ router.get('/revenue-evolution', cacheMiddleware(5), async (req, res) => {
  * GET /api/stats/sales-by-category
  * Répartition des ventes par catégorie
  */
-router.get('/sales-by-category', cacheMiddleware(5), async (req, res) => {
+router.get('/sales-by-category', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const salesByCategory = await sequelize.query(`
       SELECT 
@@ -702,7 +702,7 @@ router.get('/sales-by-category', cacheMiddleware(5), async (req, res) => {
  * GET /api/stats/monthly-target
  * Objectif mensuel et progression
  */
-router.get('/monthly-target', cacheMiddleware(5), async (req, res) => {
+router.get('/monthly-target', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -828,7 +828,7 @@ router.post('/monthly-target', async (req, res) => {
  * GET /api/stats/customer-demographics
  * Démographie des clients
  */
-router.get('/customer-demographics', cacheMiddleware(5), async (req, res) => {
+router.get('/customer-demographics', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -970,7 +970,7 @@ router.put('/security-alerts/:id/resolve', authenticateToken, requireAdmin, asyn
  * GET /api/stats/monthly-sales
  * Ventes mensuelles (graphique barres simple)
  */
-router.get('/monthly-sales', cacheMiddleware(5), async (req, res) => {
+router.get('/monthly-sales', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const { year = new Date().getFullYear() } = req.query;
     const targetYear = parseInt(year);
@@ -1013,7 +1013,7 @@ router.get('/monthly-sales', cacheMiddleware(5), async (req, res) => {
  * GET /api/stats/sales-data
  * Données de ventes et revenus pour le graphique (supporte monthly, quarterly, annually)
  */
-router.get('/sales-data', cacheMiddleware(5), async (req, res) => {
+router.get('/sales-data', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'admin' }), async (req, res) => {
   try {
     const { period = 'monthly', year = new Date().getFullYear() } = req.query;
     const targetYear = parseInt(year);

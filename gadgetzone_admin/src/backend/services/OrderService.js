@@ -64,14 +64,44 @@ export default class OrderService extends BaseService {
             // Find user's store (if any) to prevent self-purchases
             const userStore = await Store.findOne({ where: { userId: user_id }, transaction: t });
 
-            // 1. Fetch products & Validate Stock
+            // 1. Batch-fetch products, stores & active flash sales (évite N+1 sous verrou)
             const itemsWithOffers = [];
             const { Op } = (await import('sequelize')).default;
+            const { applyPromotionsToProduct } = await import('../utils/promotionHelper.js');
+
+            const productIds = [...new Set(normalizedItems.map(i => i.product_id))];
+            const now = new Date();
+
+            const lockedProducts = await Product.findAll({
+                where: { id: productIds },
+                transaction: t,
+                lock: t.LOCK.UPDATE
+            });
+            const productMap = new Map(lockedProducts.map(p => [p.id, p]));
+
+            const storeIds = [...new Set(lockedProducts.map(p => p.storeId).filter(Boolean))];
+            const [storesList, activeFlashSales] = await Promise.all([
+                storeIds.length > 0
+                    ? Store.findAll({ where: { id: storeIds }, transaction: t })
+                    : Promise.resolve([]),
+                FlashSale.findAll({
+                    where: {
+                        product_id: productIds,
+                        status: 'active',
+                        start_at: { [Op.lte]: now },
+                        end_at: { [Op.gte]: now }
+                    },
+                    transaction: t,
+                    lock: t.LOCK.UPDATE
+                })
+            ]);
+            const storeMap = new Map(storesList.map(s => [s.id, s]));
+            const flashSaleMap = new Map(activeFlashSales.map(fs => [fs.product_id, fs]));
 
             for (const item of normalizedItems) {
                 const actualProductId = item.product_id;
 
-                const product = await Product.findByPk(actualProductId, { transaction: t, lock: t.LOCK.UPDATE });
+                const product = productMap.get(actualProductId);
                 if (!product) throw new Error(`Produit ${actualProductId} introuvable`);
 
                 if (product.status !== 'active' || (product.moderation_status && product.moderation_status !== 'approved')) {
@@ -86,7 +116,7 @@ export default class OrderService extends BaseService {
                     throw new Error(`Le produit ${product.name} n'a pas de vendeur attribué (storeId manquant).`);
                 }
 
-                const sellerStore = await Store.findByPk(product.storeId, { transaction: t });
+                const sellerStore = storeMap.get(product.storeId);
                 if (!sellerStore || sellerStore.status !== 'active') {
                     throw new Error(`La boutique du produit ${product.name} n'est pas active.`);
                 }
@@ -97,17 +127,7 @@ export default class OrderService extends BaseService {
                 }
 
                 // ⚡ VENTES FLASH : Vérifier s'il existe une vente flash active pour ce produit
-                const now = new Date();
-                const activeFlashSale = await FlashSale.findOne({
-                    where: {
-                        product_id: actualProductId,
-                        status: 'active',
-                        start_at: { [Op.lte]: now },
-                        end_at: { [Op.gte]: now }
-                    },
-                    transaction: t,
-                    lock: t.LOCK.UPDATE
-                });
+                const activeFlashSale = flashSaleMap.get(actualProductId);
 
                 let itemPrice = Number(product.price);
                 if (activeFlashSale) {
@@ -125,7 +145,6 @@ export default class OrderService extends BaseService {
                     }
                 } else {
                     // 🏷️ PROMOTIONS AUTOMATIQUES : Appliquer les promotions actives
-                    const { applyPromotionsToProduct } = await import('../utils/promotionHelper.js');
                     const processedProduct = await applyPromotionsToProduct(product);
                     itemPrice = Number(processedProduct.price);
                 }
@@ -216,7 +235,7 @@ export default class OrderService extends BaseService {
                     }
                 }
 
-                const store = await Store.findByPk(storeId, { transaction: t });
+                const store = storeMap.get(Number(storeId));
                 const commissionRate = store ? Number(store.commission_rate || 5) : 5; // Par défaut 5%
 
                 let shippingFee = 250; // Fallback par défaut
@@ -525,15 +544,10 @@ export default class OrderService extends BaseService {
             }
 
             // 💸 RÉVERSION FINANCIÈRE (Pending Balance) uniquement si le paiement avait été confirmé
-            if (oldStatus === 'confirmed') {
-                const orderItems = await OrderItem.findAll({
-                    where: { order_id: id },
-                    include: [{ model: Product, as: 'product' }],
-                    transaction: t
-                });
-
-                if (orderItems.length > 0 && orderItems[0].product) {
-                    const storeId = orderItems[0].product.storeId;
+            if (oldStatus === 'confirmed' && orderItems.length > 0) {
+                const firstProduct = await Product.findByPk(orderItems[0].product_id, { attributes: ['id', 'storeId'], transaction: t });
+                if (firstProduct) {
+                    const storeId = firstProduct.storeId;
                     const wallet = await Wallet.findOne({ where: { storeId }, transaction: t, lock: t.LOCK.UPDATE });
 
                     if (wallet) {
@@ -700,26 +714,39 @@ export default class OrderService extends BaseService {
         
         const deliveryCity = shippingAddress?.city?.trim() || '';
         
+        // Batch-fetch products and stores to avoid N+1 queries
+        const productIds = [...new Set(items.map(i => i.productId || i.product_id).filter(Boolean))];
+        const fetchedProducts = productIds.length > 0
+            ? await Product.findAll({ where: { id: productIds }, attributes: ['id', 'storeId', 'price'] })
+            : [];
+        const productById = new Map(fetchedProducts.map(p => [p.id, p]));
+
         // Group by store
         const storeQuantities = {};
         const storeSubtotals = {};
         for (const item of items) {
             const actualProductId = item.productId || item.product_id;
-            const product = await Product.findByPk(actualProductId);
+            const product = productById.get(actualProductId);
             if (!product) continue;
-            
+
             const storeId = product.storeId;
             if (!storeId) continue;
-            
+
             storeQuantities[storeId] = (storeQuantities[storeId] || 0) + (Number(item.quantity) || 1);
             storeSubtotals[storeId] = (storeSubtotals[storeId] || 0) + (Number(product.price) * (Number(item.quantity) || 1));
         }
-        
+
+        const storeIds = Object.keys(storeQuantities).map(Number).filter(Boolean);
+        const fetchedStores = storeIds.length > 0
+            ? await Store.findAll({ where: { id: storeIds }, attributes: ['id', 'name', 'settings'] })
+            : [];
+        const storeById = new Map(fetchedStores.map(s => [s.id, s]));
+
         let totalShippingFee = 0;
         const breakdown = {};
-        
+
         for (const storeId of Object.keys(storeQuantities)) {
-            const store = await Store.findByPk(storeId);
+            const store = storeById.get(Number(storeId));
             let shippingFee = 250; // Fallback par défaut
             let deliverable = true;
             

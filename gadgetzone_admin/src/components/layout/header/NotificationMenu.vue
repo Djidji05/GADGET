@@ -213,7 +213,7 @@ let pollInterval = null
 const startPolling = () => {
   if (pollInterval) clearInterval(pollInterval)
   pollInterval = setInterval(() => {
-    if (authStore.isAuthenticated) {
+    if (authStore.isAuthenticated && document.visibilityState === 'visible') {
       loadNotifications(true)
     }
   }, 60000)

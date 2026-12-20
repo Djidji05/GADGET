@@ -131,8 +131,10 @@ const resolveAllAlerts = async () => {
 
 onMounted(() => {
   fetchAlerts();
-  // Automatically check every 30 seconds
-  intervalId = setInterval(fetchAlerts, 30000);
+  // Automatically check every 30 seconds when tab is visible
+  intervalId = setInterval(() => {
+    if (document.visibilityState === 'visible') fetchAlerts();
+  }, 30000);
 });
 
 onUnmounted(() => {

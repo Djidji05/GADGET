@@ -108,6 +108,7 @@
                           width="200" 
                           height="200" 
                           :loading="isEager ? 'eager' : 'lazy'"
+                          decoding="async"
                           :fetchpriority="isEager ? 'high' : 'auto'"
                           class="w-full h-full object-contain group-hover:scale-110 transition-transform duration-300" 
                         />
@@ -148,6 +149,7 @@
                         width="600"
                         height="338"
                         :loading="isEager ? 'eager' : 'lazy'"
+                        decoding="async"
                         :fetchpriority="isEager ? 'high' : 'auto'"
                         class="absolute inset-0 w-full h-full object-cover z-0 transition-transform duration-700 group-hover:scale-105"
                       >

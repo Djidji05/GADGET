@@ -52,7 +52,12 @@ const CartItem = sequelize.define('CartItem', {
   }
 }, {
   tableName: 'cart_items',
-  timestamps: true
+  timestamps: true,
+  indexes: [
+    { fields: ['cartId'] },
+    { fields: ['productId'] },
+    { fields: ['offerId'] }
+  ]
 });
 
 export default CartItem;

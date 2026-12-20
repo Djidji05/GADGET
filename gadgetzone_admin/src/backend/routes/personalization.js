@@ -4,6 +4,7 @@ import sequelize from '../config/database.js';
 import { Op } from 'sequelize';
 import { applyPromotionsToProducts } from '../utils/promotionHelper.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
+import { cacheMiddleware, clearCache } from '../middleware/cacheMiddleware.js';
 
 const router = express.Router();
 
@@ -13,8 +14,8 @@ const formatPrice = (price) => {
 
 // --- Banners ---
 
-// Get all banners
-router.get('/banners', async (req, res) => {
+// Get all banners (cached 5 min)
+router.get('/banners', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'pub' }), async (req, res) => {
     try {
         const banners = await Banner.findAll({
             order: [['order', 'ASC'], ['createdAt', 'DESC']]
@@ -30,6 +31,7 @@ router.get('/banners', async (req, res) => {
 router.post('/banners', authenticateToken, requireAdmin, async (req, res) => {
     try {
         const banner = await Banner.create(req.body);
+        clearCache('/personalization');
         res.status(201).json(banner);
     } catch (error) {
         console.error('Error creating banner:', error);
@@ -45,6 +47,7 @@ router.put('/banners/:id', authenticateToken, requireAdmin, async (req, res) => 
             return res.status(404).json({ error: 'Bannière non trouvée' });
         }
         await banner.update(req.body);
+        clearCache('/personalization');
         res.json(banner);
     } catch (error) {
         console.error('Error updating banner:', error);
@@ -60,6 +63,7 @@ router.delete('/banners/:id', authenticateToken, requireAdmin, async (req, res) 
             return res.status(404).json({ error: 'Bannière non trouvée' });
         }
         await banner.destroy();
+        clearCache('/personalization');
         res.json({ message: 'Bannière supprimée' });
     } catch (error) {
         console.error('Error deleting banner:', error);
@@ -69,8 +73,8 @@ router.delete('/banners/:id', authenticateToken, requireAdmin, async (req, res) 
 
 // --- Homepage Configurations (Sections) ---
 
-// Get section config
-router.get('/sections/:section', async (req, res) => {
+// Get section config (cached 5 min)
+router.get('/sections/:section', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'pub' }), async (req, res) => {
     try {
         const { section } = req.params;
         const config = await HomepageConfig.findOne({ where: { section } });
@@ -106,7 +110,9 @@ router.get('/sections/:section', async (req, res) => {
                 });
 
                 // 2. Fetch products with manual original_price > price OR from activePromos
+                const dealAttrs = ['id', 'name', 'image_url', 'price', 'original_price', 'stock', 'storeId', 'category_id'];
                 let products = await Product.findAll({
+                    attributes: dealAttrs,
                     where: {
                         [Op.or]: [
                             { original_price: { [Op.gt]: sequelize.col('price') } },
@@ -123,6 +129,7 @@ router.get('/sections/:section', async (req, res) => {
                 // 2. Fallback A: Top Rated (if no discounts)
                 if (products.length === 0) {
                     products = await Product.findAll({
+                        attributes: dealAttrs,
                         where: { status: 'active' },
                         limit: 12,
                         order: [['created_at', 'DESC']] // Or rating if available, using created_at for freshness
@@ -135,6 +142,7 @@ router.get('/sections/:section', async (req, res) => {
                 // 3. Fallback B: Low Stock (if still empty)
                 if (products.length === 0) {
                     products = await Product.findAll({
+                        attributes: dealAttrs,
                         where: {
                             status: 'active',
                             stock: { [Op.gt]: 0, [Op.lt]: 5 }
@@ -315,6 +323,7 @@ router.post('/sections/:section', authenticateToken, requireAdmin, async (req, r
             config = await HomepageConfig.create({ section, content, isActive });
         }
 
+        clearCache('/personalization');
         res.json(config);
     } catch (error) {
         console.error(`Error updating section ${req.params.section}:`, error);

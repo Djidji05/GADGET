@@ -323,9 +323,6 @@ import { useAuthStore } from '@/stores/auth'
 import { orderService, deliveryService } from '@/services/api'
 import type { Order } from '@/types'
 import { formatOrderId, formatProductId } from '@/utils/formatters';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { Html5QrcodeScanner, Html5Qrcode } from "html5-qrcode";
 
 const route = useRoute()
 const authStore = useAuthStore()
@@ -352,7 +349,8 @@ const toggleQRScanner = () => {
   }
 };
 
-const startScanner = () => {
+const startScanner = async () => {
+  const { Html5Qrcode } = await import("html5-qrcode");
   html5QrCode = new Html5Qrcode("qr-reader");
   html5QrCode.start(
     { facingMode: "environment" },
@@ -499,9 +497,13 @@ const updateStatus = async () => {
 
 
 
-const exportToPDF = () => {
+const exportToPDF = async () => {
   if (!order.value) return;
 
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable')
+  ]);
   const doc = new jsPDF();
   const themeColor: [number, number, number] = [37, 99, 235]; // Blue-600
 

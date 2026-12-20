@@ -87,15 +87,23 @@ export const usePersonalizationStore = defineStore('personalization', () => {
         }
     }
 
+    let adsPromise: Promise<void> | null = null
     const loadAds = async () => {
-        try {
-            const data = await personalizationService.getAds()
-            if (data && data.content) {
-                adsConfig.value = normalizeAds(data.content)
+        if (adsConfig.value) return
+        if (adsPromise) return adsPromise
+        adsPromise = (async () => {
+            try {
+                const data = await personalizationService.getAds()
+                if (data && data.content) {
+                    adsConfig.value = normalizeAds(data.content)
+                }
+            } catch (e) {
+                console.error(e)
+            } finally {
+                adsPromise = null
             }
-        } catch (e) {
-            console.error(e)
-        }
+        })()
+        return adsPromise
     }
 
     return {

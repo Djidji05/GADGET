@@ -125,6 +125,8 @@ const Product = sequelize.define('Product', {
   timestamps: false,
   indexes: [
     { fields: ['status', 'created_at'] }, // 🚀 Accélère les stats de nouveaux produits
+    { fields: ['status', 'moderation_status', 'created_at'] },
+    { fields: ['moderation_status'] },
     { fields: ['price'] },
     { fields: ['category_id'] },
     { fields: ['is_featured'] },

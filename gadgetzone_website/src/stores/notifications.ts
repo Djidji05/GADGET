@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { notificationsService, type Notification } from '../services/notifications'
+import { useAuthStore } from './auth'
 
 export const useNotificationsStore = defineStore('notifications', {
     state: () => ({
@@ -42,7 +43,6 @@ export const useNotificationsStore = defineStore('notifications', {
 
                     // Refresh user profile to catch role changes (like vendor approval)
                     try {
-                        const { useAuthStore } = await import('./auth')
                         const authStore = useAuthStore()
                         if (authStore.isAuthenticated) {
                             await authStore.fetchUserProfile()

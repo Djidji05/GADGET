@@ -189,8 +189,7 @@ const loadOrders = async () => {
         user_email: order.user?.email || ''
       }))
     } else {
-      console.log('🔄 Loading admin orders...')
-      const allOrders = await orderService.getAll()
+      const allOrders = await orderService.getAll({ limit: 5 })
       orders.value = allOrders.slice(0, 5).map(order => ({
         ...order,
         user_name: order.user?.name || order.user_name || 'Client inconnu',

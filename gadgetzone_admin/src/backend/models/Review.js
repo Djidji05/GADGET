@@ -51,7 +51,11 @@ const Review = sequelize.define('Review', {
 }, {
     tableName: 'reviews',
     timestamps: true,
-    underscored: true
+    underscored: true,
+    indexes: [
+        { fields: ['product_id', 'status', 'created_at'] },
+        { fields: ['user_id'] }
+    ]
 });
 
 export default Review;

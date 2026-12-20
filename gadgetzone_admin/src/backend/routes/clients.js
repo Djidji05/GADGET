@@ -1,6 +1,6 @@
 import express from 'express';
 import { Op } from 'sequelize';
-import { User, Order } from '../models/index.js';
+import { sequelize, User, Order } from '../models/index.js';
 import bcrypt from 'bcrypt';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 
@@ -16,42 +16,43 @@ router.use(authenticateToken, requireAdmin);
  */
 router.get('/', async (req, res) => {
   try {
-    const { page = 1, limit = 10, search } = req.query;
+    const page = Math.max(parseInt(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 1000);
+    const search = req.query.search;
     const offset = (page - 1) * limit;
 
     const whereClause = {
       role: { [Op.in]: ['customer', 'user', 'seller'] } // Clients et vendeurs
     };
 
-    // Filtrer par recherche (utiliser Op.like pour MySQL)
+    // Filtrer par recherche (insensible à la casse sous PostgreSQL)
     if (search) {
       whereClause[Op.or] = [
-        { name: { [Op.like]: `%${search}%` } },
-        { email: { [Op.like]: `%${search}%` } }
+        { name: { [Op.iLike]: `%${search}%` } },
+        { email: { [Op.iLike]: `%${search}%` } }
       ];
     }
 
     const users = await User.findAndCountAll({
-      distinct: true,
       where: whereClause,
-      include: [
-        {
-          model: Order,
-          as: 'orders',
-          attributes: ['id', 'total_amount', 'status', 'created_at']
-        }
-      ],
-      attributes: { exclude: SAFE_USER_EXCLUDE },
-      limit: parseInt(limit),
-      offset: parseInt(offset),
+      attributes: {
+        exclude: SAFE_USER_EXCLUDE,
+        include: [
+          [sequelize.literal('(SELECT COUNT(*) FROM orders WHERE orders.user_id = "User".id)'), 'orders_count']
+        ]
+      },
+      limit,
+      offset,
       order: [['created_at', 'DESC']]
     });
 
-    // Ajouter le nombre de commandes pour chaque utilisateur
-    const clients = users.rows.map(user => ({
-      ...user.toJSON(),
-      orders_count: user.orders ? user.orders.length : 0
-    }));
+    const clients = users.rows.map(user => {
+      const json = user.toJSON();
+      return {
+        ...json,
+        orders_count: parseInt(json.orders_count || 0, 10)
+      };
+    });
 
     res.json({
       clients,

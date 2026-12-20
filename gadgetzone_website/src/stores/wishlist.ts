@@ -83,8 +83,10 @@ export const useWishlistStore = defineStore('wishlist', () => {
 
     const itemCount = computed(() => items.value.length)
 
-    // Initialize
-    fetchWishlist()
+    // Initialize only when an auth token exists
+    if (typeof window !== 'undefined' && localStorage.getItem('auth_token')) {
+        fetchWishlist()
+    }
 
     return {
         items,

@@ -103,7 +103,12 @@ const Boost = sequelize.define('Boost', {
     }
 }, {
     tableName: 'boosts',
-    timestamps: false
+    timestamps: false,
+    indexes: [
+        { fields: ['product_id', 'status'] },
+        { fields: ['store_id', 'status'] },
+        { fields: ['status', 'created_at'] }
+    ]
 });
 
 export default Boost;

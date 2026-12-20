@@ -320,6 +320,7 @@ watch(
   [() => route.name, () => route.query],
   ([routeName, newQuery]) => {
     if (routeName !== 'products') return
+    if (newQuery?.category && categories.value.length === 0) return
     const queryKey = JSON.stringify(newQuery || {})
     if (queryKey === lastHandledQueryKey && productsStore.products.length > 0) return
     lastHandledQueryKey = queryKey
@@ -329,18 +330,15 @@ watch(
 )
 
 onMounted(async () => {
-  // Initialize Geolocation first
+  // Load saved coords synchronously, or request geolocation in background without blocking categories/brands
   const lastCoords = localStorage.getItem('user_coords');
   if (!lastCoords) {
-    try {
-      const coords = await getPosition();
+    getPosition().then((coords) => {
       if (coords) {
         saveCoords(coords.latitude, coords.longitude);
         productsStore.setCoordinates(coords.latitude, coords.longitude);
       }
-    } catch (err) {
-      console.log('Location access declined or error:', err);
-    }
+    }).catch(() => {});
   } else {
     try {
       const coords = JSON.parse(lastCoords);

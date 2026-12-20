@@ -46,12 +46,32 @@ function asyncCssPlugin() {
 export default defineConfig({
   plugins: [
     fontDisplaySwapPlugin(),
-    asyncCssPlugin(),
     vue(),
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: null,
       manifest: false,
+      workbox: {
+        maximumFileSizeToCacheInBytes: 512 * 1024,
+        globIgnores: [
+          '**/html5-qrcode*',
+          '**/charts*',
+          '**/images/panyem_logo.PNG',
+          '**/images/Flyer_*',
+          '**/images/Volcan.png',
+          '**/images/manette.png',
+          '**/images/support magnetique.png',
+          '**/images/Tensionmetre.png',
+          '**/images/Stand.png',
+          '**/images/Imprimante.png',
+          '**/Dashboard*',
+          '**/AddProduct*',
+          '**/Reports*',
+          '**/Transactions*',
+          '**/Payments*',
+          '**/Seller*'
+        ]
+      },
       devOptions: {
         enabled: false
       }
@@ -81,7 +101,7 @@ export default defineConfig({
     }
   },
   build: {
-    modulePreload: false,
+    modulePreload: true,
     cssCodeSplit: true,
     chunkSizeWarningLimit: 800,
     rollupOptions: {

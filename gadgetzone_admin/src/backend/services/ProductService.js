@@ -41,10 +41,10 @@ export default class ProductService extends BaseService {
             return null;
         }
 
-        const processed = await applyPromotionsToProduct(product);
-
-        // FETCH OFFERS & BUY BOX WINNER
-        const offers = await this.offerRepository.findByProduct(product.id);
+        const [processed, offers] = await Promise.all([
+            applyPromotionsToProduct(product),
+            this.offerRepository.findByProduct(product.id)
+        ]);
         const availableOffers = offers.filter(o => o.stock > 0 && o.is_active);
 
         const buyBoxWinner = availableOffers.length > 0 ? availableOffers[0] : null;
@@ -67,14 +67,20 @@ export default class ProductService extends BaseService {
 
     async searchProducts(filters = {}) {
         const isPublicSearch = !filters.isAdmin;
-        const cacheKey = `products:search:${JSON.stringify(filters)}`;
-        
-        console.log(`[ProductService] Search called - Public: ${isPublicSearch}, Query: ${filters.q}`);
+        const normalizedFilters = { ...filters };
+        if (normalizedFilters.lat !== undefined && normalizedFilters.lat !== null && normalizedFilters.lat !== '') {
+            const latNum = Number(normalizedFilters.lat);
+            if (Number.isFinite(latNum)) normalizedFilters.lat = latNum.toFixed(2);
+        }
+        if (normalizedFilters.lng !== undefined && normalizedFilters.lng !== null && normalizedFilters.lng !== '') {
+            const lngNum = Number(normalizedFilters.lng);
+            if (Number.isFinite(lngNum)) normalizedFilters.lng = lngNum.toFixed(2);
+        }
+        const cacheKey = `products:search:${JSON.stringify(normalizedFilters)}`;
 
         if (isPublicSearch) {
             const cached = await getCache(cacheKey);
             if (cached) {
-                console.log('📦 Returning cached search results');
                 return cached;
             }
         }
@@ -220,9 +226,12 @@ export default class ProductService extends BaseService {
         });
 
 
-        // Refresh full object to get associations for indexing
-        const detailedProduct = await this.repository.findWithDetails(product.id);
-        if (detailedProduct) await searchService.indexProduct(detailedProduct);
+        // Indexation Meilisearch en arrière-plan pour ne pas bloquer la réponse HTTP
+        this.repository.findWithDetails(product.id)
+            .then(detailedProduct => {
+                if (detailedProduct) return searchService.indexProduct(detailedProduct);
+            })
+            .catch(err => console.error('[ProductService] Async index error:', err.message));
         await this.invalidateProductCache();
         return product;
     }
@@ -239,9 +248,12 @@ export default class ProductService extends BaseService {
         }
 
         const product = await super.update(id, data, options);
-        // Refresh full object to get associations for indexing
-        const detailedProduct = await this.repository.findWithDetails(id);
-        if (detailedProduct) await searchService.indexProduct(detailedProduct);
+        // Indexation Meilisearch en arrière-plan
+        this.repository.findWithDetails(id)
+            .then(detailedProduct => {
+                if (detailedProduct) return searchService.indexProduct(detailedProduct);
+            })
+            .catch(err => console.error('[ProductService] Async index error:', err.message));
         await this.invalidateProductCache(id);
         return product;
     }
@@ -275,9 +287,12 @@ export default class ProductService extends BaseService {
 
         const updated = await this.repository.update(productId, { stock: newStock });
 
-        // Re-index after stock change
-        const detailedProduct = await this.repository.findWithDetails(productId);
-        if (detailedProduct) await searchService.indexProduct(detailedProduct);
+        // Re-index after stock change in background
+        this.repository.findWithDetails(productId)
+            .then(detailedProduct => {
+                if (detailedProduct) return searchService.indexProduct(detailedProduct);
+            })
+            .catch(err => console.error('[ProductService] Async stock index error:', err.message));
 
         await this.invalidateProductCache(productId);
         return updated;

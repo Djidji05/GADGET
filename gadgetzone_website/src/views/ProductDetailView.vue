@@ -59,6 +59,8 @@
                   v-else
                   :src="img" 
                   :alt="`${product.name} view ${index + 1}`" 
+                  :loading="index === 0 ? 'eager' : 'lazy'"
+                  decoding="async"
                   class="max-w-full max-h-full object-contain" 
                   @error="handleImageError(index)"
                 />
@@ -83,6 +85,8 @@
                 v-else
                 :src="img" 
                 :alt="`${product.name} thumbnail ${index + 1}`" 
+                loading="lazy"
+                decoding="async"
                 class="max-w-full max-h-full object-contain" 
                 @error="handleImageError(index)"
               />
@@ -106,6 +110,7 @@
                 v-else
                 :src="selectedImage"
                 :alt="product.name"
+                decoding="async"
                 class="max-w-full max-h-full object-contain"
                 @error="handleImageError(currentImageIndex)"
               />
@@ -144,6 +149,8 @@
                   v-else
                   :src="img" 
                   :alt="`${product.name} thumbnail ${index + 1}`" 
+                  loading="lazy"
+                  decoding="async"
                   class="max-w-full max-h-full object-contain" 
                   @error="handleImageError(index)"
                 />
@@ -490,7 +497,7 @@
                 </label>
                 <div v-if="uploadingReviewImage" class="text-xs text-blue-600 mt-2"><i class="las la-spinner la-spin"></i> {{ $t('products.uploading_image') }}</div>
                 <div v-if="newReviewImage" class="mt-4 relative inline-block">
-                  <img :src="newReviewImage" class="h-20 object-cover rounded-lg shadow-sm border border-gray-200 dark:border-gray-800" />
+                  <img :src="newReviewImage" loading="lazy" decoding="async" class="h-20 object-cover rounded-lg shadow-sm border border-gray-200 dark:border-gray-800" />
                   <button @click="newReviewImage = ''" class="absolute -top-3 -right-3 bg-red-500 text-white rounded-full w-6 h-6 flex items-center justify-center hover:scale-110 shadow-lg text-xs transition-transform"><i class="las la-times"></i></button>
                 </div>
               </div>
@@ -564,7 +571,7 @@
                 <!-- Review Images -->
                 <div v-if="review.images && review.images.length > 0" class="flex flex-wrap gap-2 mt-4 pl-[52px]">
                   <div v-for="(img, idx) in review.images" :key="idx" class="w-16 h-16 rounded-lg overflow-hidden border border-gray-200 dark:border-gray-800 cursor-zoom-in" @click="openReviewImage(img)">
-                    <img :src="getImageUrl(img)" class="w-full h-full object-cover hover:scale-110 transition-transform" />
+                    <img :src="getImageUrl(img)" loading="lazy" decoding="async" class="w-full h-full object-cover hover:scale-110 transition-transform" />
                   </div>
                 </div>
 
@@ -741,6 +748,7 @@
             v-else
             :src="selectedImage" 
             :alt="product?.name" 
+            decoding="async"
             class="max-w-full max-h-full object-contain transition-transform duration-200 cursor-zoom-in pointer-events-none"
             @error="handleImageError(currentImageIndex)"
           />
@@ -758,7 +766,7 @@
             <div v-if="isVideoUrl(img)" class="w-full h-full flex items-center justify-center bg-gray-900">
               <i class="fas fa-play text-white text-[10px]"></i>
             </div>
-            <img v-else :src="img" class="w-full h-full object-cover" @error="handleImageError(index)" />
+            <img v-else :src="img" loading="lazy" decoding="async" class="w-full h-full object-cover" @error="handleImageError(index)" />
           </button>
        </div>
     </div>
@@ -859,7 +867,7 @@ const headData = computed(() => {
   }
 
   const p = product.value
-  const ogImage = p.image || p.image_url || 'https://panyem.com/images/logo.png'
+  const ogImage = p.image || p.image_url || 'https://panyem.com/images/logo-panyem.png'
   const shortDesc = p.description ? p.description.substring(0, 160) : 'Achetez sur Panyem'
   
   return {
@@ -1250,22 +1258,19 @@ const loadProductDetails = async (id: string | number) => {
     isDescriptionExpanded.value = false
     selectedRatingFilter.value = null
     
-    console.log('📦 Chargement du produit...', id)
     product.value = await productsStore.loadProduct(id)
-    console.log('✅ Produit chargé:', product.value?.name)
+    isLoading.value = false
     
     if (product.value) {
       historyStore.addProductView(product.value)
     }
     
-    // Load related products
-    await loadRelatedProducts()
-    
-    // Load seller products
-    await loadSellerProducts()
-    
-    // Load reviews
-    await loadReviews()
+    // Load secondary sections in parallel without blocking product display
+    await Promise.all([
+      loadRelatedProducts(),
+      loadSellerProducts(),
+      loadReviews()
+    ])
   } catch (error) {
     console.error('❌ Error loading product:', error)
   } finally {

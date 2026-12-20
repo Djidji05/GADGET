@@ -17,6 +17,7 @@
           width="800"
           height="300"
           loading="lazy"
+          decoding="async"
           class="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
           :alt="banner.title || 'Promotion'"
         >
@@ -55,6 +56,7 @@
           <img 
             :src="normalizeImageUrl(banner.image)" 
             loading="lazy"
+          decoding="async"
             class="absolute inset-0 w-full h-full object-cover transition-transform duration-1000 group-hover:scale-105"
             :alt="banner.title || 'Promotion'"
           >

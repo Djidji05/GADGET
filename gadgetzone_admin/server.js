@@ -71,6 +71,8 @@ const buildAllowedOrigins = () => {
   return origins;
 };
 
+const ALLOWED_ORIGINS = buildAllowedOrigins();
+
 const corsOptions = {
   origin: function (origin, callback) {
     if (!origin) return callback(null, true);
@@ -82,8 +84,7 @@ const corsOptions = {
       return callback(new Error('Invalid origin'));
     }
 
-    const allowedOrigins = buildAllowedOrigins();
-    if (allowedOrigins.has(normalizedOrigin)) {
+    if (ALLOWED_ORIGINS.has(normalizedOrigin)) {
       return callback(null, true);
     }
 
@@ -129,11 +130,21 @@ app.use(helmet({
   contentSecurityPolicy: false,
   crossOriginResourcePolicy: false,
 }));
-app.use(compression());
-app.use(cookieParser());
-app.use(morgan('dev', {
-  skip: (req) => req.method === 'GET' && req.url.includes('/api/notifications')
+app.use(compression({
+  threshold: 1024,
+  filter: (req, res) => {
+    if (req.headers.accept === 'text/event-stream' || req.originalUrl?.startsWith('/api/sse')) {
+      return false;
+    }
+    return compression.filter(req, res);
+  }
 }));
+app.use(cookieParser());
+if (process.env.NODE_ENV !== 'production') {
+  app.use(morgan('dev', {
+    skip: (req) => req.method === 'GET' && req.url.includes('/api/notifications')
+  }));
+}
 app.use(advancedLogger);
 
 const PORT = process.env.BACKEND_PORT || 3001;
@@ -150,12 +161,15 @@ app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 // Apply rate limiting to all API routes
 app.use('/api', generalLimiter);
 
-// Serve static files from public directory with safe headers against stored XSS
+// Serve static files from public directory with safe headers and browser cache
 app.use('/uploads', (req, res, next) => {
   res.setHeader('Content-Security-Policy', "default-src 'none'; sandbox");
   res.setHeader('X-Content-Type-Options', 'nosniff');
   next();
-}, express.static(path.join(__dirname, 'public/uploads')));
+}, express.static(path.join(__dirname, 'public/uploads'), {
+  maxAge: '7d',
+  etag: true
+}));
 
 // Swagger API Documentation (disabled publicly in production; requires admin auth in prod)
 if (process.env.NODE_ENV !== 'production') {
@@ -172,7 +186,15 @@ if (process.env.NODE_ENV !== 'production') {
 
 // Servir les fichiers statiques du frontend en production
 if (process.env.NODE_ENV === 'production') {
-  app.use(express.static(path.join(__dirname, 'dist')));
+  app.use(express.static(path.join(__dirname, 'dist'), {
+    maxAge: '1y',
+    etag: true,
+    setHeaders: (res, filePath) => {
+      if (filePath.endsWith('.html') || filePath.endsWith('sw.js')) {
+        res.setHeader('Cache-Control', 'no-cache');
+      }
+    }
+  }));
 }
 
 // Route de santé

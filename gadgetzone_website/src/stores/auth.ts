@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { authService, type Customer, type AuthResponse } from '@/services/auth'
+import { useCartStore } from '@/stores/cart'
 
 export const useAuthStore = defineStore('auth', () => {
   // State — hydrate synchronously from localStorage so navigation guards work on hard refresh
@@ -121,7 +122,6 @@ export const useAuthStore = defineStore('auth', () => {
       customer.value = null
       token.value = null
       try {
-        const { useCartStore } = await import('@/stores/cart')
         useCartStore().resetLocalCart()
       } catch {}
     }

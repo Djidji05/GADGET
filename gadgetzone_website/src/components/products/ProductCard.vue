@@ -22,6 +22,7 @@
         width="400"
         height="400"
         loading="lazy"
+        decoding="async"
         class="w-full h-full object-cover object-center group-hover:scale-110 transition-transform duration-500 ease-out"
       />
       <div v-else class="w-full h-full flex items-center justify-center text-gray-300 bg-gray-100 dark:bg-gray-800">

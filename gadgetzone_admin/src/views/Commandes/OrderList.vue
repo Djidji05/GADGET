@@ -300,8 +300,6 @@ import { useAuthStore } from '@/stores/auth'
 import { orderService } from '@/services/api'
 import PageBreadcrumb from '@/components/common/PageBreadcrumb.vue'
 import { formatOrderId } from '@/utils/formatters';
-import { jsPDF } from 'jspdf';
-import autoTable from 'jspdf-autotable';
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -435,9 +433,13 @@ const viewOrder = (id: any) => {
   router.push(`/commandes/${id}`)
 }
 
-const exportPDF = (period: string = 'all') => {
+const exportPDF = async (period: string = 'all') => {
   showExportMenu.value = false;
-  
+
+  const [{ jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable')
+  ]);
   const doc = new jsPDF();
   const themeColor: [number, number, number] = [37, 99, 235]; // Blue-600
   

@@ -9,10 +9,11 @@ class OrderController {
 
     getMyOrders = async (req, res) => {
         try {
-            const { page = 1, limit = 10 } = req.query;
+            const pageNum = Math.max(parseInt(req.query.page) || 1, 1);
+            const limitNum = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 100);
             const orders = await this.orderService.getMyOrders(req.user.id, {
-                limit: parseInt(limit),
-                offset: (parseInt(page) - 1) * parseInt(limit)
+                limit: limitNum,
+                offset: (pageNum - 1) * limitNum
             });
             res.json(orders.rows);
         } catch (error) {
@@ -28,10 +29,12 @@ class OrderController {
                 return res.status(403).json({ error: 'Accès réservé aux administrateurs.' });
             }
 
-            const { page = 1, limit = 10, status } = req.query;
+            const pageNum = Math.max(parseInt(req.query.page) || 1, 1);
+            const limitNum = Math.min(Math.max(parseInt(req.query.limit) || 10, 1), 1000);
+            const { status } = req.query;
             const options = {
-                page: parseInt(page),
-                limit: parseInt(limit),
+                page: pageNum,
+                limit: limitNum,
                 include: [
                     { model: User, as: 'user', attributes: ['id', 'name', 'email'] }
                 ],
@@ -43,10 +46,10 @@ class OrderController {
             res.json({
                 orders: result.rows,
                 pagination: {
-                    page: parseInt(page),
-                    limit: parseInt(limit),
+                    page: pageNum,
+                    limit: limitNum,
                     total: result.count,
-                    totalPages: Math.ceil(result.count / limit)
+                    totalPages: Math.ceil(result.count / limitNum)
                 }
             });
         } catch (error) {

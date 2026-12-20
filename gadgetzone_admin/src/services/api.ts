@@ -373,8 +373,8 @@ export const userService = {
 
 // Services pour les commandes
 export const orderService = {
-  getAll: async (): Promise<Order[]> => {
-    const response = await api.get('/orders')
+  getAll: async (params?: { page?: number; limit?: number }): Promise<Order[]> => {
+    const response = await api.get('/orders', { params })
     return response.data.orders || response.data || []
   },
 
@@ -1136,4 +1136,18 @@ export const searchService = {
     return response.data
   }
 }
+const salesDataInFlight = new Map<string, Promise<any>>()
+export const getCachedSalesData = (period: string, year = new Date().getFullYear()) => {
+  const key = `${period}:${year}`
+  const existing = salesDataInFlight.get(key)
+  if (existing) return existing
+  const promise = api.get('/stats/sales-data', { params: { period, year } })
+    .then(r => r.data)
+    .finally(() => {
+      setTimeout(() => salesDataInFlight.delete(key), 2000)
+    })
+  salesDataInFlight.set(key, promise)
+  return promise
+}
+
 export default api
