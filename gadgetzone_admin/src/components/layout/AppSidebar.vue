@@ -25,13 +25,13 @@
           v-if="isExpanded || isHovered || isMobileOpen"
           :src="settingsStore.logoUrl"
           alt="Logo"
-          class="max-h-[80px] w-auto"
+          class="max-h-[56px] w-auto rounded-xl object-contain"
         />
         <img
           v-else
           :src="settingsStore.logoIconUrl"
           alt="Logo"
-          class="max-h-[75px] max-w-[75px] object-contain"
+          class="h-11 w-11 rounded-xl object-cover"
         />
       </router-link>
     </div>

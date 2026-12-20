@@ -859,7 +859,7 @@ const headData = computed(() => {
   }
 
   const p = product.value
-  const ogImage = p.image || p.image_url || 'https://panyem.com/images/logo.webp'
+  const ogImage = p.image || p.image_url || 'https://panyem.com/images/logo.png'
   const shortDesc = p.description ? p.description.substring(0, 160) : 'Achetez sur Panyem'
   
   return {

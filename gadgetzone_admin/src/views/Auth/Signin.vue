@@ -5,7 +5,7 @@
         <div class="p-8 sm:p-10">
           <div class="flex flex-col items-center mb-8">
             <div class="mb-6">
-              <img src="/images/logo/logo-panyem.png" alt="Panyem logo" width="256" height="64" fetchpriority="high" style="aspect-ratio: 256 / 64;" class="h-16 w-auto object-contain mx-auto" />
+              <img src="/images/logo/logo-panyem.png" alt="Panyem logo" width="64" height="64" fetchpriority="high" class="h-16 w-16 rounded-2xl object-cover shadow-md mx-auto" />
             </div>
             <h1 class="text-2xl font-bold text-gray-900 dark:text-white mb-2">
               Panyem Admin

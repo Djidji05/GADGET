@@ -211,7 +211,8 @@
         <!-- Top bar mobile -->
         <div class="mobile-top-bar">
           <router-link to="/" class="flex items-center gap-2">
-            <img src="/images/logo.webp" alt="Panyem" width="120" height="32" class="h-8 w-auto" />
+            <img src="/images/logo.png" alt="Panyem" width="36" height="36" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
+            <span class="text-base font-black tracking-tight text-gray-900 dark:text-white">Pan<span class="text-blue-600">yem</span></span>
           </router-link>
           
           <div class="flex items-center gap-1 sm:gap-2">
@@ -330,8 +331,9 @@
       <div class="container mx-auto px-4 flex items-center">
         <!-- Logo -->
         <div class="flex items-center mr-6">
-          <router-link to="/" class="flex items-center" aria-label="Panyem - Page d'accueil">
-            <img src="/images/logo.webp" alt="Panyem Logo" width="120" height="24" class="h-6 w-auto" />
+          <router-link to="/" class="flex items-center gap-2.5" aria-label="Panyem - Page d'accueil">
+            <img src="/images/logo.png" alt="Panyem Logo" width="36" height="36" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
+            <span class="text-lg font-black tracking-tight text-gray-900 dark:text-white">Pan<span class="text-blue-600">yem</span></span>
           </router-link>
         </div>
 
@@ -874,8 +876,9 @@
                  </router-link>
              </div>
              
-             <div v-else class="flex items-center gap-3">
-               <img src="/images/logo.webp" class="h-10 w-auto" width="150" height="40" alt="Panyem">
+             <div v-else class="flex items-center gap-2.5">
+               <img src="/images/logo.png" class="h-10 w-10 rounded-xl object-cover shadow-sm" width="40" height="40" alt="Panyem">
+               <span class="text-lg font-black tracking-tight text-gray-900 dark:text-white">Pan<span class="text-blue-600">yem</span></span>
              </div>
           </div>
           

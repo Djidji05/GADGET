@@ -4,8 +4,9 @@
       <!-- Desktop Layout -->
       <div class="flex items-center justify-between h-16">
         <!-- Logo -->
-        <router-link to="/" class="flex items-center">
-          <img src="/images/logo.webp" alt="Panyem Logo" width="120" height="32" class="h-8 w-auto" style="aspect-ratio: 120 / 32;" />
+        <router-link to="/" class="flex items-center gap-2">
+          <img src="/images/logo.png" alt="Panyem Logo" width="36" height="36" class="h-9 w-9 rounded-xl object-cover shadow-sm" />
+          <span class="text-lg font-black tracking-tight text-gray-900">Pan<span class="text-blue-600">yem</span></span>
         </router-link>
 
         <!-- Navigation Links -->
