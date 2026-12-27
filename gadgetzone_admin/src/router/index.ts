@@ -597,3 +597,30 @@ router.afterEach((to) => {
     document.title = 'Panyem Admin'
   }
 })
+
+// Récupération automatique en cas de chunk JS obsolète après un nouveau déploiement
+const handleStaleChunkError = (targetPath?: string) => {
+  const key = 'panyem_admin_chunk_reload_at'
+  const lastReload = Number(sessionStorage.getItem(key) || '0')
+  if (Date.now() - lastReload < 15000) return
+  sessionStorage.setItem(key, String(Date.now()))
+  if (targetPath && targetPath.startsWith('/') && !targetPath.startsWith('//')) {
+    window.location.assign(targetPath)
+  } else {
+    window.location.reload()
+  }
+}
+
+router.onError((error, to) => {
+  const msg = String((error as any)?.message || error || '')
+  if (/Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(msg)) {
+    handleStaleChunkError(to?.fullPath)
+  }
+})
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('vite:preloadError', (event) => {
+    event.preventDefault()
+    handleStaleChunkError()
+  })
+}
