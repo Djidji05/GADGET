@@ -225,8 +225,8 @@
             <span>Livraison estimée le : <span class="text-primary-600 dark:text-primary-400 font-extrabold">{{ formatDeliveryDate(product.stock > 0 ? (product.buyBox?.shipping_days_max || 3) : 20) }}</span></span>
           </div>
 
-          <!-- Pick a Color (Dynamic based on specifications) -->
-          <div v-if="availableColors.length > 0" class="mb-5 select-none animate-in fade-in duration-200">
+          <!-- Pick a Color (Visible uniquement si plusieurs couleurs sont renseignées) -->
+          <div v-if="availableColors.length > 1" class="mb-5 select-none animate-in fade-in duration-200">
             <span class="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Sélectionner Couleur</span>
             <div class="flex flex-wrap gap-2.5">
               <button 
@@ -247,8 +247,8 @@
             </div>
           </div>
 
-          <!-- Pick a Size / Option (Dynamic based on specifications) -->
-          <div v-if="availableSizes.length > 0" class="mb-5 select-none animate-in fade-in duration-200">
+          <!-- Pick a Size / Option (Visible uniquement si plusieurs tailles/options sont renseignées) -->
+          <div v-if="availableSizes.length > 1" class="mb-5 select-none animate-in fade-in duration-200">
             <span class="block text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Sélectionner Taille / Option</span>
             <div class="flex flex-wrap gap-2.5">
               <button 
@@ -970,36 +970,64 @@ const displayedImages = ref<string[]>([])
 const availableColors = computed(() => {
   if (!product.value || !product.value.specifications) return []
   const keys = Object.keys(product.value.specifications)
-  const colorKey = keys.find(k => k.toLowerCase() === 'couleur' || k.toLowerCase() === 'color')
+  const colorKey = keys.find(k => k.toLowerCase() === 'couleur' || k.toLowerCase() === 'couleurs' || k.toLowerCase() === 'color' || k.toLowerCase() === 'colors')
   if (!colorKey) return []
   
   const val = product.value.specifications[colorKey]
   if (!val) return []
-  return val.split(',').map((s: string) => s.trim()).filter(Boolean)
+  const seen = new Set<string>()
+  return String(val)
+    .split(/[,;/]/)
+    .map((s: string) => s.trim())
+    .filter((s: string) => {
+      if (!s) return false
+      const key = s.toLowerCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
 })
 
 const selectedColor = ref('')
 watch(availableColors, (newCols) => {
-  if (newCols.length > 0 && !selectedColor.value) {
-    selectedColor.value = newCols[0] || ''
+  if (newCols.length > 0) {
+    if (!newCols.includes(selectedColor.value)) {
+      selectedColor.value = newCols[0] || ''
+    }
+  } else {
+    selectedColor.value = ''
   }
 }, { immediate: true })
 
 const availableSizes = computed(() => {
   if (!product.value || !product.value.specifications) return []
   const keys = Object.keys(product.value.specifications)
-  const sizeKey = keys.find(k => k.toLowerCase() === 'taille' || k.toLowerCase() === 'size')
+  const sizeKey = keys.find(k => k.toLowerCase() === 'taille' || k.toLowerCase() === 'tailles' || k.toLowerCase() === 'size' || k.toLowerCase() === 'sizes')
   if (!sizeKey) return []
   
   const val = product.value.specifications[sizeKey]
   if (!val) return []
-  return val.split(',').map((s: string) => s.trim()).filter(Boolean)
+  const seen = new Set<string>()
+  return String(val)
+    .split(/[,;/]/)
+    .map((s: string) => s.trim())
+    .filter((s: string) => {
+      if (!s) return false
+      const key = s.toLowerCase()
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
 })
 
 const selectedSize = ref('')
 watch(availableSizes, (newSizes) => {
-  if (newSizes.length > 0 && !selectedSize.value) {
-    selectedSize.value = newSizes[0] || ''
+  if (newSizes.length > 0) {
+    if (!newSizes.includes(selectedSize.value)) {
+      selectedSize.value = newSizes[0] || ''
+    }
+  } else {
+    selectedSize.value = ''
   }
 }, { immediate: true })
 
