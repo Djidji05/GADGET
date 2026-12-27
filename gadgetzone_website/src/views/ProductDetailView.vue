@@ -332,6 +332,76 @@
             </div>
           </div>
 
+          <!-- Partager partout (Natifs mobile + WhatsApp, Facebook, Telegram, X, Email, Copier) -->
+          <div class="relative mb-6">
+            <div class="flex items-center gap-2.5">
+              <button
+                type="button"
+                @click="handleUniversalShare"
+                class="flex-1 bg-gray-900 dark:bg-white hover:bg-black dark:hover:bg-gray-100 text-white dark:text-gray-900 font-bold text-xs py-2.5 px-4 rounded-xl transition-all active:scale-[0.99] flex items-center justify-center gap-2 shadow-sm"
+              >
+                <i class="fas fa-share-nodes text-sm"></i>
+                <span>Partager</span>
+              </button>
+              <button
+                type="button"
+                @click="copyProductLink"
+                class="bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold text-xs py-2.5 px-4 rounded-xl transition-all active:scale-[0.99] flex items-center justify-center gap-1.5"
+                title="Copier le lien du produit"
+              >
+                <i class="fas fa-link text-xs"></i>
+                <span>Copier le lien</span>
+              </button>
+            </div>
+
+            <!-- Menu de partage multi-plateformes (Desktop / Fallback) -->
+            <div
+              v-if="showShareMenu"
+              class="mt-2.5 p-3 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl shadow-lg grid grid-cols-3 sm:grid-cols-5 gap-2"
+            >
+              <button
+                type="button"
+                @click="shareToPlatform('whatsapp')"
+                class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl hover:bg-green-50 dark:hover:bg-green-950/30 text-gray-700 dark:text-gray-200 transition-colors"
+              >
+                <span class="w-9 h-9 rounded-full bg-[#25D366] text-white flex items-center justify-center"><i class="fab fa-whatsapp text-base"></i></span>
+                <span class="text-[10px] font-bold">WhatsApp</span>
+              </button>
+              <button
+                type="button"
+                @click="shareToPlatform('facebook')"
+                class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl hover:bg-blue-50 dark:hover:bg-blue-950/30 text-gray-700 dark:text-gray-200 transition-colors"
+              >
+                <span class="w-9 h-9 rounded-full bg-[#1877F2] text-white flex items-center justify-center"><i class="fab fa-facebook-f text-sm"></i></span>
+                <span class="text-[10px] font-bold">Facebook</span>
+              </button>
+              <button
+                type="button"
+                @click="shareToPlatform('telegram')"
+                class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl hover:bg-sky-50 dark:hover:bg-sky-950/30 text-gray-700 dark:text-gray-200 transition-colors"
+              >
+                <span class="w-9 h-9 rounded-full bg-[#229ED9] text-white flex items-center justify-center"><i class="fab fa-telegram-plane text-sm"></i></span>
+                <span class="text-[10px] font-bold">Telegram</span>
+              </button>
+              <button
+                type="button"
+                @click="shareToPlatform('twitter')"
+                class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 transition-colors"
+              >
+                <span class="w-9 h-9 rounded-full bg-black text-white flex items-center justify-center"><i class="fab fa-x-twitter text-sm"></i></span>
+                <span class="text-[10px] font-bold">X</span>
+              </button>
+              <button
+                type="button"
+                @click="shareToPlatform('email')"
+                class="flex flex-col items-center justify-center gap-1.5 p-2.5 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200 transition-colors"
+              >
+                <span class="w-9 h-9 rounded-full bg-gray-600 text-white flex items-center justify-center"><i class="fas fa-envelope text-sm"></i></span>
+                <span class="text-[10px] font-bold">Email</span>
+              </button>
+            </div>
+          </div>
+
           <!-- Service assurances -->
           <div class="border-t border-gray-200/60 dark:border-gray-800/60 pt-6 space-y-4 select-none">
             <div class="flex items-start gap-3">
@@ -1513,6 +1583,61 @@ const maskName = (name: string | null | undefined) => {
   // Gardé pour compatibilité mais plus utilisé
   if (!name) return 'Client'
   return name.trim()
+}
+
+const showShareMenu = ref(false)
+
+const getSharePayload = () => {
+  const productUrl = window.location.href
+  const priceText = product.value ? formatPrice(product.value.buyBox ? product.value.buyBox.price : product.value.price) : ''
+  const title = product.value ? `${product.value.name} (${priceText}) | Panyem` : 'Panyem'
+  const text = product.value ? `Découvre ${product.value.name} (${priceText}) sur Panyem` : 'Découvre ce produit sur Panyem'
+  return { title, text, url: productUrl }
+}
+
+const handleUniversalShare = async () => {
+  if (!product.value) return
+  const payload = getSharePayload()
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    try {
+      await navigator.share(payload)
+      showShareMenu.value = false
+      return
+    } catch (err: any) {
+      if (err?.name === 'AbortError') return
+    }
+  }
+  showShareMenu.value = !showShareMenu.value
+}
+
+const shareToPlatform = (platform: 'whatsapp' | 'facebook' | 'telegram' | 'twitter' | 'email') => {
+  if (!product.value) return
+  const { title, text, url } = getSharePayload()
+  const encodedUrl = encodeURIComponent(url)
+  const encodedText = encodeURIComponent(text)
+
+  if (platform === 'whatsapp') {
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${text}\n${url}`)}`, '_blank', 'noopener,noreferrer')
+  } else if (platform === 'facebook') {
+    window.open(`https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`, '_blank', 'noopener,noreferrer')
+  } else if (platform === 'telegram') {
+    window.open(`https://t.me/share/url?url=${encodedUrl}&text=${encodedText}`, '_blank', 'noopener,noreferrer')
+  } else if (platform === 'twitter') {
+    window.open(`https://twitter.com/intent/tweet?text=${encodedText}&url=${encodedUrl}`, '_blank', 'noopener,noreferrer')
+  } else if (platform === 'email') {
+    window.location.href = `mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(`${text}\n\n${url}`)}`
+  }
+  showShareMenu.value = false
+}
+
+const copyProductLink = async () => {
+  try {
+    await navigator.clipboard.writeText(window.location.href)
+    uiStore.showToast('Lien du produit copié !', 'success')
+    showShareMenu.value = false
+  } catch {
+    uiStore.showToast('Impossible de copier le lien', 'error')
+  }
 }
 
 onUnmounted(() => {
