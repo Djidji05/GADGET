@@ -105,7 +105,7 @@
     </section>
 
     <!-- Top Discovery Sections (PC Desktop Overlapping Style ONLY) -->
-    <div v-if="personalizationStore.isLoading || (mainDiscoveryCards?.length ?? 0) > 0" class="relative z-20 mt-4 md:mt-6 max-w-7xl mx-auto px-4" :class="(banners?.length ?? 0) > 0 ? 'lg:-mt-48 xl:-mt-52' : ''">
+    <div v-if="personalizationStore.isLoading || (mainDiscoveryCards?.length ?? 0) > 0" class="relative z-20 mt-4 md:mt-6 max-w-7xl mx-auto px-0 lg:px-4" :class="(banners?.length ?? 0) > 0 ? 'lg:-mt-48 xl:-mt-52' : ''">
       <DiscoverySlider :cards="mainDiscoveryCards as any" :cards-per-view="4" :is-loading="personalizationStore.isLoading" />
     </div>
 
@@ -149,25 +149,7 @@
       <!-- Featured Products Horizontal Slide -->
       <div v-else key="featured-content" class="space-y-4">
         <!-- Row 1 Wrapper -->
-        <div class="relative group px-2">
-          <!-- Left Button -->
-          <button 
-            @click="scrollFeatured('left')"
-            class="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-white/80 hover:bg-white text-gray-800 w-10 h-10 flex items-center justify-center rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 opacity-0 group-hover:opacity-100 md:-left-4"
-            aria-label="Previous"
-          >
-            <i class="fas fa-chevron-left"></i>
-          </button>
-
-          <!-- Right Button -->
-          <button 
-            @click="scrollFeatured('right')"
-            class="absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-white/80 hover:bg-white text-gray-800 w-10 h-10 flex items-center justify-center rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 opacity-0 group-hover:opacity-100 md:-right-4"
-            aria-label="Next"
-          >
-            <i class="fas fa-chevron-right"></i>
-          </button>
-
+        <div class="relative">
           <div 
             ref="featuredProductsContainer"
             class="flex overflow-x-auto pb-6 gap-4 no-scrollbar scroll-smooth -mx-4 px-4"
@@ -183,25 +165,7 @@
         </div>
 
         <!-- Second Row Slider -->
-        <div v-if="featuredProductsRow2.length > 0" class="mt-4 relative group">
-           <!-- Left Button -->
-          <button 
-            @click="scrollFeaturedRow2('left')"
-            class="absolute left-0 top-1/2 -translate-y-1/2 z-10 bg-white/80 hover:bg-white text-gray-800 w-10 h-10 flex items-center justify-center rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 opacity-0 group-hover:opacity-100 md:-left-4"
-            aria-label="Previous"
-          >
-            <i class="fas fa-chevron-left"></i>
-          </button>
-
-          <!-- Right Button -->
-          <button 
-            @click="scrollFeaturedRow2('right')"
-            class="absolute right-0 top-1/2 -translate-y-1/2 z-10 bg-white/80 hover:bg-white text-gray-800 w-10 h-10 flex items-center justify-center rounded-full shadow-lg backdrop-blur-sm transition-all duration-300 opacity-0 group-hover:opacity-100 md:-right-4"
-            aria-label="Next"
-          >
-            <i class="fas fa-chevron-right"></i>
-          </button>
-
+        <div v-if="featuredProductsRow2.length > 0" class="mt-4 relative">
           <div 
             ref="featuredProductsContainer2"
             class="flex overflow-x-auto pb-6 gap-4 no-scrollbar scroll-smooth -mx-4 px-4"

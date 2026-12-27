@@ -47,6 +47,33 @@
   }
 }
 
+/* Élargir la largeur utile sur tout le site (mobile, tablette et desktop) */
+.container,
+.max-w-7xl {
+  width: 100%;
+  max-width: 100% !important;
+}
+
+@media (max-width: 639px) {
+  .container.px-4,
+  .max-w-7xl.px-4 {
+    padding-left: 0.625rem !important;
+    padding-right: 0.625rem !important;
+  }
+  .container .container,
+  .max-w-7xl .container {
+    padding-left: 0 !important;
+    padding-right: 0 !important;
+  }
+}
+
+@media (min-width: 1024px) {
+  .container,
+  .max-w-7xl {
+    max-width: min(96vw, 1560px) !important;
+  }
+}
+
 /* ==========================================
    DESKTOP SELLER PORTAL — SCOPED OVERRIDES
    Scoped to .seller-portal-scope so customer pages are never affected.
