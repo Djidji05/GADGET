@@ -25,7 +25,12 @@ class PromotionController {
 
     async create(req, res) {
         try {
-            const promotion = await promotionService.createPromotion(req.body);
+            const allowed = ['storeId', 'title', 'description', 'code', 'discount', 'discountType', 'minAmount', 'startDate', 'endDate', 'isActive', 'applicableProducts', 'usageLimit'];
+            const data = {};
+            for (const f of allowed) {
+                if (req.body && req.body[f] !== undefined) data[f] = req.body[f];
+            }
+            const promotion = await promotionService.createPromotion(data);
             res.status(201).json(promotion);
         } catch (error) {
             apiLogger.error('Create Promotion Error', error);
@@ -35,12 +40,17 @@ class PromotionController {
 
     async update(req, res) {
         try {
-            const promotion = await promotionService.updatePromotion(req.params.id, req.body);
+            const allowed = ['title', 'description', 'code', 'discount', 'discountType', 'minAmount', 'startDate', 'endDate', 'isActive', 'applicableProducts', 'usageLimit'];
+            const data = {};
+            for (const f of allowed) {
+                if (req.body && req.body[f] !== undefined) data[f] = req.body[f];
+            }
+            const promotion = await promotionService.updatePromotion(req.params.id, data);
             res.json(promotion);
         } catch (error) {
             apiLogger.error('Update Promotion Error', error);
             const status = error.message === 'Promotion non trouvée' ? 404 : 500;
-            res.status(status).json({ error: error.message });
+            res.status(status).json({ error: status === 404 ? error.message : 'Erreur lors de la mise à jour de la promotion' });
         }
     }
 

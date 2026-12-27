@@ -119,6 +119,34 @@ export const modifyLimiter = rateLimit({
 });
 
 /**
+ * Rate limiter pour le suivi public de commandes
+ */
+export const publicTrackLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: {
+        error: 'Trop de requêtes',
+        message: 'Trop de tentatives de suivi. Veuillez réessayer dans 15 minutes.'
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+/**
+ * Rate limiter pour les formulaires/tracking publics (newsletter, analytics)
+ */
+export const publicWriteLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 60,
+    message: {
+        error: 'Trop de requêtes',
+        message: 'Limite de requêtes atteinte. Veuillez réessayer plus tard.'
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+/**
  * Rate limiter pour les endpoints de recherche/listing
  * Limite: 60 requêtes par minute par IP
  */

@@ -1245,7 +1245,7 @@ const shareDeliveryScanner = async () => {
       const message = `Bonjour! Voici le lien de mon scanner de livraison pour la boutique (${response.data.storeName}). Ce lien est valable pendant 12 heures pour valider mes commandes :\n\n${shareUrl}`;
       
       const whatsappUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
-      window.open(whatsappUrl, '_blank');
+      window.open(whatsappUrl, '_blank', 'noopener,noreferrer');
       uiStore.showToast("Lien de livraison WhatsApp généré !", "success");
     }
   } catch (error: any) {

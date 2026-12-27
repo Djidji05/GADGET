@@ -3,7 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { Sequelize, Op } from 'sequelize';
 import { User, Order, SecurityLog } from '../models/index.js';
-import { authenticateToken, requireAdmin, requireSuperAdmin, invalidateUserCache } from '../middleware/auth.js';
+import { authenticateToken, requireAdmin, requireSuperAdmin, invalidateUserCache, revokeUserTokens } from '../middleware/auth.js';
 import { notifyNewSystemUser } from '../utils/notificationHelper.js';
 import {
   validateRegister,
@@ -193,12 +193,11 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
       });
     }
 
-    // Vérifier si le compte est créé via OAuth Google sans mot de passe
+    // Vérifier si le compte est créé via OAuth Google sans mot de passe (réponse générique anti-énumération)
     if (!user.password) {
       return res.status(401).json({
-        error: 'Mot de passe non configuré',
-        message: 'Ce compte a été créé via Google et n\'a pas encore de mot de passe. Veuillez utiliser "Mot de passe oublié ?" pour définir un mot de passe et vous connecter sans Google, ou connectez-vous avec Google.',
-        isGoogleAccountWithoutPassword: true
+        error: 'Identifiants invalides',
+        message: 'Email ou mot de passe incorrect'
       });
     }
 
@@ -245,9 +244,15 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
       const expires = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
 
       await user.update({
-        two_factor_code: code,
+        two_factor_code: hashSecret(code),
         two_factor_expires: expires
       });
+
+      const preAuthToken = jwt.sign(
+        { userId: user.id, email: user.email, purpose: '2fa_pending' },
+        process.env.JWT_SECRET,
+        { expiresIn: '10m' }
+      );
 
       // Envoyer l'email
       try {
@@ -261,6 +266,7 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
       return res.json({
         require2FA: true,
         email: user.email,
+        preAuthToken,
         message: 'Un code de vérification a été envoyé à votre adresse email.'
       });
     }
@@ -331,7 +337,7 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
     console.error('❌ Erreur connexion [login]:', error);
     res.status(500).json({
       error: 'Erreur serveur',
-      message: error.message || 'Erreur lors de la connexion',
+      message: process.env.NODE_ENV === 'production' ? 'Erreur lors de la connexion' : (error.message || 'Erreur lors de la connexion'),
       details: process.env.NODE_ENV === 'production' ? undefined : error.message
     });
   }
@@ -339,6 +345,8 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
 
 const twoFactorAttempts = new Map();
 const MAX_2FA_ATTEMPTS = 5;
+
+const hashSecret = (value) => crypto.createHash('sha256').update(String(value || '')).digest('hex');
 
 const timingSafeCodeEquals = (expected, provided) => {
   const a = Buffer.from(String(expected || ''), 'utf8');
@@ -355,14 +363,26 @@ router.post('/verify-2fa', authLimiter, async (req, res) => {
   try {
     const rawEmail = req.body?.email;
     const code = req.body?.code;
+    const preAuthToken = req.body?.preAuthToken;
     const email = rawEmail ? String(rawEmail).trim().toLowerCase() : '';
 
-    if (!email || !code) {
-      return res.status(400).json({ error: 'Email et code requis' });
+    if (!email || !code || !preAuthToken) {
+      return res.status(400).json({ error: 'Session de vérification invalide ou incomplète' });
     }
 
-    const user = await User.findOne({ where: { email } });
-    if (!user) return res.status(401).json({ error: 'Code invalide' });
+    let preAuth;
+    try {
+      preAuth = jwt.verify(preAuthToken, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    } catch {
+      return res.status(401).json({ error: 'Session de vérification expirée. Veuillez vous reconnecter.' });
+    }
+
+    if (preAuth.purpose !== '2fa_pending' || String(preAuth.email || '').toLowerCase() !== email) {
+      return res.status(401).json({ error: 'Session de vérification invalide' });
+    }
+
+    const user = await User.findByPk(preAuth.userId);
+    if (!user || user.email.toLowerCase() !== email) return res.status(401).json({ error: 'Code invalide' });
 
     if (user.status && user.status !== 'Actif') {
       return res.status(403).json({ error: 'Ce compte a été fermé ou suspendu.' });
@@ -372,7 +392,7 @@ router.post('/verify-2fa', authLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Code invalide ou expiré' });
     }
 
-    if (!timingSafeCodeEquals(user.two_factor_code, String(code).trim())) {
+    if (!timingSafeCodeEquals(user.two_factor_code, hashSecret(String(code).trim()))) {
       const fails = (twoFactorAttempts.get(user.id) || 0) + 1;
       if (fails >= MAX_2FA_ATTEMPTS) {
         twoFactorAttempts.delete(user.id);
@@ -432,6 +452,16 @@ router.post('/verify-2fa', authLimiter, async (req, res) => {
  * Déconnexion de l'utilisateur
  */
 router.post('/logout', async (req, res) => {
+  try {
+    const authHeader = req.headers['authorization'];
+    const token = (authHeader && authHeader.split(' ')[1]) || req.cookies?.token;
+    if (token && process.env.JWT_SECRET) {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      if (decoded?.userId) revokeUserTokens(decoded.userId);
+    }
+  } catch {
+    // Ignore expired/invalid tokens on logout
+  }
   res.clearCookie('token', {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
@@ -453,14 +483,14 @@ router.get('/verify', authenticateToken, (req, res) => {
  * POST /api/auth/2fa/setup
  * Initier la configuration 2FA (envoyer un code)
  */
-router.post('/2fa/setup', authenticateToken, async (req, res) => {
+router.post('/2fa/setup', authenticateToken, passwordResetLimiter, async (req, res) => {
   try {
     const user = await User.findByPk(req.user.id);
     const code = crypto.randomInt(100000, 1000000).toString();
     const expires = new Date(Date.now() + 10 * 60 * 1000);
 
     await user.update({
-      two_factor_code: code,
+      two_factor_code: hashSecret(code),
       two_factor_expires: expires
     });
 
@@ -487,7 +517,7 @@ router.post('/2fa/verify-enable', authenticateToken, authLimiter, async (req, re
       return res.status(401).json({ error: 'Code invalide ou expiré' });
     }
 
-    if (!timingSafeCodeEquals(user.two_factor_code, String(code).trim())) {
+    if (!timingSafeCodeEquals(user.two_factor_code, hashSecret(String(code).trim()))) {
       const fails = (twoFactorAttempts.get(user.id) || 0) + 1;
       if (fails >= MAX_2FA_ATTEMPTS) {
         twoFactorAttempts.delete(user.id);
@@ -516,18 +546,25 @@ router.post('/2fa/verify-enable', authenticateToken, authLimiter, async (req, re
  * POST /api/auth/2fa/disable
  * Désactiver le 2FA (nécessite mot de passe)
  */
-router.post('/2fa/disable', authenticateToken, async (req, res) => {
+router.post('/2fa/disable', authenticateToken, authLimiter, async (req, res) => {
   try {
-    const { password } = req.body;
+    const { password, code } = req.body;
     const user = await User.findByPk(req.user.id);
 
     if (user.password) {
       if (!password) return res.status(400).json({ error: 'Mot de passe requis' });
       const isValid = await bcrypt.compare(password, user.password);
       if (!isValid) return res.status(401).json({ error: 'Mot de passe incorrect' });
+    } else {
+      if (!code || !user.two_factor_code || !user.two_factor_expires || new Date() > new Date(user.two_factor_expires)) {
+        return res.status(401).json({ error: 'Un code de vérification par email est requis pour désactiver la 2FA sur ce compte.' });
+      }
+      if (!timingSafeCodeEquals(user.two_factor_code, hashSecret(String(code).trim()))) {
+        return res.status(401).json({ error: 'Code de vérification invalide' });
+      }
     }
 
-    await user.update({ two_factor_enabled: false });
+    await user.update({ two_factor_enabled: false, two_factor_code: null, two_factor_expires: null });
     invalidateUserCache(user.id);
 
     res.json({ message: 'Double authentification désactivée.' });
@@ -640,7 +677,11 @@ router.put('/profile', authenticateToken, validateProfileUpdate, async (req, res
       updates,
       { where: { id: userId } }
     );
-    invalidateUserCache(userId);
+    if (updates.password) {
+      revokeUserTokens(userId);
+    } else {
+      invalidateUserCache(userId);
+    }
 
     // Récupérer l'utilisateur mis à jour
     const updatedUser = await User.findByPk(userId, {
@@ -703,7 +744,7 @@ router.post('/change-password', authenticateToken, validatePasswordChange, async
       { password: hashedNewPassword },
       { where: { id: userId } }
     );
-    invalidateUserCache(userId);
+    revokeUserTokens(userId);
 
     res.json({
       message: 'Mot de passe changé avec succès'
@@ -1066,10 +1107,15 @@ router.get(
         try {
           const code2fa = crypto.randomInt(100000, 1000000).toString();
           const expires = new Date(Date.now() + 10 * 60 * 1000);
-          await user.update({ two_factor_code: code2fa, two_factor_expires: expires });
+          await user.update({ two_factor_code: hashSecret(code2fa), two_factor_expires: expires });
+          const preAuthToken = jwt.sign(
+            { userId: user.id, email: user.email, purpose: '2fa_pending' },
+            process.env.JWT_SECRET,
+            { expiresIn: '10m' }
+          );
           const { emailTemplates } = await import('../services/emailService.js');
           await sendEmail(user.email, emailTemplates.twoFactor(code2fa));
-          return res.redirect(`${frontendUrl}/login?require2FA=true&email=${encodeURIComponent(user.email)}`);
+          return res.redirect(`${frontendUrl}/login?require2FA=true&email=${encodeURIComponent(user.email)}&preAuthToken=${encodeURIComponent(preAuthToken)}`);
         } catch (e) {
           console.error('❌ Google 2FA Error:', e);
           return res.redirect(`${frontendUrl}/login?error=auth_failed`);
@@ -1138,10 +1184,15 @@ router.get(
         try {
           const code2fa = crypto.randomInt(100000, 1000000).toString();
           const expires = new Date(Date.now() + 10 * 60 * 1000);
-          await user.update({ two_factor_code: code2fa, two_factor_expires: expires });
+          await user.update({ two_factor_code: hashSecret(code2fa), two_factor_expires: expires });
+          const preAuthToken = jwt.sign(
+            { userId: user.id, email: user.email, purpose: '2fa_pending' },
+            process.env.JWT_SECRET,
+            { expiresIn: '10m' }
+          );
           const { emailTemplates } = await import('../services/emailService.js');
           await sendEmail(user.email, emailTemplates.twoFactor(code2fa));
-          return res.redirect(`${frontendUrl}/login?require2FA=true&email=${encodeURIComponent(user.email)}`);
+          return res.redirect(`${frontendUrl}/login?require2FA=true&email=${encodeURIComponent(user.email)}&preAuthToken=${encodeURIComponent(preAuthToken)}`);
         } catch (e) {
           console.error('❌ Facebook 2FA Error:', e);
           return res.redirect(`${frontendUrl}/login?error=facebook_failed`);
@@ -1204,9 +1255,9 @@ router.post('/forgot-password', passwordResetLimiter, async (req, res) => {
     const resetToken = crypto.randomBytes(32).toString('hex');
     const resetTokenExpires = Date.now() + 900000; // 15 minutes
 
-    // Sauvegarder dans la DB
+    // Sauvegarder le hash du token dans la DB
     await user.update({
-      resetPasswordToken: resetToken,
+      resetPasswordToken: hashSecret(resetToken),
       resetPasswordExpires: resetTokenExpires
     });
 
@@ -1251,10 +1302,10 @@ router.post('/reset-password', passwordResetLimiter, async (req, res) => {
       });
     }
 
-    // Rechercher l'utilisateur avec le token valide et non expiré
+    // Rechercher l'utilisateur avec le hash du token valide et non expiré
     const user = await User.findOne({
       where: {
-        resetPasswordToken: token,
+        resetPasswordToken: hashSecret(token),
         resetPasswordExpires: { [Op.gt]: Date.now() }
       }
     });
@@ -1278,7 +1329,7 @@ router.post('/reset-password', passwordResetLimiter, async (req, res) => {
       two_factor_code: null,
       two_factor_expires: null
     });
-    invalidateUserCache(user.id);
+    revokeUserTokens(user.id);
 
     res.json({
       message: 'Mot de passe modifié avec succès. Vous pouvez maintenant vous connecter.'

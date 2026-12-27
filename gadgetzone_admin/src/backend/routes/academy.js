@@ -2,6 +2,16 @@ import express from 'express';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import AcademyCourse from '../models/AcademyCourse.js';
 
+const ALLOWED_COURSE_FIELDS = ['title', 'description', 'type', 'category', 'url', 'content', 'thumbnail', 'duration', 'readTime', 'status'];
+const pickAllowed = (body, fields) => {
+    const out = {};
+    for (const f of fields) {
+        if (body && body[f] !== undefined) out[f] = body[f];
+    }
+    return out;
+};
+const safeDetails = (err) => (process.env.NODE_ENV === 'production' ? undefined : err.message);
+
 const router = express.Router();
 
 // GET /api/academy - List all academy courses (Public for vendors)
@@ -25,7 +35,7 @@ router.get('/', authenticateToken, async (req, res) => {
         res.json(courses);
     } catch (error) {
         console.error('Erreur listing academy:', error);
-        res.status(500).json({ error: 'Erreur serveur', details: error.message });
+        res.status(500).json({ error: 'Erreur serveur', details: safeDetails(error) });
     }
 });
 
@@ -38,18 +48,18 @@ router.get('/all', authenticateToken, requireAdmin, async (req, res) => {
         res.json(courses);
     } catch (error) {
         console.error('Erreur listing admin academy:', error);
-        res.status(500).json({ error: 'Erreur serveur', details: error.message });
+        res.status(500).json({ error: 'Erreur serveur', details: safeDetails(error) });
     }
 });
 
 // POST /api/academy - Admin create course
 router.post('/', authenticateToken, requireAdmin, async (req, res) => {
     try {
-        const newCourse = await AcademyCourse.create(req.body);
+        const newCourse = await AcademyCourse.create(pickAllowed(req.body, ALLOWED_COURSE_FIELDS));
         res.status(201).json(newCourse);
     } catch (error) {
         console.error('Erreur création cours:', error);
-        res.status(500).json({ error: 'Erreur création', details: error.message });
+        res.status(500).json({ error: 'Erreur création', details: safeDetails(error) });
     }
 });
 
@@ -60,11 +70,11 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
         if (!course) {
             return res.status(404).json({ error: 'Cours non trouvé' });
         }
-        await course.update(req.body);
+        await course.update(pickAllowed(req.body, ALLOWED_COURSE_FIELDS));
         res.json(course);
     } catch (error) {
         console.error('Erreur modif cours:', error);
-        res.status(500).json({ error: 'Erreur modification', details: error.message });
+        res.status(500).json({ error: 'Erreur modification', details: safeDetails(error) });
     }
 });
 
@@ -79,7 +89,7 @@ router.delete('/:id', authenticateToken, requireAdmin, async (req, res) => {
         res.json({ message: 'Cours supprimé' });
     } catch (error) {
         console.error('Erreur suppr cours:', error);
-        res.status(500).json({ error: 'Erreur suppression', details: error.message });
+        res.status(500).json({ error: 'Erreur suppression', details: safeDetails(error) });
     }
 });
 

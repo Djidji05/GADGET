@@ -8,8 +8,30 @@ const userCache = new Map();
 const USER_CACHE_TTL = 60 * 1000; // 1 minute
 const USER_CACHE_MAX_SIZE = 1000;
 
+// Révocation serveur de JWT par timestamp (iat en secondes)
+const revokedTokensBefore = new Map();
+const REVOCATION_TTL_MS = 25 * 60 * 60 * 1000; // > 24h max JWT lifetime
+
 export const invalidateUserCache = (userId) => {
   if (userId) userCache.delete(userId);
+};
+
+export const revokeUserTokens = (userId) => {
+  if (!userId) return;
+  const nowSec = Math.floor(Date.now() / 1000);
+  revokedTokensBefore.set(Number(userId), { beforeSec: nowSec, expiresAt: Date.now() + REVOCATION_TTL_MS });
+  invalidateUserCache(userId);
+};
+
+export const isTokenRevoked = (userId, iatSec) => {
+  if (!userId || !iatSec) return false;
+  const entry = revokedTokensBefore.get(Number(userId));
+  if (!entry) return false;
+  if (Date.now() > entry.expiresAt) {
+    revokedTokensBefore.delete(Number(userId));
+    return false;
+  }
+  return iatSec < entry.beforeSec;
 };
 
 export const clearUserCache = () => {
@@ -34,6 +56,14 @@ export const authenticateToken = async (req, res, next) => {
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
     const userId = decoded.userId;
+
+    if (decoded.purpose && decoded.purpose !== 'auth') {
+      return res.status(401).json({ error: 'Accès refusé', message: 'Token invalide' });
+    }
+
+    if (isTokenRevoked(userId, decoded.iat)) {
+      return res.status(401).json({ error: 'Session expirée', message: 'Token révoqué, veuillez vous reconnecter.' });
+    }
 
     // Vérifier l'inactivité (60 minutes)
     const INACTIVITY_TIMEOUT = 60 * 60 * 1000;
@@ -244,6 +274,9 @@ export const optionalAuth = async (req, res, next) => {
 
     if (token) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+      if ((decoded.purpose && decoded.purpose !== 'auth') || isTokenRevoked(decoded.userId, decoded.iat)) {
+        return next();
+      }
       const user = await User.findByPk(decoded.userId, {
         attributes: { exclude: ['password', 'resetPasswordToken', 'resetPasswordExpires', 'two_factor_code', 'two_factor_expires'] }
       });

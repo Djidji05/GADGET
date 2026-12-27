@@ -133,8 +133,8 @@ export const authService = {
   // --- Double Authentification (2FA) ---
   
   // Vérifier le code 2FA pour finaliser la connexion
-  verify2FA: async (email: string, code: string): Promise<AuthResponse> => {
-    const response = await api.post('/auth/verify-2fa', { email, code })
+  verify2FA: async (email: string, code: string, preAuthToken?: string): Promise<AuthResponse> => {
+    const response = await api.post('/auth/verify-2fa', { email, code, preAuthToken })
     return {
       customer: response.data.user,
       token: response.data.token

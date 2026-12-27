@@ -147,17 +147,16 @@ class OrderController {
     trackOrderByNumber = async (req, res) => {
         try {
             const { orderNumber } = req.params;
-            if (!orderNumber) return res.status(400).json({ error: 'Order number is required' });
+            const cleaned = String(orderNumber || '').trim();
+            if (!cleaned || cleaned.length < 6) {
+                return res.status(400).json({ error: 'Numéro de suivi invalide (minimum 6 caractères)' });
+            }
 
-            const cleaned = String(orderNumber).trim().replace(/^#/, '').replace(/^ORD-/i, '');
-            const isNumeric = /^\d+$/.test(cleaned);
-
-            const whereClause = isNumeric
-                ? { [Op.or]: [{ id: parseInt(cleaned, 10) }, { tracking_number: orderNumber }, { transaction_id: orderNumber }] }
-                : { [Op.or]: [{ tracking_number: orderNumber }, { transaction_id: orderNumber }] };
-
+            // Ne pas exposer la recherche publique par ID numérique séquentiel (anti-énumération)
             const order = await Order.findOne({
-                where: whereClause,
+                where: {
+                    [Op.or]: [{ tracking_number: cleaned }, { transaction_id: cleaned }]
+                },
                 attributes: ['id', 'status', 'tracking_number', 'carrier_name', 'created_at', 'delivered_at', 'shipped_at']
             });
 

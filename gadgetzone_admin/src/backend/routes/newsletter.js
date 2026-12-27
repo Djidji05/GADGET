@@ -2,11 +2,12 @@ import express from 'express';
 import Newsletter from '../models/Newsletter.js';
 import { Op } from 'sequelize';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
+import { publicWriteLimiter } from '../middleware/rateLimiter.js';
 
 const router = express.Router();
 
 // Subscribe to newsletter
-router.post('/subscribe', async (req, res) => {
+router.post('/subscribe', publicWriteLimiter, async (req, res) => {
     try {
         const { email } = req.body;
 
@@ -42,22 +43,23 @@ router.post('/subscribe', async (req, res) => {
     }
 });
 
-// Unsubscribe from newsletter
-router.post('/unsubscribe', async (req, res) => {
+// Unsubscribe from newsletter (réponse uniforme anti-énumération + rate limit)
+router.post('/unsubscribe', publicWriteLimiter, async (req, res) => {
     try {
-        const { email } = req.body;
+        const email = req.body?.email ? String(req.body.email).trim().toLowerCase() : '';
+        if (!email || !email.includes('@')) {
+            return res.status(400).json({ message: 'Email invalide' });
+        }
 
         const subscription = await Newsletter.findOne({ where: { email } });
 
-        if (!subscription) {
-            return res.status(404).json({ message: 'Email non trouvé' });
+        if (subscription && subscription.isActive) {
+            subscription.isActive = false;
+            subscription.unsubscribedAt = new Date();
+            await subscription.save();
         }
 
-        subscription.isActive = false;
-        subscription.unsubscribedAt = new Date();
-        await subscription.save();
-
-        res.json({ message: 'Vous avez été désinscrit avec succès' });
+        res.json({ message: 'Si cet email était inscrit, il a été désinscrit avec succès.' });
     } catch (error) {
         console.error('Newsletter unsubscribe error:', error);
         res.status(500).json({ message: 'Erreur lors de la désinscription' });

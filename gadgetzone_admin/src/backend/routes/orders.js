@@ -1,6 +1,7 @@
 import express from 'express';
 import orderController from '../controllers/OrderController.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
+import { publicTrackLimiter } from '../middleware/rateLimiter.js';
 
 const router = express.Router();
 
@@ -56,6 +57,6 @@ router.delete('/:id', authenticateToken, requireAdmin, orderController.deleteOrd
  * GET /api/orders/track/:orderNumber
  * Publicly track an order status
  */
-router.get('/track/:orderNumber', orderController.trackOrderByNumber);
+router.get('/track/:orderNumber', publicTrackLimiter, orderController.trackOrderByNumber);
 
 export default router;

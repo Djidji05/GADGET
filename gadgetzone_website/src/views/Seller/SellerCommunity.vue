@@ -242,7 +242,14 @@ const loadData = async () => {
         stats.value = statsData;
         
         if (settingsResponse.data && settingsResponse.data.whatsapp_vip_link) {
-            whatsappLink.value = settingsResponse.data.whatsapp_vip_link;
+            try {
+                const parsed = new URL(String(settingsResponse.data.whatsapp_vip_link).trim());
+                if (parsed.protocol === 'https:' && ['wa.me', 'chat.whatsapp.com', 'api.whatsapp.com', 'www.whatsapp.com'].includes(parsed.hostname.toLowerCase())) {
+                    whatsappLink.value = parsed.href;
+                }
+            } catch {
+                whatsappLink.value = '';
+            }
         }
         
         // Format dates on the fly

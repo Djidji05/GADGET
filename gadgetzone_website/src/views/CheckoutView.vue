@@ -1010,15 +1010,26 @@ const placeOrder = async () => {
         })
 
         if (response.data.redirectUrl) {
+          const safeUrl = (() => {
+            try {
+              const u = new URL(String(response.data.redirectUrl))
+              return u.protocol === 'https:' ? u.href : null
+            } catch { return null }
+          })()
+          if (!safeUrl) {
+            uiStore.showToast("Lien de paiement MonCash invalide.", 'error')
+            isPlacingOrder.value = false
+            return
+          }
           try {
             if (window.self !== window.top) {
-              window.open(response.data.redirectUrl, '_blank')
+              window.open(safeUrl, '_blank', 'noopener,noreferrer')
               uiStore.showToast('Paiement ouvert dans un nouvel onglet.', 'info')
             } else {
-              window.location.href = response.data.redirectUrl
+              window.location.href = safeUrl
             }
           } catch {
-            window.open(response.data.redirectUrl, '_blank')
+            window.open(safeUrl, '_blank', 'noopener,noreferrer')
             uiStore.showToast('Paiement ouvert dans un nouvel onglet.', 'info')
           }
           return
@@ -1048,15 +1059,26 @@ const placeOrder = async () => {
         })
 
         if (response.data.redirectUrl) {
+          const safeUrl = (() => {
+            try {
+              const u = new URL(String(response.data.redirectUrl))
+              return u.protocol === 'https:' ? u.href : null
+            } catch { return null }
+          })()
+          if (!safeUrl) {
+            uiStore.showToast("Lien de paiement Stripe invalide.", 'error')
+            isPlacingOrder.value = false
+            return
+          }
           try {
             if (window.self !== window.top) {
-              window.open(response.data.redirectUrl, '_blank')
+              window.open(safeUrl, '_blank', 'noopener,noreferrer')
               uiStore.showToast('Paiement Stripe ouvert dans un nouvel onglet.', 'info')
             } else {
-              window.location.href = response.data.redirectUrl
+              window.location.href = safeUrl
             }
           } catch {
-            window.open(response.data.redirectUrl, '_blank')
+            window.open(safeUrl, '_blank', 'noopener,noreferrer')
             uiStore.showToast('Paiement Stripe ouvert dans un nouvel onglet.', 'info')
           }
           return

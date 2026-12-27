@@ -38,7 +38,9 @@ const processPayment = async () => {
             returnUrl: `${window.location.origin}/payment/callback`
         });
         if (res.data && res.data.redirectUrl) {
-            window.location.href = res.data.redirectUrl;
+            const parsed = new URL(String(res.data.redirectUrl));
+            if (parsed.protocol !== 'https:') throw new Error("Lien de paiement invalide.");
+            window.location.href = parsed.href;
         } else {
             throw new Error("Redirection URL manquante.");
         }

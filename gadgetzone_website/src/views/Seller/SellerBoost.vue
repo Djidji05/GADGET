@@ -271,7 +271,9 @@ const handleBoost = async () => {
         );
         
         if (response.redirectUrl) {
-            window.location.href = response.redirectUrl;
+            const parsed = new URL(String(response.redirectUrl));
+            if (parsed.protocol !== 'https:') throw new Error('Lien de paiement invalide');
+            window.location.href = parsed.href;
         }
     } catch (error: any) {
         console.error('Boost error:', error);

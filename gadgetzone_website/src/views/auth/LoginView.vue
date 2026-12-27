@@ -161,6 +161,12 @@ onMounted(() => {
   } else if (errParam === 'not_configured') {
     error.value = 'Ce mode de connexion n\'est pas configuré sur le serveur.'
   }
+  if (route.query.require2FA === 'true' && route.query.email && route.query.preAuthToken) {
+    form.value.email = String(route.query.email)
+    preAuthToken.value = String(route.query.preAuthToken)
+    is2FAPending.value = true
+    window.history.replaceState({}, '', route.path)
+  }
 })
 const form = ref({
   email: '',
@@ -171,6 +177,21 @@ const showPassword = ref(false)
 // 2FA State
 const is2FAPending = ref(false)
 const faCode = ref('')
+const preAuthToken = ref('')
+
+const resolveSafeRedirect = (raw: unknown) => {
+  if (typeof raw !== 'string') return '/'
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\') || trimmed.startsWith('/login')) {
+    return '/'
+  }
+  try {
+    const parsed = new URL(trimmed, window.location.origin)
+    return parsed.origin === window.location.origin ? `${parsed.pathname}${parsed.search}${parsed.hash}` : '/'
+  } catch {
+    return '/'
+  }
+}
 
 const handleLogin = async () => {
   try {
@@ -180,14 +201,11 @@ const handleLogin = async () => {
     
     if ((response as any).require2FA) {
       is2FAPending.value = true
+      preAuthToken.value = (response as any).preAuthToken || ''
       return
     }
 
-    const rawRedirect = route.query.redirect as string
-    const safeRedirect = typeof rawRedirect === 'string' && /^\/(?!\/)/.test(rawRedirect) && !rawRedirect.startsWith('/login')
-      ? rawRedirect
-      : '/'
-    router.push(safeRedirect)
+    router.push(resolveSafeRedirect(route.query.redirect))
   } catch (err: any) {
     error.value = err.response?.data?.message || 'Échec de la connexion'
   } finally {
@@ -199,13 +217,9 @@ const handle2FAVerify = async () => {
   try {
     isLoading.value = true
     error.value = ''
-    await authStore.verify2FA(form.value.email, faCode.value)
+    await authStore.verify2FA(form.value.email, faCode.value, preAuthToken.value)
     
-    const rawRedirect = route.query.redirect as string
-    const safeRedirect = typeof rawRedirect === 'string' && /^\/(?!\/)/.test(rawRedirect) && !rawRedirect.startsWith('/login')
-      ? rawRedirect
-      : '/'
-    router.push(safeRedirect)
+    router.push(resolveSafeRedirect(route.query.redirect))
   } catch (err: any) {
     error.value = err.response?.data?.error || 'Code invalide'
   } finally {

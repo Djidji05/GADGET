@@ -426,7 +426,9 @@ const payRemaining = async () => {
     });
     
     if (response.data.redirectUrl) {
-      window.location.href = response.data.redirectUrl;
+      const parsed = new URL(String(response.data.redirectUrl));
+      if (parsed.protocol !== 'https:') throw new Error('Lien de paiement invalide');
+      window.location.href = parsed.href;
     }
   } catch (err: any) {
     console.error('MonCash Partial Init Error:', err);

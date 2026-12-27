@@ -188,7 +188,7 @@ const onScanFailure = (error: any) => {
 
 const shareToWhatsApp = () => {
     const text = `Découvrez ma boutique sur Panyem ! 🚀 Voici le lien : ${storeUrl.value}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
 };
 
 const downloadQR = async () => {

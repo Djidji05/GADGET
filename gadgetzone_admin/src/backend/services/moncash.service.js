@@ -93,8 +93,13 @@ const monCashService = {
    */
   retrieveOrder: async (transactionId) => {
     try {
+      const cleanedId = String(transactionId || '').trim();
+      if (!/^[A-Za-z0-9_-]{1,128}$/.test(cleanedId)) {
+        console.warn('Starbee RetrieveOrder: invalid transactionId format');
+        return null;
+      }
       const token = await monCashService.getAccessToken();
-      const response = await axios.get(`${API_URL}/api/merchant/payments/moncash/verify/${transactionId}/`, {
+      const response = await axios.get(`${API_URL}/api/merchant/payments/moncash/verify/${encodeURIComponent(cleanedId)}/`, {
         headers: {
           'Authorization': `Bearer ${token}`,
           'Content-Type': 'application/json'

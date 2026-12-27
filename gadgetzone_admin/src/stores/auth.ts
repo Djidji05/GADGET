@@ -30,7 +30,7 @@ export const useAuthStore = defineStore('auth', () => {
 
       // Gestion de la double authentification (2FA)
       if (data?.require2FA) {
-        return { success: false, require2FA: true, email: data.email || credentials.email, message: data.message }
+        return { success: false, require2FA: true, email: data.email || credentials.email, preAuthToken: data.preAuthToken, message: data.message }
       }
 
       // Vérifier le rôle de l'utilisateur
@@ -61,12 +61,12 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  const verify2FA = async (email: string, code: string) => {
+  const verify2FA = async (email: string, code: string, preAuthToken?: string) => {
     try {
       isLoading.value = true
       error.value = null
 
-      const response = await authService.verify2FA({ email, code })
+      const response = await authService.verify2FA({ email, code, preAuthToken })
       const data = response.data
 
       const role = data.user?.role?.toLowerCase()

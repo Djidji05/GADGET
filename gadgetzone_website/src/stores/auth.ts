@@ -55,10 +55,10 @@ export const useAuthStore = defineStore('auth', () => {
 
   // Double Authentification Actions
   
-  const verify2FA = async (email: string, code: string) => {
+  const verify2FA = async (email: string, code: string, preAuthToken?: string) => {
     try {
       isLoading.value = true
-      const authData = await authService.verify2FA(email, code)
+      const authData = await authService.verify2FA(email, code, preAuthToken)
       customer.value = authData.customer
       token.value = authData.token
       authService.saveAuthData(authData)

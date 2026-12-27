@@ -43,7 +43,7 @@ function asyncCssPlugin() {
 }
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     fontDisplaySwapPlugin(),
     vue(),
@@ -100,6 +100,9 @@ export default defineConfig({
       }
     }
   },
+  esbuild: {
+    drop: mode === 'production' ? ['console', 'debugger'] : []
+  },
   build: {
     modulePreload: true,
     cssCodeSplit: true,
@@ -122,4 +125,4 @@ export default defineConfig({
       }
     }
   }
-})
+}))

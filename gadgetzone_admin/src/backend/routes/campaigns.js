@@ -60,10 +60,19 @@ router.get('/:id', async (req, res) => {
     }
 });
 
+const ALLOWED_CAMPAIGN_FIELDS = ['name', 'type', 'status', 'description', 'startDate', 'endDate', 'budget', 'spent', 'leads', 'conversions', 'revenue'];
+const pickCampaignFields = (body) => {
+    const out = {};
+    for (const f of ALLOWED_CAMPAIGN_FIELDS) {
+        if (body && body[f] !== undefined) out[f] = body[f];
+    }
+    return out;
+};
+
 // Create campaign
 router.post('/', async (req, res) => {
     try {
-        const campaign = await Campaign.create(req.body);
+        const campaign = await Campaign.create(pickCampaignFields(req.body));
         res.status(201).json(campaign);
     } catch (error) {
         console.error('Create campaign error:', error);
@@ -80,7 +89,7 @@ router.put('/:id', async (req, res) => {
             return res.status(404).json({ message: 'Campagne non trouvée' });
         }
 
-        await campaign.update(req.body);
+        await campaign.update(pickCampaignFields(req.body));
         res.json(campaign);
     } catch (error) {
         console.error('Update campaign error:', error);

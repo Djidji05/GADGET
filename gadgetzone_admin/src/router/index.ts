@@ -188,12 +188,6 @@ const router = createRouter({
     },
 
     {
-      path: '/rescue',
-      name: 'RescueLogin',
-      component: () => import('../views/LoginRescue.vue'),
-      meta: { requiresAuth: false, guest: true, layout: 'auth' }
-    },
-    {
       path: '/signin',
       name: 'Signin',
       component: () => import('../views/Auth/Signin.vue'),
@@ -544,7 +538,7 @@ router.beforeEach(async (to, from, next) => {
   authStore.clearError()
 
   // Définir les routes publiques
-  const publicPages = ['/signin', '/error-404', '/rescue'];
+  const publicPages = ['/signin', '/error-404'];
   const authRequired = !publicPages.some(page => to.path.startsWith(page)) && !to.meta.public;
 
   if (authRequired && !authStore.isAuthenticated) {
@@ -576,9 +570,9 @@ router.beforeEach(async (to, from, next) => {
   }
 
   // Si l'utilisateur est connecté et va sur une page d'auth
-  if (authStore.isAuthenticated && (to.path.startsWith('/signin') || to.path.startsWith('/rescue'))) {
+  if (authStore.isAuthenticated && to.path.startsWith('/signin')) {
     const rawRedirect = (to.query.redirect as string) || '/'
-    const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
+    const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') && !rawRedirect.includes('\\') ? rawRedirect : '/'
     next(safeRedirect)
     return
   }

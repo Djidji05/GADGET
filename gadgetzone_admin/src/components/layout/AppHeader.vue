@@ -123,24 +123,33 @@ const { toggleSidebar, toggleMobileSidebar, isMobileOpen } = useSidebar()
 
 const handleGoToSite = async () => {
   try {
-    const baseUrl = settingsStore.general.site_url || 'http://localhost:5173'
-    let resolvedUrl = baseUrl
-    
-    // Si on est en développement local (localhost), on privilégie le site local (port 5173)
-    if (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') {
-      if (!baseUrl || (!baseUrl.includes('localhost') && !baseUrl.includes('127.0.0.1'))) {
-        resolvedUrl = 'http://localhost:5173'
+    const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    const fallbackUrl = isLocal ? 'http://localhost:5173' : 'https://panyem.com'
+    const rawBaseUrl = settingsStore.general.site_url || fallbackUrl
+    let cleanUrl = fallbackUrl
+
+    try {
+      const parsed = new URL(rawBaseUrl)
+      const allowedHosts = new Set(['panyem.com', 'www.panyem.com'])
+      if (isLocal) {
+        allowedHosts.add('localhost')
+        allowedHosts.add('127.0.0.1')
       }
+      const allowedProtocol = parsed.protocol === 'https:' || (isLocal && parsed.protocol === 'http:')
+      if (allowedProtocol && allowedHosts.has(parsed.hostname.toLowerCase())) {
+        cleanUrl = parsed.origin
+      }
+    } catch {
+      cleanUrl = fallbackUrl
     }
 
-    const cleanUrl = resolvedUrl.endsWith('/') ? resolvedUrl.slice(0, -1) : resolvedUrl
     const currentToken = authStore.token || localStorage.getItem('auth_token')
 
     if (currentToken) {
       try {
         const response = await api.post('/auth/one-time-code')
         if (response.data && response.data.code) {
-          window.open(`${cleanUrl}/auth/callback?code=${response.data.code}`, '_blank', 'noopener,noreferrer')
+          window.open(`${cleanUrl}/auth/callback?code=${encodeURIComponent(response.data.code)}`, '_blank', 'noopener,noreferrer')
           return
         }
       } catch (err) {

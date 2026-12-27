@@ -216,7 +216,7 @@ const getImageUrl = (path: string) => {
 }
 
 const openImage = (path: string) => {
-  window.open(getImageUrl(path), '_blank')
+  window.open(getImageUrl(path), '_blank', 'noopener,noreferrer')
 }
 
 const fetchAllReviews = async () => {

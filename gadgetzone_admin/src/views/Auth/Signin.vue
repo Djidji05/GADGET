@@ -144,14 +144,26 @@ const togglePasswordVisibility = () => {
   showPassword.value = !showPassword.value
 }
 
+const preAuthToken = ref('')
+
+const getSafeRedirect = (raw: unknown) => {
+  if (typeof raw !== 'string') return '/'
+  const trimmed = raw.trim()
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) return '/'
+  try {
+    const parsed = new URL(trimmed, window.location.origin)
+    return parsed.origin === window.location.origin ? `${parsed.pathname}${parsed.search}${parsed.hash}` : '/'
+  } catch {
+    return '/'
+  }
+}
+
 const handleSubmit = async () => {
   if (requires2FA.value) {
     if (!otpCode.value.trim()) return
-    const result = await authStore.verify2FA(twoFactorEmail.value, otpCode.value.trim())
+    const result = await authStore.verify2FA(twoFactorEmail.value, otpCode.value.trim(), preAuthToken.value)
     if (result.success) {
-      const rawRedirect = (route.query.redirect as string) || '/'
-      const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
-      router.push(safeRedirect)
+      router.push(getSafeRedirect(route.query.redirect))
     }
     return
   }
@@ -166,13 +178,12 @@ const handleSubmit = async () => {
   if ((result as any).require2FA) {
     requires2FA.value = true
     twoFactorEmail.value = (result as any).email || email.value
+    preAuthToken.value = (result as any).preAuthToken || ''
     return
   }
 
   if (result.success) {
-    const rawRedirect = (route.query.redirect as string) || '/'
-    const safeRedirect = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/'
-    router.push(safeRedirect)
+    router.push(getSafeRedirect(route.query.redirect))
   }
 }
 

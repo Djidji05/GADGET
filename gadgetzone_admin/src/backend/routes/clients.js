@@ -2,7 +2,7 @@ import express from 'express';
 import { Op } from 'sequelize';
 import { sequelize, User, Order } from '../models/index.js';
 import bcrypt from 'bcrypt';
-import { authenticateToken, requireAdmin } from '../middleware/auth.js';
+import { authenticateToken, requireAdmin, invalidateUserCache, revokeUserTokens } from '../middleware/auth.js';
 
 const router = express.Router();
 const SAFE_USER_EXCLUDE = ['password', 'resetPasswordToken', 'resetPasswordExpires', 'two_factor_code', 'two_factor_expires'];
@@ -125,7 +125,7 @@ router.post('/', async (req, res) => {
     }
 
     // Hasher le mot de passe
-    const hashedPassword = await bcrypt.hash(password, 10);
+    const hashedPassword = await bcrypt.hash(password, 12);
 
     const newUser = await User.create({
       name,
@@ -135,9 +135,9 @@ router.post('/', async (req, res) => {
       phone
     });
 
-    // Retourner l'utilisateur sans le mot de passe
+    // Retourner l'utilisateur sans les champs sensibles
     const userResponse = await User.findByPk(newUser.id, {
-      attributes: { exclude: ['password'] }
+      attributes: { exclude: SAFE_USER_EXCLUDE }
     });
 
     res.status(201).json(userResponse);
@@ -178,14 +178,19 @@ router.put('/:id', async (req, res) => {
 
     // Si mot de passe fourni, le hasher
     if (password) {
-      updateData.password = await bcrypt.hash(password, 10);
+      updateData.password = await bcrypt.hash(password, 12);
     }
 
     await user.update(updateData);
+    if (password) {
+      revokeUserTokens(user.id);
+    } else {
+      invalidateUserCache(user.id);
+    }
 
-    // Retourner l'utilisateur mis à jour sans le mot de passe
+    // Retourner l'utilisateur mis à jour sans les champs sensibles
     const updatedUser = await User.findByPk(id, {
-      attributes: { exclude: ['password'] }
+      attributes: { exclude: SAFE_USER_EXCLUDE }
     });
 
     res.json(updatedUser);
@@ -210,6 +215,7 @@ router.delete('/:id', async (req, res) => {
     }
 
     await user.destroy();
+    invalidateUserCache(user.id);
 
     res.json({ message: 'Client supprimé avec succès' });
   } catch (error) {

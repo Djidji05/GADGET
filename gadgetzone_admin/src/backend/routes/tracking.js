@@ -167,11 +167,11 @@ router.post('/:orderId/location', authenticateToken, async (req, res) => {
             return res.status(404).json({ error: 'Commande non trouvée' });
         }
 
-        // Vérification des droits (Admin, vendeur propriétaire ou livreur)
+        // Vérification des droits (Admin ou vendeur propriétaire de la commande)
         const isAdmin = req.user.role === 'admin';
         const isSeller = order.store && order.store.userId === req.user.id;
 
-        if (!isAdmin && !isSeller && req.user.role !== 'delivery') {
+        if (!isAdmin && !isSeller) {
             return res.status(403).json({ error: 'Non autorisé à mettre à jour la localisation GPS' });
         }
 

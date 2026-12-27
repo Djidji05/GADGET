@@ -22,30 +22,14 @@ const route = useRoute()
 const authStore = useAuthStore()
 
 onMounted(async () => {
-  const token = route.query.token as string
   const code = route.query.code as string
   const error = route.query.error as string
 
-  if (token || code) {
+  if (code) {
     window.history.replaceState({}, '', route.path)
   }
 
-  if (token) {
-    try {
-      // Store token temporarily for the API interceptor
-      localStorage.setItem('customer_token', token)
-      authStore.token = token
-      
-      // Fetch user profile to ensure everything is synced
-      await authStore.fetchUserProfile()
-      
-      // Redirect to home or account
-      router.push('/')
-    } catch (err) {
-      console.error('Login Callback Error:', err)
-      router.push('/login?error=auth_failed')
-    }
-  } else if (code) {
+  if (code) {
     try {
       // Echanger le code éphémère contre le vrai token JWT
       const response = await api.post('/auth/exchange-one-time-code', { code })

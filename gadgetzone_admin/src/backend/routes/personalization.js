@@ -27,10 +27,19 @@ router.get('/banners', cacheMiddleware(5, { allowAuthenticated: true, prefix: 'p
     }
 });
 
+const ALLOWED_BANNER_FIELDS = ['title', 'subtitle', 'titleSize', 'titleWeight', 'titleColor', 'subtitleColor', 'image', 'textAlign', 'verticalAlign', 'buttonText', 'link', 'order', 'isActive', 'startDate', 'endDate'];
+const pickBannerFields = (body) => {
+    const out = {};
+    for (const f of ALLOWED_BANNER_FIELDS) {
+        if (body && body[f] !== undefined) out[f] = body[f];
+    }
+    return out;
+};
+
 // Create banner (admin only)
 router.post('/banners', authenticateToken, requireAdmin, async (req, res) => {
     try {
-        const banner = await Banner.create(req.body);
+        const banner = await Banner.create(pickBannerFields(req.body));
         clearCache('/personalization');
         res.status(201).json(banner);
     } catch (error) {
@@ -46,7 +55,7 @@ router.put('/banners/:id', authenticateToken, requireAdmin, async (req, res) => 
         if (!banner) {
             return res.status(404).json({ error: 'Bannière non trouvée' });
         }
-        await banner.update(req.body);
+        await banner.update(pickBannerFields(req.body));
         clearCache('/personalization');
         res.json(banner);
     } catch (error) {

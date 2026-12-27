@@ -1,37 +1,65 @@
 import express from 'express';
+import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { User } from '../models/index.js';
+import { authenticateToken, isTokenRevoked } from '../middleware/auth.js';
 import { addConnection, removeConnection } from '../utils/sseManager.js';
 
 const router = express.Router();
 
+// Tickets SSE éphémères à usage unique (évite d'exposer le JWT dans l'URL)
+const sseTickets = new Map();
+const SSE_TICKET_TTL_MS = 30 * 1000;
+
+/**
+ * POST /api/sse/ticket — Génère un ticket SSE à usage unique (valable 30s)
+ */
+router.post('/ticket', authenticateToken, (req, res) => {
+    const ticket = crypto.randomBytes(24).toString('hex');
+    const now = Date.now();
+    // Nettoyage opportuniste des tickets expirés
+    for (const [k, v] of sseTickets.entries()) {
+        if (now > v.expiresAt) sseTickets.delete(k);
+    }
+    sseTickets.set(ticket, { userId: req.user.id, expiresAt: now + SSE_TICKET_TTL_MS });
+    res.json({ ticket });
+});
+
 /**
  * GET /api/sse/stream — Connexion SSE persistante
- * Préfère le cookie HttpOnly `token`, avec fallback query param pour compatibilité EventSource.
+ * Authentification via cookie HttpOnly `token` ou ticket éphémère à usage unique `?ticket=`.
  */
 router.get('/stream', async (req, res) => {
-    const token = req.cookies?.token || req.query.token;
-    if (!token) {
-        return res.status(401).json({ error: 'Token requis' });
-    }
-
     let userId;
-    try {
-        const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-        if (!decoded?.userId) {
+
+    const rawTicket = typeof req.query.ticket === 'string' ? req.query.ticket : null;
+    if (rawTicket) {
+        const entry = sseTickets.get(rawTicket);
+        sseTickets.delete(rawTicket); // Usage unique
+        if (!entry || Date.now() > entry.expiresAt) {
+            return res.status(401).json({ error: 'Ticket SSE invalide ou expiré' });
+        }
+        userId = entry.userId;
+    } else if (req.cookies?.token) {
+        try {
+            const decoded = jwt.verify(req.cookies.token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+            if (!decoded?.userId || isTokenRevoked(decoded.userId, decoded.iat)) {
+                return res.status(401).json({ error: 'Token invalide' });
+            }
+            const INACTIVITY_TIMEOUT = 60 * 60 * 1000;
+            if (decoded.lastActivity && (Date.now() - decoded.lastActivity > INACTIVITY_TIMEOUT)) {
+                return res.status(401).json({ error: 'Session expirée' });
+            }
+            const user = await User.findByPk(decoded.userId, { attributes: ['id', 'status'] });
+            if (!user || (user.status && user.status !== 'Actif')) {
+                return res.status(403).json({ error: 'Compte désactivé ou introuvable' });
+            }
+            userId = user.id;
+        } catch {
             return res.status(401).json({ error: 'Token invalide' });
         }
-        const INACTIVITY_TIMEOUT = 60 * 60 * 1000;
-        if (decoded.lastActivity && (Date.now() - decoded.lastActivity > INACTIVITY_TIMEOUT)) {
-            return res.status(401).json({ error: 'Session expirée' });
-        }
-        const user = await User.findByPk(decoded.userId, { attributes: ['id', 'status'] });
-        if (!user || (user.status && user.status !== 'Actif')) {
-            return res.status(403).json({ error: 'Compte désactivé ou introuvable' });
-        }
-        userId = user.id;
-    } catch {
-        return res.status(401).json({ error: 'Token invalide' });
+    } else {
+        return res.status(401).json({ error: 'Authentification requise' });
     }
 
     // Headers SSE obligatoires

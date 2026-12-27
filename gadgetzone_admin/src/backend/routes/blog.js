@@ -60,17 +60,26 @@ router.post('/:id/view', async (req, res) => {
     }
 });
 
+const ALLOWED_BLOG_FIELDS = ['title', 'slug', 'excerpt', 'content', 'author', 'featuredImage', 'status', 'publishedAt'];
+const pickBlogFields = (body) => {
+    const out = {};
+    for (const f of ALLOWED_BLOG_FIELDS) {
+        if (body && body[f] !== undefined) out[f] = body[f];
+    }
+    return out;
+};
+
 // Create post (admin only)
 router.post('/', authenticateToken, requireAdmin, async (req, res) => {
     try {
-        const post = await BlogPost.create(req.body);
+        const post = await BlogPost.create(pickBlogFields(req.body));
         res.status(201).json(post);
     } catch (error) {
         console.error('Create blog post error:', error);
         res.status(500).json({
             message: 'Erreur lors de la création de l\'article',
-            error: error.message,
-            details: error.errors ? error.errors.map(e => e.message) : undefined
+            error: process.env.NODE_ENV === 'production' ? undefined : error.message,
+            details: process.env.NODE_ENV === 'production' ? undefined : (error.errors ? error.errors.map(e => e.message) : undefined)
         });
     }
 });
@@ -84,14 +93,14 @@ router.put('/:id', authenticateToken, requireAdmin, async (req, res) => {
             return res.status(404).json({ message: 'Article non trouvé' });
         }
 
-        await post.update(req.body);
+        await post.update(pickBlogFields(req.body));
         res.json(post);
     } catch (error) {
         console.error('Update blog post error:', error);
         res.status(500).json({
             message: 'Erreur lors de la mise à jour de l\'article',
-            error: error.message,
-            details: error.errors ? error.errors.map(e => e.message) : undefined
+            error: process.env.NODE_ENV === 'production' ? undefined : error.message,
+            details: process.env.NODE_ENV === 'production' ? undefined : (error.errors ? error.errors.map(e => e.message) : undefined)
         });
     }
 });

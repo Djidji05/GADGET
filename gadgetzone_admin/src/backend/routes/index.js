@@ -7,7 +7,6 @@ import promotionRoutes from './promotions.js';
 import clientRoutes from './clients.js';
 import orderRoutes from './orders.js';
 import authRoutes from './auth.js';
-import testRoutes from './test.js';
 import cartRoutes from './cart-simple.js';
 import paiementsRoutes from './paiements.js';
 import webhookRoutes from './webhooks.js';

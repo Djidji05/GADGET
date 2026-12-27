@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { useAuthStore } from './auth'
+import { api } from '@/services/api'
 
 export const useSSEStore = defineStore('sse', () => {
     const eventSource = ref<EventSource | null>(null)
@@ -23,7 +24,7 @@ export const useSSEStore = defineStore('sse', () => {
         es.addEventListener(eventName, handler)
     }
 
-    const connect = () => {
+    const connect = async () => {
         const authStore = useAuthStore()
         if (!authStore.isAuthenticated || !authStore.token) return
         if (eventSource.value) return
@@ -34,11 +35,18 @@ export const useSSEStore = defineStore('sse', () => {
             reconnectTimer = null
         }
 
-        const token = authStore.token
         const baseUrl = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '')
-        const url = `${baseUrl}/sse/stream?token=${encodeURIComponent(token)}`
+        let url = `${baseUrl}/sse/stream`
+        try {
+            const ticketRes = await api.post('/sse/ticket')
+            if (ticketRes.data?.ticket) {
+                url = `${baseUrl}/sse/stream?ticket=${encodeURIComponent(ticketRes.data.ticket)}`
+            }
+        } catch {
+            // Fallback sur cookie HttpOnly uniquement si la demande de ticket échoue
+        }
 
-        const es = new EventSource(url)
+        const es = new EventSource(url, { withCredentials: true })
         eventSource.value = es
         boundHandlers.clear()
 

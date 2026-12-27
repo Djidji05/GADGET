@@ -1,6 +1,7 @@
 import express from 'express';
 import sequelize from '../config/database.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
+import { publicWriteLimiter } from '../middleware/rateLimiter.js';
 import { SecurityLog, Visit } from '../models/index.js';
 import { UAParser } from 'ua-parser-js';
 import { cacheMiddleware, clearCache } from '../middleware/cacheMiddleware.js';
@@ -11,7 +12,7 @@ const router = express.Router();
  * PUBLIC: /api/stats/track
  * Enregistrer une visite anonyme pour les analyses d'appareils
  */
-router.post('/track', (req, res) => {
+router.post('/track', publicWriteLimiter, (req, res) => {
   res.status(204).send();
 
   const { path, referrer, session_id } = req.body || {};

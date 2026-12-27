@@ -257,7 +257,7 @@ export const authService = {
   login(credentials: any) {
     return api.post('/auth/login', credentials)
   },
-  verify2FA(payload: { email: string; code: string }) {
+  verify2FA(payload: { email: string; code: string; preAuthToken?: string }) {
     return api.post('/auth/verify-2fa', payload)
   },
   getProfile() {

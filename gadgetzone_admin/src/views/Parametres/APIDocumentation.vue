@@ -143,7 +143,7 @@
             
             <div class="mt-8 border-t border-stroke pt-4 dark:border-strokedark">
               <h4 class="font-bold text-sm mb-2">Documentation Externe</h4>
-              <a :href="swaggerUrl" target="_blank" class="text-primary hover:underline flex items-center gap-2">
+              <a :href="swaggerUrl" target="_blank" rel="noopener noreferrer" class="text-primary hover:underline flex items-center gap-2">
                 Swagger UI <component :is="ExternalLinkIcon" class="h-3 w-3" />
               </a>
             </div>

@@ -19,7 +19,7 @@ export default defineConfig(({ mode }) => ({
     }
   },
   esbuild: {
-    drop: mode === 'production' ? ['debugger'] : []
+    drop: mode === 'production' ? ['console', 'debugger'] : []
   },
   build: {
     outDir: 'dist',
