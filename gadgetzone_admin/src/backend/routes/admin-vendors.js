@@ -22,33 +22,32 @@ router.get('/applications', authenticateToken, requireAdmin, async (req, res) =>
         }
 
         // Get stores with their owners in one query
-        const stores = await Store.findAll({
-            where: whereClause,
-            include: [
-                {
-                    model: User,
-                    as: 'owner',
-                    attributes: ['id', 'name', 'email', 'phone', 'role', 'created_at']
-                }
-            ],
-            order: [['created_at', 'DESC']],
-            limit: parseInt(limit),
-            offset: parseInt(offset)
-        });
+        const safeLimit = Math.min(Math.max(parseInt(limit) || 20, 1), 100);
+        const safeOffset = Math.max(parseInt(offset) || 0, 0);
 
-        const count = await Store.count({ where: whereClause });
+        const [stores, count, pendingCount, activeCount, suspendedCount, closedCount] = await Promise.all([
+            Store.findAll({
+                where: whereClause,
+                include: [
+                    {
+                        model: User,
+                        as: 'owner',
+                        attributes: ['id', 'name', 'email', 'phone', 'role', 'created_at']
+                    }
+                ],
+                order: [['created_at', 'DESC']],
+                limit: safeLimit,
+                offset: safeOffset
+            }),
+            Store.count({ where: whereClause }),
+            Store.count({ where: { status: 'pending' } }),
+            Store.count({ where: { status: 'active' } }),
+            Store.count({ where: { status: 'suspended' } }),
+            Store.count({ where: { status: 'closed' } })
+        ]);
 
         // Map results for consumer consistency
-        const applications = stores.map(store => {
-            const storeData = store.get({ plain: true });
-            return storeData;
-        });
-
-        // Count by status
-        const pendingCount = await Store.count({ where: { status: 'pending' } });
-        const activeCount = await Store.count({ where: { status: 'active' } });
-        const suspendedCount = await Store.count({ where: { status: 'suspended' } });
-        const closedCount = await Store.count({ where: { status: 'closed' } });
+        const applications = stores.map(store => store.get({ plain: true }));
 
         const counts = {
             pending: pendingCount,
@@ -62,8 +61,8 @@ router.get('/applications', authenticateToken, requireAdmin, async (req, res) =>
             total: count,
             counts,
             pagination: {
-                limit: parseInt(limit),
-                offset: parseInt(offset),
+                limit: safeLimit,
+                offset: safeOffset,
                 total: count
             }
         });

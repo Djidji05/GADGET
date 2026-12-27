@@ -691,17 +691,15 @@ onMounted(async () => {
       anchor.addEventListener('click', handleAnchorClick)
     })
 
-    // Load all data in parallel
+    // Load only Home-visible data in parallel (skip unused brands/promotions & duplicate ads)
     await Promise.all([
-      promotionsStore.loadAllPromotionsData(),
+      promotionsStore.loadActiveBanners(),
       productsStore.loadFeaturedProducts(),
       productsStore.loadNewProducts(),
-      productsStore.loadBrands(),
       productsStore.loadActiveVendors(),
       personalizationStore.loadTopDiscovery(),
       personalizationStore.loadWeatherPicks(),
-      personalizationStore.loadDealsToDiscover(),
-      personalizationStore.loadAds()
+      personalizationStore.loadDealsToDiscover()
     ])
 
     console.log('📊 Home data loaded:')

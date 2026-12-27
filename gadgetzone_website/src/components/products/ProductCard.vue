@@ -197,15 +197,22 @@ const isOwnProduct = computed(() => {
 
 
 
-import { normalizeImageUrl } from '@/utils/urlHelper'
+import { normalizeImageUrl, normalizeThumbnailUrl } from '@/utils/urlHelper'
 
-const currentImageUrl = ref(normalizeImageUrl(props.product.image_url))
+const getPrimarySource = () => props.product.images?.[0] || props.product.image_url
+
+const currentImageUrl = ref(normalizeThumbnailUrl(getPrimarySource()))
 
 watchEffect(() => {
-  currentImageUrl.value = normalizeImageUrl(props.product.image_url)
+  currentImageUrl.value = normalizeThumbnailUrl(getPrimarySource())
 })
 
 const handleImageError = () => {
+  const fullNormalized = normalizeImageUrl(props.product.image_url)
+  if (currentImageUrl.value !== fullNormalized) {
+    currentImageUrl.value = fullNormalized
+    return
+  }
   if (props.product.images && props.product.images[0] && typeof props.product.images[0] === 'object') {
     const hybrid = props.product.images[0]
     const normalizedFallback = normalizeImageUrl(hybrid.fallback)

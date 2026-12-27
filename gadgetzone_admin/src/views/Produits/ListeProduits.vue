@@ -177,7 +177,7 @@
                 <td class="whitespace-nowrap px-6 py-4">
                   <div class="flex items-center">
                     <div class="h-12 w-12 flex-shrink-0 rounded-lg border border-gray-200 dark:border-gray-700 overflow-hidden bg-white">
-                      <img class="h-full w-full object-cover" :src="produit.image_url || '/images/logo/logo-panyem.png'" alt="" />
+                      <img class="h-full w-full object-cover" :src="produit.image_url || '/images/logo/logo-panyem.png'" loading="lazy" decoding="async" alt="" />
                     </div>
                     <div class="ml-4 min-w-0">
                       <div class="text-sm font-medium text-gray-900 dark:text-white flex items-center gap-2 max-w-[220px]">
@@ -271,7 +271,7 @@
             <div class="flex items-center justify-between">
               <div class="flex items-center gap-3">
                 <div class="h-12 w-12 rounded-lg border border-gray-100 dark:border-gray-700 overflow-hidden bg-white">
-                  <img :src="produit.image_url || '/images/logo/logo-panyem.png'" alt="" class="h-full w-full object-cover" />
+                  <img :src="produit.image_url || '/images/logo/logo-panyem.png'" loading="lazy" decoding="async" alt="" class="h-full w-full object-cover" />
                 </div>
                 <div class="min-w-0">
                   <h5 class="font-bold text-gray-900 dark:text-white truncate flex items-center gap-2">
@@ -399,7 +399,7 @@
 
         <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           <div v-for="product in pendingProducts" :key="product.id" class="bg-gray-50 dark:bg-gray-900 rounded-2xl overflow-hidden border border-gray-100 dark:border-gray-700 hover:shadow-lg transition-all border-t-4 border-t-orange-500">
-            <img :src="product.image_url" class="w-full h-48 object-cover" />
+            <img :src="product.image_url" loading="lazy" decoding="async" alt="" class="w-full h-48 object-cover" />
             <div class="p-6 space-y-4">
               <div>
                 <div class="flex items-center justify-between mb-1">

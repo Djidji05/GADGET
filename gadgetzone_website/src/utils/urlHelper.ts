@@ -61,3 +61,30 @@ export const normalizeImageUrl = (input: string | any | null | undefined): strin
 
     return normalized;
 };
+
+/**
+ * Retourne la version miniature 400px optimisée pour les grilles produits (mobile/3G).
+ * Bascule automatiquement sur l'image normale via @error si la miniature n'existe pas encore.
+ */
+export const normalizeThumbnailUrl = (input: string | any | null | undefined): string => {
+    if (!input) return '/placeholder-product.svg';
+
+    if (typeof input === 'object' && typeof input.thumbnail === 'string' && input.thumbnail.trim()) {
+        return normalizeImageUrl(input.thumbnail);
+    }
+
+    const full = normalizeImageUrl(input);
+    if (full === '/placeholder-product.svg') return full;
+
+    // Cloudinary: injecter redimensionnement 400px + format/qualité auto
+    if (full.includes('res.cloudinary.com') && full.includes('/upload/') && !full.includes('/upload/w_')) {
+        return full.replace('/upload/', '/upload/w_400,c_limit,f_auto,q_auto/');
+    }
+
+    // Uploads locaux WebP -> miniature -thumb.webp générée par Sharp
+    if (full.startsWith('/uploads/products/') && full.endsWith('.webp') && !full.endsWith('-thumb.webp')) {
+        return full.replace(/\.webp$/, '-thumb.webp');
+    }
+
+    return full;
+};

@@ -43,52 +43,67 @@ const extractImageUrl = (raw) => {
 };
 
 const findProductByIdentifier = async (rawParam) => {
-  const isNumeric = /^\d+$/.test(rawParam);
-  const whereClause = isNumeric
-    ? { id: parseInt(rawParam, 10) }
-    : {
-        [Op.or]: [
-          { slug: rawParam },
-          { slug: { [Op.iLike]: rawParam } },
-          { name: { [Op.iLike]: rawParam.replace(/-/g, ' ') } }
-        ]
-      };
+  const attrs = ['id', 'slug', 'name', 'price', 'description', 'image_url', 'images'];
+  const include = [{ model: Store, as: 'store', attributes: ['name'] }];
 
+  if (/^\d+$/.test(rawParam)) {
+    return Product.findByPk(parseInt(rawParam, 10), { attributes: attrs, include });
+  }
+  // 1. Lookup exact sur l'index unique slug (rapide)
+  const exact = await Product.findOne({ where: { slug: rawParam }, attributes: attrs, include });
+  if (exact) return exact;
+
+  // 2. Fallback insensible à la casse
   return Product.findOne({
-    where: whereClause,
-    attributes: ['id', 'slug', 'name', 'price', 'description', 'image_url', 'images'],
-    include: [{ model: Store, as: 'store', attributes: ['name'] }]
+    where: {
+      [Op.or]: [
+        { slug: { [Op.iLike]: rawParam } },
+        { name: { [Op.iLike]: rawParam.replace(/-/g, ' ') } }
+      ]
+    },
+    attributes: attrs,
+    include
   });
 };
 
 const findStoreByIdentifier = async (rawParam) => {
-  const isNumeric = /^\d+$/.test(rawParam);
-  const whereClause = isNumeric
-    ? { id: parseInt(rawParam, 10) }
-    : {
-        [Op.or]: [
-          { slug: rawParam },
-          { slug: { [Op.iLike]: rawParam } },
-          { name: { [Op.iLike]: rawParam.replace(/-/g, ' ') } }
-        ]
-      };
+  const attrs = ['id', 'slug', 'name', 'description', 'logoUrl', 'bannerUrl'];
+
+  if (/^\d+$/.test(rawParam)) {
+    return Store.findByPk(parseInt(rawParam, 10), { attributes: attrs });
+  }
+  const exact = await Store.findOne({ where: { slug: rawParam }, attributes: attrs });
+  if (exact) return exact;
 
   return Store.findOne({
-    where: whereClause,
-    attributes: ['id', 'slug', 'name', 'description', 'logoUrl', 'bannerUrl']
+    where: {
+      [Op.or]: [
+        { slug: { [Op.iLike]: rawParam } },
+        { name: { [Op.iLike]: rawParam.replace(/-/g, ' ') } }
+      ]
+    },
+    attributes: attrs
   });
 };
+
+const ogJpegCache = new Map();
+const OG_CACHE_MAX = 150;
+const OG_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 const loadImageBuffer = async (rawImageUrl) => {
   const extracted = extractImageUrl(rawImageUrl);
   if (!extracted) return null;
 
-  // 1. Local /uploads/... path on disk
+  // 1. Local /uploads/... path on disk (async, non-blocking)
   const uploadsMatch = extracted.match(/\/uploads\/(.+)$/);
   if (uploadsMatch && !uploadsMatch[1].includes('..')) {
     const candidate = path.resolve(UPLOADS_ROOT, uploadsMatch[1]);
-    if (candidate.startsWith(UPLOADS_ROOT) && fs.existsSync(candidate)) {
-      return fs.promises.readFile(candidate);
+    if (candidate.startsWith(UPLOADS_ROOT)) {
+      try {
+        return await fs.promises.readFile(candidate);
+      } catch {
+        // File missing on disk, fall through
+      }
     }
   }
 
@@ -107,7 +122,14 @@ const loadImageBuffer = async (rawImageUrl) => {
   return null;
 };
 
-const sendJpegOgImage = async (res, rawImageUrl) => {
+const sendJpegOgImage = async (res, rawImageUrl, cacheKey) => {
+  const cached = ogJpegCache.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) {
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.send(cached.buffer);
+  }
+
   const buf = await loadImageBuffer(rawImageUrl);
   if (!buf) {
     return res.redirect(302, '/images/logo-panyem.png');
@@ -117,6 +139,12 @@ const sendJpegOgImage = async (res, rawImageUrl) => {
     .flatten({ background: { r: 255, g: 255, b: 255 } })
     .jpeg({ quality: 80, progressive: true })
     .toBuffer();
+
+  if (ogJpegCache.size >= OG_CACHE_MAX) {
+    const oldest = ogJpegCache.keys().next().value;
+    if (oldest !== undefined) ogJpegCache.delete(oldest);
+  }
+  ogJpegCache.set(cacheKey, { buffer: jpeg, expiresAt: Date.now() + OG_CACHE_TTL_MS });
 
   res.setHeader('Content-Type', 'image/jpeg');
   res.setHeader('Cache-Control', 'public, max-age=86400');
@@ -159,7 +187,7 @@ router.get('/image/product/:identifier', async (req, res) => {
     if (!product) return res.status(404).end();
     const images = parseImages(product.images);
     const firstImg = product.image_url || images[0] || null;
-    await sendJpegOgImage(res, firstImg);
+    await sendJpegOgImage(res, firstImg, `p:${product.id}`);
   } catch (error) {
     console.error('OG Product Image Error:', error);
     res.status(404).end();
@@ -172,7 +200,7 @@ router.get('/image/store/:identifier', async (req, res) => {
     if (!rawParam || rawParam.length > 200) return res.status(404).end();
     const store = await findStoreByIdentifier(rawParam);
     if (!store) return res.status(404).end();
-    await sendJpegOgImage(res, store.bannerUrl || store.logoUrl);
+    await sendJpegOgImage(res, store.bannerUrl || store.logoUrl, `s:${store.id}`);
   } catch (error) {
     console.error('OG Store Image Error:', error);
     res.status(404).end();

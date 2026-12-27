@@ -1,5 +1,6 @@
 import promotionService from '../services/PromotionService.js';
 import { apiLogger } from '../utils/logger.js';
+import { clearCache } from '../middleware/cacheMiddleware.js';
 
 class PromotionController {
     async getBanners(req, res) {
@@ -31,6 +32,7 @@ class PromotionController {
                 if (req.body && req.body[f] !== undefined) data[f] = req.body[f];
             }
             const promotion = await promotionService.createPromotion(data);
+            clearCache('/promotions');
             res.status(201).json(promotion);
         } catch (error) {
             apiLogger.error('Create Promotion Error', error);
@@ -46,6 +48,7 @@ class PromotionController {
                 if (req.body && req.body[f] !== undefined) data[f] = req.body[f];
             }
             const promotion = await promotionService.updatePromotion(req.params.id, data);
+            clearCache('/promotions');
             res.json(promotion);
         } catch (error) {
             apiLogger.error('Update Promotion Error', error);
@@ -57,6 +60,7 @@ class PromotionController {
     async delete(req, res) {
         try {
             await promotionService.deletePromotion(req.params.id);
+            clearCache('/promotions');
             res.json({ message: 'Promotion supprimée avec succès' });
         } catch (error) {
             apiLogger.error('Delete Promotion Error', error);

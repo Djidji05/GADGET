@@ -1,6 +1,7 @@
 import express from 'express';
 import ambassadorController from '../controllers/AmbassadorController.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
+import { Op, fn, col } from 'sequelize';
 import { User, Referral } from '../models/index.js';
 import ambassadorService from '../services/AmbassadorService.js';
 
@@ -28,15 +29,34 @@ router.get('/', authenticateToken, requireAdmin, async (req, res) => {
             limit: 100
         });
 
-        const enriched = await Promise.all(ambassadors.map(async (amb) => {
-            const totalReferrals = await Referral.count({ where: { ambassador_id: amb.id } });
-            const totalCommissions = await Referral.sum('commission_amount', { where: { ambassador_id: amb.id } }) || 0;
+        const ambassadorIds = ambassadors.map((a) => a.id);
+        const statsMap = new Map();
+        if (ambassadorIds.length > 0) {
+            const aggRows = await Referral.findAll({
+                where: { ambassador_id: { [Op.in]: ambassadorIds } },
+                attributes: [
+                    'ambassador_id',
+                    [fn('COUNT', col('id')), 'total_referrals'],
+                    [fn('COALESCE', fn('SUM', col('commission_amount')), 0), 'total_commissions']
+                ],
+                group: ['ambassador_id'],
+                raw: true
+            });
+            for (const row of aggRows) {
+                statsMap.set(Number(row.ambassador_id), {
+                    total_referrals: Number(row.total_referrals || 0),
+                    total_commissions: Number(row.total_commissions || 0)
+                });
+            }
+        }
+
+        const enriched = ambassadors.map((amb) => {
+            const st = statsMap.get(amb.id) || { total_referrals: 0, total_commissions: 0 };
             return {
                 ...amb.toJSON(),
-                total_referrals: totalReferrals,
-                total_commissions: Number(totalCommissions)
+                ...st
             };
-        }));
+        });
 
         res.json(enriched);
     } catch (error) {

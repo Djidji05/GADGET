@@ -83,10 +83,10 @@ router.use('/tickets', ticketRoutes);
 router.use('/paiements', paiementsRoutes);
 router.use('/webhooks', webhookRoutes);
 router.use('/stats', statsSimpleRoutes);
-router.use('/products', cacheMiddleware(5), productRoutes); // Cache 5 min
-router.use('/categories', cacheMiddleware(60), categoryRoutes); // Cache 1 hour
-router.use('/brands', cacheMiddleware(60), brandRoutes); // Cache 1 hour
-router.use('/promotions', cacheMiddleware(10), promotionRoutes); // Cache 10 min
+router.use('/products', cacheMiddleware(5), productRoutes); // Cache 5 min (admin voit drafts, donc non-auth seulement)
+router.use('/categories', cacheMiddleware(60, { allowAuthenticated: true, prefix: 'pub' }), categoryRoutes); // Cache 1h pour tous
+router.use('/brands', cacheMiddleware(60, { allowAuthenticated: true, prefix: 'pub' }), brandRoutes); // Cache 1h pour tous
+router.use('/promotions', cacheMiddleware(10), promotionRoutes); // Cache 10 min (non-auth seulement car admin voit les promos inactives)
 router.use('/clients', clientRoutes);
 router.use('/users', userRoutes);
 router.use('/addresses', addressRoutes); // Register Address Route

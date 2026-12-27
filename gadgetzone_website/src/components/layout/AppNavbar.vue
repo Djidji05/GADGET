@@ -905,8 +905,9 @@
       </div>
     </Transition>
     
-    <!-- Filter Drawer -->
+    <!-- Filter Drawer (monté paresseusement uniquement à l'ouverture) -->
     <ProductFilterDrawer 
+      v-if="isFilterDrawerOpen"
       :is-open="isFilterDrawerOpen" 
       :active-tab="activeFilterTab"
       @close="isFilterDrawerOpen = false" 
@@ -966,8 +967,9 @@
       </div>
     </Transition>
 
-    <!-- Modal de Recadrage & Recherche Visuelle -->
+    <!-- Modal de Recadrage & Recherche Visuelle (monté paresseusement uniquement à l'ouverture) -->
     <ImageCropperModal
+      v-if="isCropperOpen"
       :is-open="isCropperOpen"
       :image-src="cropperImageSrc"
       :is-searching="isImageSearching"
@@ -990,10 +992,12 @@ import { useDevice } from '@/composables/useDevice'
 import { useNotificationsStore } from '@/stores/notifications'
 import { useUiStore } from '@/stores/ui'
 import { useThemeStore } from '@/stores/theme'
+import { defineAsyncComponent } from 'vue'
 import MobileMenuLinks from './MobileMenuLinks.vue'
-import ProductFilterDrawer from '../products/ProductFilterDrawer.vue'
+const ProductFilterDrawer = defineAsyncComponent(() => import('../products/ProductFilterDrawer.vue'))
 import MobileCategories from './MobileCategories.vue'
-import ImageCropperModal from '../modals/ImageCropperModal.vue'
+const ImageCropperModal = defineAsyncComponent(() => import('../modals/ImageCropperModal.vue'))
+import { useSSEStore } from '@/stores/sse'
 import { useHistoryStore } from '@/stores/history'
 import i18n from '@/i18n'
 
@@ -1269,14 +1273,16 @@ watch([mobileHeaderRef, isMobileOrTablet, () => route.fullPath], () => {
     nextTick(attachHeaderObserver)
 })
 
+const sseStore = useSSEStore()
+
 const startPolling = () => {
     stopPolling()
     if (authStore.isAuthenticated) {
         notificationsStore.fetchNotifications()
-        // Poll for new notifications every 60 seconds (only when tab is visible)
+        // Fallback polling toutes les 60s uniquement si SSE n'est pas connecté et onglet visible
         notificationInterval = window.setInterval(() => {
             if (authStore.isAuthenticated) {
-                if (document.visibilityState === 'visible') {
+                if (document.visibilityState === 'visible' && !sseStore.isConnected) {
                     notificationsStore.fetchNotifications(true)
                 }
             } else {

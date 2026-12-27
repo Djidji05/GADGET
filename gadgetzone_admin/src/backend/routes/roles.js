@@ -1,4 +1,5 @@
 import express from 'express';
+import { fn, col } from 'sequelize';
 import Role from '../models/Role.js';
 import { User } from '../models/index.js';
 import { authenticateToken, hasPermission, clearUserCache } from '../middleware/auth.js';
@@ -16,25 +17,27 @@ router.get('/', async (req, res) => {
             order: [['name', 'ASC']]
         });
 
-        // Get user counts for each role
-        const rolesWithCounts = await Promise.all(
-            roles.map(async (role) => {
-                const userCount = await User.count({
-                    where: { role: role.name.toLowerCase() }
-                });
+        // Single GROUP BY query instead of N+1 User.count queries
+        const countRows = await User.findAll({
+            attributes: [
+                [fn('LOWER', col('role')), 'roleName'],
+                [fn('COUNT', col('id')), 'cnt']
+            ],
+            group: [fn('LOWER', col('role'))],
+            raw: true
+        });
+        const countByRole = new Map(countRows.map((r) => [String(r.roleName || '').toLowerCase(), Number(r.cnt || 0)]));
 
-                return {
-                    id: role.id,
-                    name: role.name,
-                    description: role.description,
-                    permissions: role.permissions,
-                    isSystem: role.isSystem,
-                    usersCount: userCount,
-                    createdAt: role.createdAt,
-                    updatedAt: role.updatedAt
-                };
-            })
-        );
+        const rolesWithCounts = roles.map((role) => ({
+            id: role.id,
+            name: role.name,
+            description: role.description,
+            permissions: role.permissions,
+            isSystem: role.isSystem,
+            usersCount: countByRole.get(role.name.toLowerCase()) || 0,
+            createdAt: role.createdAt,
+            updatedAt: role.updatedAt
+        }));
 
         res.json({ roles: rolesWithCounts });
     } catch (error) {
