@@ -231,9 +231,8 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
       });
     }
 
-    // Les customers, users (legacy), sellers, admins, super_admins et gestionnaires peuvent se connecter
-    const normalizedRole = String(user.role || 'customer').trim().toLowerCase();
-    if (!['admin', 'super_admin', 'gestionnaire', 'seller', 'customer', 'user'].includes(normalizedRole)) {
+    // Les customers, sellers, admins et gestionnaires peuvent se connecter
+    if (!['admin', 'gestionnaire', 'seller', 'customer'].includes(user.role)) {
       return res.status(403).json({
         error: 'Accès refusé',
         message: 'Ce compte n\'est pas autorisé à se connecter.'
