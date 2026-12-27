@@ -11,9 +11,9 @@ const router = express.Router();
 router.get('/vapid-key', (req, res) => {
     const key = webPushService.getVapidPublicKey();
     if (!key) {
-        return res.status(503).json({ error: 'Push notifications non configurées' });
+        return res.json({ enabled: false, publicKey: null });
     }
-    res.json({ publicKey: key });
+    res.json({ enabled: true, publicKey: key });
 });
 
 const ALLOWED_PUSH_HOST_SUFFIXES = [

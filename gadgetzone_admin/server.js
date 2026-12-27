@@ -134,6 +134,7 @@ app.use(helmet({
       styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdnjs.cloudflare.com"],
       fontSrc: ["'self'", "data:", "https://fonts.gstatic.com", "https://cdnjs.cloudflare.com"],
       imgSrc: ["'self'", "data:", "blob:", "https:"],
+      mediaSrc: ["'self'", "data:", "blob:", "https:"],
       connectSrc: ["'self'", "https://panyem.com", "https://www.panyem.com", "https://manage.panyem.com", "https://api.panyem.com"],
       frameAncestors: ["'self'"],
       baseUri: ["'self'"],
