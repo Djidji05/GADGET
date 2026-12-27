@@ -128,6 +128,7 @@
                       </svg>
                     </button>
                     <button 
+                      v-if="!isProtectedAdmin(user)"
                       @click="deleteUser(user)"
                       class="text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300 transition-colors"
                       title="Supprimer"
@@ -172,6 +173,7 @@
                   </svg>
                 </button>
                 <button 
+                  v-if="!isProtectedAdmin(user)"
                   @click="deleteUser(user)"
                   class="p-2 text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors"
                 >
@@ -269,9 +271,18 @@ import { ref, onMounted, computed, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { authService } from '@/services/api';
 import { useUIStore } from '@/stores/ui';
+import { useAuthStore } from '@/stores/auth';
 
 const router = useRouter();
 const uiStore = useUIStore();
+const authStore = useAuthStore();
+
+const isProtectedAdmin = (user: User) => {
+  const email = String(user.email || '').trim().toLowerCase();
+  const name = String(user.name || '').trim().toLowerCase();
+  const role = String(user.role || '').trim().toLowerCase();
+  return email === 'admin@panyem.com' || name === 'admin user' || role === 'super_admin' || user.id === authStore.user?.id;
+};
 
 interface User {
   id: number;

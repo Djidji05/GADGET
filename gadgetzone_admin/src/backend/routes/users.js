@@ -241,9 +241,14 @@ router.delete('/:id', authenticateToken, requireSuperAdmin, async (req, res) => 
             return res.status(404).json({ error: 'Utilisateur non trouvé' });
         }
 
-        // Ne pas se supprimer soi-même
+        // Ne pas se supprimer soi-même ni le compte administrateur principal
         if (user.id === (req.user.id || req.user.userId)) {
             return res.status(403).json({ error: 'Vous ne pouvez pas supprimer votre propre compte' });
+        }
+        const normalizedEmail = String(user.email || '').trim().toLowerCase();
+        const normalizedName = String(user.name || '').trim().toLowerCase();
+        if (normalizedEmail === 'admin@panyem.com' || normalizedName === 'admin user' || user.role === 'super_admin') {
+            return res.status(403).json({ error: 'Le compte administrateur principal ne peut pas être supprimé' });
         }
 
         await user.destroy();
