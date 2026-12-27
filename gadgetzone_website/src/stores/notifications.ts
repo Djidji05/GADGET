@@ -13,16 +13,23 @@ export const useNotificationsStore = defineStore('notifications', {
     actions: {
         playSound() {
             try {
-                const audio = new Audio('https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3')
-                audio.volume = 0.5
-                audio.play().catch(e => {
-                    // Ignore autoplay policy errors
-                    if (e.name !== 'NotAllowedError') {
-                        console.log('Audio playback error:', e)
-                    }
-                })
-            } catch (err) {
-                console.error('Failed to play notification sound:', err)
+                const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
+                if (!AudioCtx) return
+                const ctx = new AudioCtx()
+                const osc = ctx.createOscillator()
+                const gain = ctx.createGain()
+                osc.type = 'sine'
+                osc.frequency.setValueAtTime(880, ctx.currentTime)
+                osc.frequency.exponentialRampToValueAtTime(1174.66, ctx.currentTime + 0.12)
+                gain.gain.setValueAtTime(0.08, ctx.currentTime)
+                gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.25)
+                osc.connect(gain)
+                gain.connect(ctx.destination)
+                osc.start()
+                osc.stop(ctx.currentTime + 0.26)
+                osc.onended = () => ctx.close().catch(() => {})
+            } catch {
+                // Ignore autoplay policy or unsupported AudioContext errors
             }
         },
 
