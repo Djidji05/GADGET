@@ -4,7 +4,7 @@
     <!-- New Banner Section -->
     <!-- Mobile Banner Carousel (Infinite Loop) -->
     <!-- Unified Banner Section (Mobile & Desktop) — affiche skeleton puis uniquement les vraies bannières API -->
-    <section v-if="!promotionsStore.hasLoadedBanners || banners.length > 0" class="relative px-4 md:px-0">
+    <section v-if="!promotionsStore.hasLoadedBanners || (banners?.length ?? 0) > 0" class="relative px-4 md:px-0">
       <div v-if="!promotionsStore.hasLoadedBanners" key="banner-skeleton" class="relative w-full aspect-[16/9] md:aspect-[21/9] min-h-[220px] md:min-h-[420px] lg:min-h-[580px] xl:min-h-[620px] bg-gray-200 dark:bg-gray-800 rounded-2xl md:rounded-none animate-pulse"></div>
       <div v-else key="banner-content" class="relative w-full aspect-[16/9] md:aspect-[21/9] min-h-[220px] md:min-h-[420px] lg:min-h-[580px] xl:min-h-[620px] bg-gray-900 rounded-2xl overflow-hidden shadow-md md:mt-0 md:rounded-none md:shadow-none md:w-full">
         <!-- Carousel Container -->
@@ -105,7 +105,7 @@
     </section>
 
     <!-- Top Discovery Sections (PC Desktop Overlapping Style ONLY) -->
-    <div v-if="personalizationStore.isLoading || mainDiscoveryCards.length > 0" class="relative z-20 mt-4 md:mt-6 max-w-7xl mx-auto px-4" :class="banners.length > 0 ? 'lg:-mt-48 xl:-mt-52' : ''">
+    <div v-if="personalizationStore.isLoading || (mainDiscoveryCards?.length ?? 0) > 0" class="relative z-20 mt-4 md:mt-6 max-w-7xl mx-auto px-4" :class="(banners?.length ?? 0) > 0 ? 'lg:-mt-48 xl:-mt-52' : ''">
       <DiscoverySlider :cards="mainDiscoveryCards as any" :cards-per-view="4" :is-loading="personalizationStore.isLoading" />
     </div>
 
@@ -114,7 +114,7 @@
 
     <!-- Picking Up Where You Left Off (Browsing History) -->
     <DiscoverySlider 
-      v-if="browsingHistoryCards.length > 0"
+      v-if="(browsingHistoryCards?.length ?? 0) > 0"
       :section-title="$t('home.history_title')" 
       :cards="browsingHistoryCards as any" 
       :is-loading="productsStore.isLoading"
@@ -124,7 +124,7 @@
     <AdBanner />
 
     <!-- Featured Products -->
-    <section v-if="isLoadingFeatured || featuredProductsRow1.length > 0" class="container mx-auto px-4 pt-4">
+    <section v-if="isLoadingFeatured || (featuredProductsRow1?.length ?? 0) > 0" class="container mx-auto px-4 pt-4">
       <div class="text-center mb-8">
         <h2 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">{{ $t('home.featured_title') }}</h2>
         <p class="text-sm md:text-base text-gray-600 dark:text-gray-400">{{ $t('home.featured_subtitle') }}</p>
@@ -228,7 +228,7 @@
 
     <!-- Weather & Practical Picks Section -->
     <DiscoverySlider 
-      v-if="personalizationStore.isLoading || weatherPicksCards.length > 0"
+      v-if="personalizationStore.isLoading || (weatherPicksCards?.length ?? 0) > 0"
       :section-title="$t('home.weather_picks')" 
       :section-subtitle="$t('home.weather_subtitle')"
       :cards="weatherPicksCards" 
@@ -237,7 +237,7 @@
 
     <!-- Contextual Category Shopping -->
     <DiscoverySlider 
-      v-if="keepShoppingCards.length > 0"
+      v-if="(keepShoppingCards?.length ?? 0) > 0"
       :section-title="$t('home.inspired_by_title')" 
       :cards="keepShoppingCards as any" 
       :is-loading="productsStore.isLoading"
@@ -248,7 +248,7 @@
 
     <!-- Deals & Discovery Section -->
     <DiscoverySlider 
-      v-if="dealsToDiscoverCards.length > 0"
+      v-if="(dealsToDiscoverCards?.length ?? 0) > 0"
       :section-title="$t('home.offers_discovery')" 
       :section-subtitle="$t('home.selected_for_you')"
       :cards="dealsToDiscoverCards as any"
@@ -257,7 +257,7 @@
     />
 
 
-    <section v-if="productsStore.isLoading || activeVendors.length > 0" class="container mx-auto px-4 py-4">
+    <section v-if="productsStore.isLoading || (activeVendors?.length ?? 0) > 0" class="container mx-auto px-4 py-4">
       <div class="text-center mb-4">
         <h2 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">{{ $t('home.vendors_title') }}</h2>
         <p class="text-sm md:text-base text-gray-600 dark:text-gray-400">{{ $t('home.vendors_subtitle') }}</p>
@@ -290,7 +290,7 @@
     </section>
 
     <!-- 40 Produits Supplémentaires -->
-    <section v-if="productsStore.isLoading || newProducts.length > 0" class="container mx-auto px-4 py-4">
+    <section v-if="productsStore.isLoading || (newProducts?.length ?? 0) > 0" class="container mx-auto px-4 py-4">
       <div class="text-center mb-8">
         <h2 class="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white mb-2">{{ $t('home.new_products_title') }}</h2>
         <p class="text-sm md:text-base text-gray-600 dark:text-gray-400">{{ $t('home.new_products_subtitle') }}</p>
@@ -318,7 +318,7 @@
 
     <!-- Final Discovery Section -->
     <DiscoverySlider 
-      v-if="productsStore.isLoading || personalizationStore.isLoading || itemsYouMayLikeCards.length > 0"
+      v-if="productsStore.isLoading || personalizationStore.isLoading || (itemsYouMayLikeCards?.length ?? 0) > 0"
       :section-title="$t('home.tech_news')" 
       :section-subtitle="$t('home.tech_subtitle')"
       :cards="itemsYouMayLikeCards as any" 
