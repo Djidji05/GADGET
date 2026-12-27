@@ -2,6 +2,7 @@ import jwt from 'jsonwebtoken';
 import { Sequelize, Op } from 'sequelize';
 import { User, Role } from '../models/index.js';
 import sequelize from '../config/database.js';
+import { getCache, setCache } from '../config/redis.js';
 
 // Cache pour les utilisateurs (évite de taper la DB à chaque requête)
 const userCache = new Map();
@@ -19,19 +20,33 @@ export const invalidateUserCache = (userId) => {
 export const revokeUserTokens = (userId) => {
   if (!userId) return;
   const nowSec = Math.floor(Date.now() / 1000);
-  revokedTokensBefore.set(Number(userId), { beforeSec: nowSec, expiresAt: Date.now() + REVOCATION_TTL_MS });
+  const uid = Number(userId);
+  revokedTokensBefore.set(uid, { beforeSec: nowSec, expiresAt: Date.now() + REVOCATION_TTL_MS });
+  setCache(`sec:revoked:${uid}`, { beforeSec: nowSec }, Math.ceil(REVOCATION_TTL_MS / 1000)).catch(() => {});
   invalidateUserCache(userId);
 };
 
-export const isTokenRevoked = (userId, iatSec) => {
+export const isTokenRevoked = async (userId, iatSec) => {
   if (!userId || !iatSec) return false;
-  const entry = revokedTokensBefore.get(Number(userId));
-  if (!entry) return false;
-  if (Date.now() > entry.expiresAt) {
-    revokedTokensBefore.delete(Number(userId));
-    return false;
+  const uid = Number(userId);
+  const entry = revokedTokensBefore.get(uid);
+  if (entry) {
+    if (Date.now() > entry.expiresAt) {
+      revokedTokensBefore.delete(uid);
+    } else if (iatSec < entry.beforeSec) {
+      return true;
+    }
   }
-  return iatSec < entry.beforeSec;
+  try {
+    const redisEntry = await getCache(`sec:revoked:${uid}`);
+    if (redisEntry && typeof redisEntry.beforeSec === 'number') {
+      revokedTokensBefore.set(uid, { beforeSec: redisEntry.beforeSec, expiresAt: Date.now() + REVOCATION_TTL_MS });
+      return iatSec < redisEntry.beforeSec;
+    }
+  } catch {
+    // Fallback to in-memory state if Redis is unavailable
+  }
+  return false;
 };
 
 export const clearUserCache = () => {
@@ -61,7 +76,7 @@ export const authenticateToken = async (req, res, next) => {
       return res.status(401).json({ error: 'Accès refusé', message: 'Token invalide' });
     }
 
-    if (isTokenRevoked(userId, decoded.iat)) {
+    if (await isTokenRevoked(userId, decoded.iat)) {
       return res.status(401).json({ error: 'Session expirée', message: 'Token révoqué, veuillez vous reconnecter.' });
     }
 
@@ -274,7 +289,7 @@ export const optionalAuth = async (req, res, next) => {
 
     if (token) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-      if ((decoded.purpose && decoded.purpose !== 'auth') || isTokenRevoked(decoded.userId, decoded.iat)) {
+      if ((decoded.purpose && decoded.purpose !== 'auth') || (await isTokenRevoked(decoded.userId, decoded.iat))) {
         return next();
       }
       const user = await User.findByPk(decoded.userId, {

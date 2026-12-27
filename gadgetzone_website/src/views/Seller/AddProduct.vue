@@ -457,6 +457,11 @@
                 </div>
             </div>
 
+            <div v-if="draftRestored && !isEdit" class="bg-blue-50 text-blue-700 px-4 py-3 rounded-xl text-xs font-medium flex items-center justify-between gap-3 border border-blue-100">
+                <span><i class="fas fa-save mr-1.5"></i> Brouillon automatique restauré.</span>
+                <button type="button" @click="clearDraft" class="underline font-bold hover:text-blue-900">Effacer le brouillon</button>
+            </div>
+
             <div v-if="error" class="bg-red-50 text-red-600 p-4 rounded-xl text-sm font-medium text-center border border-red-100">
                 <i class="fas fa-exclamation-circle mr-2"></i> {{ error }}
             </div>
@@ -604,6 +609,43 @@ const mainImagePreview = computed(() => {
 });
 
 
+const DRAFT_STORAGE_KEY = 'panyem_seller_product_draft';
+const draftRestored = ref(false);
+let draftSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+const clearDraft = () => {
+    try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch {}
+    draftRestored.value = false;
+    form.name = '';
+    form.description = '';
+    form.price = 0;
+    form.stock = 1;
+    form.category_id = null;
+    form.brand_id = null;
+    form.video_url = '';
+    uiStore.showToast('Brouillon effacé', 'info');
+};
+
+watch(form, () => {
+    if (isEdit.value) return;
+    if (draftSaveTimer) clearTimeout(draftSaveTimer);
+    draftSaveTimer = setTimeout(() => {
+        if (!form.name && !form.description && !form.price) return;
+        try {
+            localStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify({
+                name: form.name,
+                description: form.description,
+                price: form.price,
+                stock: form.stock,
+                category_id: form.category_id,
+                brand_id: form.brand_id,
+                video_url: form.video_url,
+                specifications: form.specifications
+            }));
+        } catch {}
+    }, 600);
+}, { deep: true });
+
 onMounted(async () => {
     try {
         const [catRes, brandRes] = await Promise.all([
@@ -615,19 +657,42 @@ onMounted(async () => {
 
         if (isEdit.value) {
             fetchProduct();
+        } else if (route.query.duplicate) {
+            fetchProduct(String(route.query.duplicate), true);
+        } else {
+            try {
+                const rawDraft = localStorage.getItem(DRAFT_STORAGE_KEY);
+                if (rawDraft) {
+                    const saved = JSON.parse(rawDraft);
+                    if (saved && (saved.name || saved.description || saved.price)) {
+                        form.name = saved.name || '';
+                        form.description = saved.description || '';
+                        form.price = Number(saved.price) || 0;
+                        form.stock = Number(saved.stock) || 1;
+                        form.category_id = saved.category_id ?? null;
+                        form.brand_id = saved.brand_id ?? null;
+                        form.video_url = saved.video_url || '';
+                        if (saved.specifications && typeof saved.specifications === 'object') {
+                            form.specifications = { ...form.specifications, ...saved.specifications };
+                        }
+                        draftRestored.value = true;
+                    }
+                }
+            } catch {}
         }
     } catch (e) {
         console.error("Failed to load metadata", e);
     }
 });
 
-const fetchProduct = async () => {
+const fetchProduct = async (overrideId?: string, isDuplicate = false) => {
     try {
         loading.value = true;
-        const res = await api.get(`/products/${productId.value}`);
+        const targetId = overrideId || productId.value;
+        const res = await api.get(`/products/${targetId}`);
         const product = res.data;
         
-        form.name = product.name;
+        form.name = isDuplicate ? `${product.name} (Copie)` : product.name;
         form.description = product.description;
         form.price = product.price;
         form.stock = product.stock;
@@ -636,6 +701,9 @@ const fetchProduct = async () => {
         form.image_url = product.image_url;
         form.images = product.images || [];
         form.video_url = product.video_url || '';
+        if (isDuplicate) {
+            uiStore.showToast('Produit dupliqué : ajustez les détails et enregistrez.', 'info');
+        }
         
         // Merge fetched specifications with initialized standard keys
         const fetchedSpecs = product.specifications || {};
@@ -816,6 +884,7 @@ const submitProduct = async () => {
          uiStore.showToast('Produit mis à jour avec succès !', 'success');
      } else {
          await api.post('/products', productData);
+         try { localStorage.removeItem(DRAFT_STORAGE_KEY); } catch {}
          uiStore.showToast('Produit créé avec succès !', 'success');
      }
      router.push('/seller/products'); 

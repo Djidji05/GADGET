@@ -2,6 +2,9 @@ import cron from 'node-cron';
 import { Op } from 'sequelize';
 import db from '../models/index.js';
 import { sendEmail } from '../utils/mailer.js';
+import { getCache, setCache } from '../config/redis.js';
+
+const remindedPendingOrders = new Set();
 
 const escapeHtml = (str = '') => String(str)
     .replace(/&/g, '&amp;')
@@ -109,6 +112,65 @@ const startAbandonedCartCron = () => {
             }
 
             console.log('✅ [CRON] Cycle de relance terminé avec succès.');
+
+            // 2. Relance des commandes en attente non payées (2h à 24h)
+            try {
+                const twoHoursAgo = new Date(Date.now() - 2 * 60 * 60 * 1000);
+                const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+                const siteUrl = (process.env.FRONTEND_URL || 'https://panyem.com').replace(/\/+$/, '');
+
+                const unpaidOrders = await db.Order.findAll({
+                    where: {
+                        status: 'pending',
+                        total_paid: { [Op.lte]: 0 },
+                        created_at: { [Op.between]: [twentyFourHoursAgo, twoHoursAgo] }
+                    },
+                    include: [
+                        { model: db.User, as: 'user', attributes: ['id', 'name', 'email'] }
+                    ],
+                    limit: 50
+                });
+
+                for (const order of unpaidOrders) {
+                    const cacheKey = `reminder:pending_order:${order.id}`;
+                    if (remindedPendingOrders.has(order.id)) continue;
+                    const alreadyReminded = await getCache(cacheKey).catch(() => null);
+                    if (alreadyReminded) {
+                        remindedPendingOrders.add(order.id);
+                        continue;
+                    }
+
+                    const buyer = order.user;
+                    if (!buyer || !buyer.email) continue;
+
+                    const safeName = escapeHtml(buyer.name || 'Client');
+                    const amountText = `${Math.round(Number(order.total_amount || 0)).toLocaleString('fr-FR')} G`;
+                    const orderUrl = `${siteUrl}/orders/${order.id}`;
+
+                    const sentOrder = await sendEmail({
+                        to: buyer.email,
+                        subject: `Votre commande #${order.id} vous attend sur Panyem`,
+                        html: `
+                            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px;">
+                                <h2 style="color: #2563eb;">Finalisez votre commande #${order.id}</h2>
+                                <p>Bonjour ${safeName},</p>
+                                <p>Votre commande d'un montant de <strong>${escapeHtml(amountText)}</strong> est toujours en attente de paiement sur Panyem.</p>
+                                <a href="${escapeHtml(orderUrl)}" style="display: inline-block; background-color: #2563eb; color: #ffffff; padding: 12px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; margin: 16px 0;">
+                                    Finaliser mon paiement
+                                </a>
+                                <p style="font-size: 12px; color: #666;">Si vous avez déjà réglé cette commande, vous pouvez ignorer cet email.</p>
+                            </div>
+                        `
+                    });
+
+                    if (sentOrder) {
+                        remindedPendingOrders.add(order.id);
+                        await setCache(cacheKey, { sentAt: Date.now() }, 48 * 60 * 60).catch(() => {});
+                    }
+                }
+            } catch (pendingErr) {
+                console.warn('⚠️ [CRON] Erreur relance commandes en attente:', pendingErr.message);
+            }
 
         } catch (error) {
             console.error('❌ [CRON] Erreur dans le script des paniers abandonnés:', error);

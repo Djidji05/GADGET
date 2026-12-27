@@ -24,6 +24,8 @@
     "debug:api": "node src/backend/scripts/debugApi.js",
     "start:full": "concurrently \"npm run preview\" \"npm run start:backend\"",
     "test": "NODE_OPTIONS='--experimental-vm-modules' jest --runInBand",
+    "test:critical": "node --test --test-force-exit tests/critical.test.js",
+    "migrate": "node src/backend/migrations/runner.js",
     "test:watch": "NODE_OPTIONS='--experimental-vm-modules' jest --watch --runInBand",
     "test:coverage": "NODE_OPTIONS='--experimental-vm-modules' jest --coverage --runInBand",
     "seed:orders": "node src/backend/scripts/seedOrders.js",

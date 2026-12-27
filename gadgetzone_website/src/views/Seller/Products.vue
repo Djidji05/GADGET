@@ -126,14 +126,24 @@
                     
                     <div class="flex gap-2">
                         <button 
+                          @click="router.push({ path: '/seller/products/new', query: { duplicate: String(product.id) } })" 
+                          :disabled="product.status === 'deleted'"
+                          title="Dupliquer ce produit"
+                          class="w-8 h-8 rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center active:scale-90 transition-transform disabled:opacity-50"
+                        >
+                            <i class="fas fa-copy text-xs"></i>
+                        </button>
+                        <button 
                           @click="router.push(`/seller/products/edit/${product.id}`)" 
                           :disabled="product.status === 'deleted'"
+                          title="Modifier ce produit"
                           class="w-8 h-8 rounded-full bg-blue-50 text-blue-600 flex items-center justify-center active:scale-90 transition-transform disabled:opacity-50"
                         >
                             <i class="fas fa-pen text-xs"></i>
                         </button>
                         <button 
                           @click="handleDelete(product.id)" 
+                          title="Supprimer ce produit"
                           class="w-8 h-8 rounded-full bg-red-50 text-red-500 flex items-center justify-center active:scale-90 transition-transform"
                         >
                             <i class="fas fa-trash-alt text-xs"></i>

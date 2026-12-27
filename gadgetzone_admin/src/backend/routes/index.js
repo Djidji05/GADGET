@@ -50,6 +50,7 @@ import pushRoutes from './push.js';
 import boostRoutes from './boosts.js';
 import trackingRoutes from './tracking.js';
 import qrPaymentRoutes from './qr-payments.js';
+import ogRoutes from './og.js';
 import { cacheMiddleware } from '../middleware/cacheMiddleware.js';
 import { healthCheck } from '../middleware/logging.js';
 
@@ -125,6 +126,7 @@ router.use('/push', pushRoutes);
 router.use('/boosts', boostRoutes);
 router.use('/tracking', trackingRoutes);
 router.use('/qr-payments', qrPaymentRoutes);
+router.use('/og', ogRoutes);
 
 // Route de test
 router.get('/', (req, res) => {

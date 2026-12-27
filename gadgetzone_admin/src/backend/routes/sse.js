@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import jwt from 'jsonwebtoken';
 import { User } from '../models/index.js';
 import { authenticateToken, isTokenRevoked } from '../middleware/auth.js';
+import { getCache, setCache, delCache } from '../config/redis.js';
 import { addConnection, removeConnection } from '../utils/sseManager.js';
 
 const router = express.Router();
@@ -14,14 +15,16 @@ const SSE_TICKET_TTL_MS = 30 * 1000;
 /**
  * POST /api/sse/ticket — Génère un ticket SSE à usage unique (valable 30s)
  */
-router.post('/ticket', authenticateToken, (req, res) => {
+router.post('/ticket', authenticateToken, async (req, res) => {
     const ticket = crypto.randomBytes(24).toString('hex');
     const now = Date.now();
     // Nettoyage opportuniste des tickets expirés
     for (const [k, v] of sseTickets.entries()) {
         if (now > v.expiresAt) sseTickets.delete(k);
     }
-    sseTickets.set(ticket, { userId: req.user.id, expiresAt: now + SSE_TICKET_TTL_MS });
+    const payload = { userId: req.user.id, expiresAt: now + SSE_TICKET_TTL_MS };
+    sseTickets.set(ticket, payload);
+    await setCache(`sec:sse_ticket:${ticket}`, payload, Math.ceil(SSE_TICKET_TTL_MS / 1000)).catch(() => {});
     res.json({ ticket });
 });
 
@@ -34,8 +37,12 @@ router.get('/stream', async (req, res) => {
 
     const rawTicket = typeof req.query.ticket === 'string' ? req.query.ticket : null;
     if (rawTicket) {
-        const entry = sseTickets.get(rawTicket);
+        let entry = sseTickets.get(rawTicket);
         sseTickets.delete(rawTicket); // Usage unique
+        if (!entry) {
+            entry = await getCache(`sec:sse_ticket:${rawTicket}`).catch(() => null);
+        }
+        delCache(`sec:sse_ticket:${rawTicket}`).catch(() => {});
         if (!entry || Date.now() > entry.expiresAt) {
             return res.status(401).json({ error: 'Ticket SSE invalide ou expiré' });
         }
@@ -43,7 +50,7 @@ router.get('/stream', async (req, res) => {
     } else if (req.cookies?.token) {
         try {
             const decoded = jwt.verify(req.cookies.token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
-            if (!decoded?.userId || isTokenRevoked(decoded.userId, decoded.iat)) {
+            if (!decoded?.userId || (await isTokenRevoked(decoded.userId, decoded.iat))) {
                 return res.status(401).json({ error: 'Token invalide' });
             }
             const INACTIVITY_TIMEOUT = 60 * 60 * 1000;

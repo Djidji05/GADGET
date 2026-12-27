@@ -93,18 +93,28 @@ router.post('/', authenticateToken, uploadLimiter, (req, res, next) => {
                 }
             }
 
-            // Valider et compresser les images avec Sharp en WebP (rejette les fichiers corrompus / faux MIME)
+            // Valider et compresser les images avec Sharp en WebP + générer une miniature 400px
+            let localThumbPath = null;
             if (file.mimetype.startsWith('image/')) {
                 try {
                     const ext = path.extname(file.filename);
                     const nameWithoutExt = path.basename(file.filename, ext);
                     const webpFilename = `${nameWithoutExt}.webp`;
+                    const thumbFilename = `${nameWithoutExt}-thumb.webp`;
                     const webpPath = path.join(path.dirname(file.path), webpFilename);
+                    const thumbPath = path.join(path.dirname(file.path), thumbFilename);
 
                     await sharp(file.path)
                         .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
                         .webp({ quality: 80 })
                         .toFile(webpPath);
+
+                    // Miniature légère 400px pour les grilles mobiles (réseaux lents)
+                    await sharp(webpPath)
+                        .resize(400, 400, { fit: 'inside', withoutEnlargement: true })
+                        .webp({ quality: 75 })
+                        .toFile(thumbPath);
+                    localThumbPath = `/uploads/products/${thumbFilename}`;
 
                     if (fs.existsSync(webpPath) && webpPath !== file.path) {
                         try { fs.unlinkSync(file.path); } catch {}
@@ -133,7 +143,8 @@ router.post('/', authenticateToken, uploadLimiter, (req, res, next) => {
             console.log(`✅ Hybrid: Local fallback ready: ${localUrl}`);
             return {
                 url: cloudinaryUrl || localPath,
-                fallback: localPath
+                fallback: localPath,
+                ...(localThumbPath ? { thumbnail: localThumbPath } : {})
             };
         };
 
