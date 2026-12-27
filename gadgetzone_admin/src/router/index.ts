@@ -479,6 +479,15 @@ const router = createRouter({
       meta: { title: 'Gestion du Blog', requiresAdmin: true },
     },
     {
+      path: '/alertes-securite',
+      name: 'AlertesSecurite',
+      component: () => import('../views/Parametres/AlertesSecurite.vue'),
+      meta: {
+        title: 'Alertes de Sécurité',
+        requiresAdmin: true
+      },
+    },
+    {
       path: '/marketing/blog/new',
       name: 'BlogCreate',
       component: () => import('../views/Marketing/BlogEdit.vue'),

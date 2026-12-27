@@ -29,11 +29,6 @@
       </div>
     </div>
 
-    <!-- Security Alerts -->
-    <div class="col-span-12">
-      <SecurityAlerts />
-    </div>
-
     <!-- KPI Cards -->
     <div class="col-span-12">
       <EcommerceMetrics :period="selectedFilter" />
@@ -82,7 +77,6 @@ import DeviceStats from '@/components/ecommerce/DeviceStats.vue'
 import StatisticsChart from '@/components/ecommerce/StatisticsChart.vue'
 import RecentOrders from '@/components/ecommerce/RecentOrders.vue'
 import VendorActions from '@/components/ecommerce/VendorActions.vue'
-import SecurityAlerts from '@/components/ecommerce/SecurityAlerts.vue'
 
 const quickFilters = [
   { value: 'today', label: "Aujourd'hui" },

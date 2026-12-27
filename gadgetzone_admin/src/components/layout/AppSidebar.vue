@@ -241,7 +241,7 @@ import HorizontalDots from '@/icons/HorizontalDots.vue';
 import ChevronDownIcon from '@/icons/ChevronDownIcon.vue';
 import ChatIcon from "@/icons/ChatIcon.vue";
 import SettingsIcon from "@/icons/SettingsIcon.vue";
-import { Activity as ActivityIcon } from 'lucide-vue-next';
+import { Activity as ActivityIcon, ShieldAlert as ShieldAlertIcon } from 'lucide-vue-next';
 import { useSidebar } from "@/composables/useSidebar";
 import { useAuthStore } from "@/stores/auth";
 import { useI18n } from "vue-i18n";
@@ -419,6 +419,11 @@ const allMenuGroups: MenuGroup[] = [
         icon: ActivityIcon,
         name: "SEO & Santé",
         path: "/seo",
+      },
+      {
+        icon: ShieldAlertIcon,
+        name: "Alertes de Sécurité",
+        path: "/alertes-securite",
       },
     ],
   },
