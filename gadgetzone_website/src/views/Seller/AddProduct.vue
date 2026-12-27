@@ -380,18 +380,31 @@
 
 
                 <!-- Preview Grid -->
-                <div v-if="filePreviews.length > 0" class="mt-6 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
-                    <div v-for="(preview, index) in filePreviews" :key="index" class="relative group aspect-square rounded-xl overflow-hidden shadow-sm border border-gray-100">
-                        <img alt="" :src="preview.url || preview" class="w-full h-full object-cover" />
-                        <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
-                            <button type="button" @click.stop="removeImage(index)" class="w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 shadow-lg transform hover:scale-110 transition-all">
-                                <i class="fas fa-trash-alt text-xs"></i>
+                <p v-if="filePreviews.length > 0 && parsedColors.length > 1" class="mt-4 text-[11px] text-blue-600 font-medium">
+                    <i class="fas fa-palette mr-1"></i> Associez chaque photo à sa couleur pour qu'elle s'affiche au clic sur la fiche produit.
+                </p>
+                <div v-if="filePreviews.length > 0" class="mt-3 grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-3">
+                    <div v-for="(preview, index) in filePreviews" :key="index" class="flex flex-col gap-1.5">
+                        <div class="relative group aspect-square rounded-xl overflow-hidden shadow-sm border border-gray-100">
+                            <img alt="" :src="preview.url || preview" class="w-full h-full object-cover" />
+                            <div class="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                                <button type="button" @click.stop="removeImage(index)" class="w-8 h-8 rounded-full bg-red-500 text-white flex items-center justify-center hover:bg-red-600 shadow-lg transform hover:scale-110 transition-all">
+                                    <i class="fas fa-trash-alt text-xs"></i>
+                                </button>
+                            </div>
+                            <!-- Mobile Remove Button (Always Visible) -->
+                            <button type="button" @click.stop="removeImage(index)" class="md:hidden absolute top-1 right-1 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center shadow-md">
+                                <i class="fas fa-times text-[10px]"></i>
                             </button>
                         </div>
-                        <!-- Mobile Remove Button (Always Visible) -->
-                        <button type="button" @click.stop="removeImage(index)" class="md:hidden absolute top-1 right-1 w-6 h-6 rounded-full bg-red-500 text-white flex items-center justify-center shadow-md">
-                            <i class="fas fa-times text-[10px]"></i>
-                        </button>
+                        <select
+                            v-if="parsedColors.length > 1"
+                            v-model="preview.color"
+                            class="w-full text-[11px] font-semibold bg-gray-50 border border-gray-200 rounded-lg px-2 py-1 text-gray-700 focus:ring-1 focus:ring-blue-500"
+                        >
+                            <option value="">Couleur...</option>
+                            <option v-for="col in parsedColors" :key="col" :value="col">{{ col }}</option>
+                        </select>
                     </div>
                 </div>
             </div>
@@ -595,7 +608,23 @@ const selectBrand = (id: any) => {
 
 // Separate previews for better UX
 const selectedFiles = ref<File[]>([]);
-const filePreviews = ref<any[]>([]); 
+const filePreviews = ref<any[]>([]);
+
+const parsedColors = computed(() => {
+    const raw = form.specifications?.Couleur || '';
+    if (!raw) return [];
+    const seen = new Set<string>();
+    return String(raw)
+        .split(/[,;/]/)
+        .map((s) => s.trim())
+        .filter((s) => {
+            if (!s) return false;
+            const k = s.toLowerCase();
+            if (seen.has(k)) return false;
+            seen.add(k);
+            return true;
+        });
+});
 
 // Helper for the main circular image on mobile
 const mainImagePreview = computed(() => {
@@ -718,17 +747,18 @@ const fetchProduct = async (overrideId?: string, isDuplicate = false) => {
         };
         
         // Initialize previews from existing images
-        if (product.image_url) {
-             // Avoid duplicates if image_url is also in images array
-             if (!form.images.includes(product.image_url)) {
-                 filePreviews.value.push({ url: product.image_url, isNew: false });
-             }
+        const existingUrls = new Set(
+            (product.images || []).map((img: any) => (typeof img === 'object' ? img.url : img))
+        );
+        if (product.image_url && !existingUrls.has(product.image_url)) {
+             filePreviews.value.push({ url: product.image_url, isNew: false, color: '' });
         }
         
         if (product.images && product.images.length > 0) {
             product.images.forEach((img: any) => {
                  const url = typeof img === 'object' ? img.url : img;
-                 filePreviews.value.push({ url, isNew: false, raw: img });
+                 const color = typeof img === 'object' && img?.color ? String(img.color) : '';
+                 filePreviews.value.push({ url, isNew: false, raw: img, color });
             });
         }
     } catch (err: any) {
@@ -852,12 +882,21 @@ const submitProduct = async () => {
        specifications: cleanedSpecs
      };
      
-     // 1. Filter out remaining existing images from previews
+     // 1. Filter out remaining existing images from previews (en conservant la couleur associée)
      const remainingExistingImages = filePreviews.value
         .filter(p => !p.isNew)
-        .map(p => p.raw || p.url);
+        .map(p => {
+            const base = (p.raw && typeof p.raw === 'object') ? { ...p.raw } : { url: p.raw || p.url, fallback: p.raw || p.url };
+            if (p.color) {
+                base.color = p.color;
+            } else {
+                delete base.color;
+            }
+            return base;
+        });
         
-     // 2. Upload NEW files
+     // 2. Upload NEW files (en associant la couleur sélectionnée sur chaque preview)
+     const newPreviews = filePreviews.value.filter(p => p.isNew);
      let newUploadedHybrid: any[] = [];
      if (selectedFiles.value.length > 0) {
          const formData = new FormData();
@@ -870,7 +909,13 @@ const submitProduct = async () => {
          });
          
          // Use the hybrid response from our new backend strategy
-         newUploadedHybrid = uploadRes.data.hybrid || uploadRes.data.urls.map((u: string) => ({ url: u, fallback: u }));
+         const rawUploaded = uploadRes.data.hybrid || uploadRes.data.urls.map((u: string) => ({ url: u, fallback: u }));
+         newUploadedHybrid = rawUploaded.map((item: any, idx: number) => {
+             const obj = typeof item === 'object' ? { ...item } : { url: item, fallback: item };
+             const chosenColor = newPreviews[idx]?.color;
+             if (chosenColor) obj.color = chosenColor;
+             return obj;
+         });
      }
 
      const allImages = [...remainingExistingImages, ...newUploadedHybrid];

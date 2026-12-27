@@ -233,7 +233,7 @@
                 v-for="color in availableColors" 
                 :key="color"
                 type="button"
-                @click="selectedColor = color"
+                @click="selectColor(color)"
                 class="px-3.5 py-1.5 rounded-full text-xs font-bold border transition-all uppercase tracking-wider flex items-center gap-1.5"
                 :class="selectedColor === color ? 'bg-primary-600 text-white border-primary-600 shadow-sm' : 'bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-800 hover:border-gray-400'"
               >
@@ -989,6 +989,51 @@ const availableColors = computed(() => {
 })
 
 const selectedColor = ref('')
+
+const selectColor = (color: string) => {
+  selectedColor.value = color
+  if (!product.value || displayedImages.value.length === 0) return
+
+  const target = color.trim().toLowerCase()
+  let matchedIndex = -1
+
+  // 1. Chercher une photo explicitement associée à cette couleur dans product.images
+  const rawImages: any[] = Array.isArray(product.value.images) ? product.value.images : []
+  const taggedImg = rawImages.find(
+    (img: any) => img && typeof img === 'object' && typeof img.color === 'string' && img.color.trim().toLowerCase() === target
+  )
+  if (taggedImg) {
+    const rawUrl = String(taggedImg.url || taggedImg.fallback || '').trim()
+    if (rawUrl) {
+      matchedIndex = displayedImages.value.findIndex((u) => u === rawUrl || u.endsWith(rawUrl))
+    }
+  }
+
+  // 2. Sinon chercher dans product.variants si une variante correspond à cette couleur
+  if (matchedIndex === -1 && Array.isArray((product.value as any).variants)) {
+    const matchedVariant = (product.value as any).variants.find((v: any) => {
+      const vColor = String(v?.color || v?.name || v?.attributes?.Couleur || v?.attributes?.Color || '').trim().toLowerCase()
+      return vColor === target && (v?.image || v?.image_url)
+    })
+    if (matchedVariant) {
+      const vUrl = String(matchedVariant.image || matchedVariant.image_url).trim()
+      matchedIndex = displayedImages.value.findIndex((u) => u === vUrl || u.endsWith(vUrl))
+    }
+  }
+
+  // 3. Repli intelligent par position (1ère couleur -> 1ère photo, 2ème couleur -> 2ème photo, etc.)
+  if (matchedIndex === -1) {
+    const colorIdx = availableColors.value.findIndex((c) => c.toLowerCase() === target)
+    if (colorIdx >= 0 && colorIdx < displayedImages.value.length) {
+      matchedIndex = colorIdx
+    }
+  }
+
+  if (matchedIndex >= 0 && matchedIndex < displayedImages.value.length) {
+    setMobileImage(matchedIndex)
+  }
+}
+
 watch(availableColors, (newCols) => {
   if (newCols.length > 0) {
     if (!newCols.includes(selectedColor.value)) {
