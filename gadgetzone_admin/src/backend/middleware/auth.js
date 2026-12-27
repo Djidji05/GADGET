@@ -240,9 +240,15 @@ export const checkStoreActive = async (req, res, next) => {
 
     const store = await Store.findOne({ where: { userId: req.user.id } });
 
-    // Les admins et gestionnaires peuvent gérer le catalogue, tout en attachant le store s'il existe
+    // Les admins et gestionnaires sont automatiquement rattachés à la boutique officielle Panyem
     if (req.user.role === 'admin' || req.user.role === 'gestionnaire') {
-      if (store) req.store = store;
+      if (store) {
+        req.store = store;
+      } else {
+        const { getOrCreateOfficialStore } = await import('../utils/officialStoreHelper.js');
+        const officialStore = await getOrCreateOfficialStore(req.user.id);
+        if (officialStore) req.store = officialStore;
+      }
       return next();
     }
 

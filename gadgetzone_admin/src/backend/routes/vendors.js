@@ -8,6 +8,7 @@ import { cacheMiddleware } from '../middleware/cacheMiddleware.js';
 
 import { Op } from 'sequelize';
 import { notifyNewVendorApplication, notifyOrderStatusChange } from '../utils/notificationHelper.js';
+import { getOrCreateOfficialStore } from '../utils/officialStoreHelper.js';
 
 const router = express.Router();
 
@@ -251,7 +252,10 @@ router.put('/apply', authenticateToken, async (req, res) => {
  */
 router.get('/me', authenticateToken, async (req, res) => {
     try {
-        const store = await Store.findOne({ where: { userId: req.user.id } });
+        let store = await Store.findOne({ where: { userId: req.user.id } });
+        if (!store && ['admin', 'gestionnaire'].includes(req.user.role)) {
+            store = await getOrCreateOfficialStore(req.user.id);
+        }
         if (!store) {
             return res.status(200).json(null);
         }
@@ -411,7 +415,10 @@ router.delete('/:id/follow', authenticateToken, async (req, res) => {
  */
 router.put('/me', authenticateToken, isSeller, async (req, res) => {
     try {
-        const store = await Store.findOne({ where: { userId: req.user.id } });
+        let store = await Store.findOne({ where: { userId: req.user.id } });
+        if (!store && ['admin', 'gestionnaire'].includes(req.user.role)) {
+            store = await getOrCreateOfficialStore(req.user.id);
+        }
         
         if (!store) {
             return res.status(404).json({ message: 'Boutique non trouvée' });

@@ -298,6 +298,15 @@ const startServer = async () => {
 
       setTimeout(async () => {
         try {
+          const { syncAdminEntitiesToOfficialStore } = await import('./src/backend/utils/officialStoreHelper.js');
+          await syncAdminEntitiesToOfficialStore();
+        } catch (err) {
+          console.warn('[OfficialStoreSync] Warning:', err.message);
+        }
+      }, 4000);
+
+      setTimeout(async () => {
+        try {
           const { default: searchService } = await import('./src/backend/services/SearchService.js');
           const { default: ProductService } = await import('./src/backend/services/ProductService.js');
           await searchService.setupIndex();
