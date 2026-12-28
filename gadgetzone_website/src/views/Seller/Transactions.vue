@@ -151,7 +151,10 @@ const groupedTransactions = computed(() => {
 });
 
 const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('fr-HT', { style: 'decimal', minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(price);
+    const num = Number(price || 0);
+    if (!Number.isFinite(num)) return '0.00';
+    const parts = num.toFixed(2).split('.');
+    return `${(parts[0] || '0').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')}.${parts[1]}`;
 };
 
 const formatAmount = (tx: any) => {

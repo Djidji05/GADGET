@@ -549,7 +549,9 @@ const clearQuery = () => {
 }
 
 const formatPrice = (price: number) => {
-  return new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0 }).format(price)
+  const num = Number(price || 0)
+  if (!Number.isFinite(num)) return '0'
+  return Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
 }
 </script>
 

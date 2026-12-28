@@ -42,7 +42,9 @@ const fetchDeposits = async () => {
 };
 
 const formatPrice = (price: number) => {
-  return new Intl.NumberFormat('fr-HT', { style: 'currency', currency: 'HTG' }).format(price);
+  const num = Number(price || 0);
+  if (!Number.isFinite(num)) return '0 HTG';
+  return `${Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} HTG`;
 };
 
 const formatDate = (date: string) => {

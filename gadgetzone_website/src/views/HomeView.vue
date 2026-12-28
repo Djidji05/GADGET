@@ -624,12 +624,9 @@ const scrollToTop = () => {
 }
 
 const formatPrice = (priceVal: number) => {
-  const currentLocale = t('common.loading') === 'Chargement...' ? 'fr-HT' : 'ht-HT'
-  return new Intl.NumberFormat(currentLocale, {
-    style: 'currency',
-    currency: 'HTG',
-    minimumFractionDigits: 0,
-  }).format(priceVal)
+  const num = Number(priceVal || 0)
+  if (!Number.isFinite(num)) return '0 HTG'
+  return `${Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} HTG`
 }
 
 

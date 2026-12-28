@@ -3,15 +3,22 @@
  */
 
 /**
- * Format currency amount
+ * Format number with space thousands separator (e.g., 1000 -> "1 000", 25500 -> "25 500")
  */
-export function formatCurrency(amount: number, currency = 'HTG', locale = 'fr-HT'): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(amount)
+export function formatNumberWithSpaces(amount: number | string | null | undefined, decimals = 0): string {
+  const num = typeof amount === 'number' ? amount : parseFloat(String(amount ?? 0))
+  if (!Number.isFinite(num)) return decimals > 0 ? `0.${'0'.repeat(decimals)}` : '0'
+  const fixed = decimals > 0 ? num.toFixed(decimals) : Math.round(num).toString()
+  const parts = fixed.split('.')
+  parts[0] = (parts[0] || '0').replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+  return parts.length > 1 ? `${parts[0]}.${parts[1]}` : parts[0]
+}
+
+/**
+ * Format currency amount with space thousands separator (e.g., "1 000 HTG" or "1 000 G")
+ */
+export function formatCurrency(amount: number | string, currency = 'HTG', decimals = 0): string {
+  return `${formatNumberWithSpaces(amount, decimals)} ${currency}`
 }
 
 /**

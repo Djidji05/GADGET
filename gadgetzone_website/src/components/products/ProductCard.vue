@@ -295,7 +295,9 @@ const addToCart = async () => {
 
 const formatPrice = (price: any) => {
     const val = typeof price === 'number' ? price : parseFloat(price)
-    return `${val} G`
+    if (!Number.isFinite(val)) return '0 G'
+    const formatted = Math.round(val).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
+    return `${formatted} G`
 }
 </script>
 

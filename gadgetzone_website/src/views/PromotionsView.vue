@@ -164,11 +164,9 @@ const formatDate = (dateString: string) => {
 }
 
 const formatPrice = (price: number) => {
-  return new Intl.NumberFormat('fr-HT', {
-    style: 'currency',
-    currency: 'HTG',
-    minimumFractionDigits: 0,
-  }).format(price)
+  const num = Number(price || 0)
+  if (!Number.isFinite(num)) return '0 HTG'
+  return `${Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} HTG`
 }
 
 const copyCode = async (code: string) => {

@@ -615,12 +615,9 @@ const formatDate = (dateString: string) => {
 }
 
 const formatPrice = (price: number) => {
- const locale = t('common.loading') === 'Chargement...' ? 'fr-HT' : 'ht-HT'
- return new Intl.NumberFormat(locale, {
- style: 'currency',
- currency: 'HTG',
- minimumFractionDigits: 0,
- }).format(price)
+  const num = Number(price || 0)
+  if (!Number.isFinite(num)) return '0 HTG'
+  return `${Math.round(num).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ')} HTG`
 }
 
 const getMonCashFee = (orderData: Order) => {
