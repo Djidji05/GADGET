@@ -6,6 +6,7 @@ import { useNotificationsStore } from '../../stores/notifications';
 import { useUiStore } from '../../stores/ui';
 import { useSSEStore } from '../../stores/sse';
 import { Html5Qrcode } from 'html5-qrcode';
+import QRCode from 'qrcode';
 
 const router = useRouter();
 const notificationsStore = useNotificationsStore();
@@ -68,13 +69,29 @@ const fetchStoreData = async () => {
 const storeUrl = computed(() => {
     if (!store.value) return '';
     const origin = window.location.origin;
-    return `${origin}/store/${store.value.id}`;
+    return `${origin}/store/${store.value.slug || store.value.id}`;
 });
 
-const qrImageUrl = computed(() => {
-    if (!storeUrl.value) return '';
-    return `https://api.qrserver.com/v1/create-qr-code/?size=250x250&color=1e3a8a&bgcolor=ffffff&data=${encodeURIComponent(storeUrl.value)}`;
-});
+const qrImageUrl = ref('');
+
+watch(storeUrl, async (url) => {
+    if (!url) {
+        qrImageUrl.value = '';
+        return;
+    }
+    try {
+        qrImageUrl.value = await QRCode.toDataURL(url, {
+            width: 420,
+            margin: 2,
+            color: {
+                dark: '#1e3a8a',
+                light: '#ffffff'
+            }
+        });
+    } catch (e) {
+        console.error('QR generation failed', e);
+    }
+}, { immediate: true });
 
 // Scanner Methods
 const startScanner = async () => {
@@ -112,13 +129,20 @@ const startScanner = async () => {
 };
 
 const stopScanner = async () => {
-    if (!html5QrCode.value || !scannerActive.value) return;
-    
-    try {
-        await html5QrCode.value.stop();
+    if (!html5QrCode.value) {
         scannerActive.value = false;
+        return;
+    }
+    try {
+        if (html5QrCode.value.isScanning) {
+            await html5QrCode.value.stop();
+        }
+        html5QrCode.value.clear();
     } catch (err) {
         console.error("Failed to stop scanner", err);
+    } finally {
+        html5QrCode.value = null;
+        scannerActive.value = false;
     }
 };
 
@@ -219,17 +243,18 @@ const shareToWhatsApp = () => {
 };
 
 const downloadQR = async () => {
+    if (!qrImageUrl.value) {
+        uiStore.showToast("QR Code non prêt", "warning");
+        return;
+    }
     try {
-        const response = await fetch(qrImageUrl.value);
-        const blob = await response.blob();
-        const url = window.URL.createObjectURL(blob);
         const link = document.createElement('a');
-        link.href = url;
-        link.download = `Panyem-QR-${store.value?.name || 'Boutique'}.png`;
+        link.href = qrImageUrl.value;
+        link.download = `Panyem-QR-${(store.value?.name || 'Boutique').replace(/\s+/g, '-')}.png`;
         document.body.appendChild(link);
         link.click();
         document.body.removeChild(link);
-        window.URL.revokeObjectURL(url);
+        uiStore.showToast("QR Code téléchargé !", "success");
     } catch (e) {
         console.error("Download failed", e);
         uiStore.showToast("Erreur lors du téléchargement", "error");
@@ -246,6 +271,14 @@ const copyToClipboard = async () => {
 };
 
 const route = useRoute();
+
+watch(() => route.query.tab, (newTab) => {
+    if (newTab === 'scanner') {
+        switchTab('scanner');
+    } else if (activeTab.value !== 'shop_qr') {
+        switchTab('shop_qr');
+    }
+});
 
 onMounted(() => {
     fetchStoreData();
