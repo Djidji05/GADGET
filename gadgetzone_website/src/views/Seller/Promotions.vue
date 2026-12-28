@@ -222,7 +222,7 @@
                                         class="flex items-center gap-3 p-2 rounded-2xl border-2 transition-all cursor-pointer hover:bg-white"
                                     >
                                         <div class="w-10 h-10 rounded-xl bg-gray-200 overflow-hidden flex-shrink-0">
-                                            <img alt="" v-if="product.image" :src="product.image" class="w-full h-full object-cover" />
+                                            <img alt="" v-if="product.image_url || product.image" :src="product.image_url || product.image" class="w-full h-full object-cover" />
                                             <div v-else class="w-full h-full flex items-center justify-center bg-violet-100 text-violet-400">
                                                 <i class="fas fa-image text-xs"></i>
                                             </div>
@@ -419,13 +419,16 @@ const handleSave = async () => {
     try {
         if (isEditing.value && targetId.value) {
             await promotionsService.updatePromotion(targetId.value, form.value);
+            uiStore.showToast('Promotion mise à jour !', 'success');
         } else {
             await promotionsService.createPromotion(form.value);
+            uiStore.showToast('Promotion créée avec succès !', 'success');
         }
         showModal.value = false;
         fetchPromotions();
-    } catch (error) {
+    } catch (error: any) {
         console.error("Save failed", error);
+        uiStore.showToast(error?.response?.data?.message || 'Erreur lors de l\'enregistrement de la promotion', 'error');
     } finally {
         saving.value = false;
     }

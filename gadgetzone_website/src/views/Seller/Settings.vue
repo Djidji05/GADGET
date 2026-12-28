@@ -84,7 +84,7 @@
                 <div class="h-32 w-full bg-gray-50 relative group">
                     <img alt="" v-if="form.bannerUrl" :src="form.bannerUrl" class="w-full h-full object-cover" />
                     <div v-else class="w-full h-full bg-gradient-to-r from-gray-100 to-gray-200"></div>
-                    <button @click="bannerInput?.click()" class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity font-bold text-sm">
+                    <button type="button" @click="bannerInput?.click()" class="absolute inset-0 bg-black/20 opacity-0 group-hover:opacity-100 flex items-center justify-center text-white transition-opacity font-bold text-sm">
                         <i class="fas fa-camera mr-2"></i> Changer la bannière
                     </button>
                 </div>
@@ -353,9 +353,7 @@ const saveSettings = async () => {
     saving.value = true;
     try {
         await api.put('/vendors/me', form);
-        // Show success toast (basic alert for now, ideally use a toast component)
-        // alert('Modifications enregistrées !'); 
-        // Or create a visual feedback
+        uiStore.showToast('Paramètres de la boutique enregistrés avec succès !', 'success');
     } catch (e) {
         console.error("Failed to save settings", e);
         uiStore.showToast('Erreur lors de la sauvegarde.', 'error');

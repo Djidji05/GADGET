@@ -46,43 +46,111 @@
         </div>
 
         <div class="space-y-6">
+            <!-- Global Shipping Options (Pickup, Free Shipping Threshold, Default Fallback) -->
+            <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
+                <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                    <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm"><i class="fas fa-sliders-h"></i></span>
+                    Options globales de livraison
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- Click & Collect -->
+                    <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-2">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input v-model="globalOptions.pickupEnabled" type="checkbox" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+                            <span class="text-xs font-bold text-gray-800">Retrait en boutique (0 HTG)</span>
+                        </label>
+                        <input
+                            v-if="globalOptions.pickupEnabled"
+                            v-model="globalOptions.pickupAddress"
+                            type="text"
+                            placeholder="Adresse de retrait (ex: Delmas 33, #12)"
+                            class="w-full bg-white border border-gray-200 rounded-xl py-2 px-3 text-xs text-gray-800"
+                        />
+                    </div>
+                    <!-- Free Shipping Threshold -->
+                    <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-1.5">
+                        <label class="block text-[10px] text-gray-500 font-bold uppercase tracking-wider">Livraison gratuite dès (HTG)</label>
+                        <input
+                            v-model.number="globalOptions.freeShippingThreshold"
+                            type="number"
+                            min="0"
+                            placeholder="0 = désactivé (ex: 5000)"
+                            class="w-full bg-white border border-gray-200 rounded-xl py-2 px-3 text-xs font-bold text-gray-800"
+                        />
+                        <p class="text-[10px] text-gray-400">Laissez 0 pour désactiver la livraison gratuite.</p>
+                    </div>
+                    <!-- Fallback Reste du pays -->
+                    <div class="bg-gray-50 p-4 rounded-2xl border border-gray-100 space-y-2">
+                        <label class="flex items-center gap-2 cursor-pointer">
+                            <input v-model="globalOptions.defaultFeeEnabled" type="checkbox" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+                            <span class="text-xs font-bold text-gray-800">Tarif par défaut (Reste du pays)</span>
+                        </label>
+                        <input
+                            v-if="globalOptions.defaultFeeEnabled"
+                            v-model.number="globalOptions.defaultFee"
+                            type="number"
+                            min="0"
+                            placeholder="Ex: 500 HTG"
+                            class="w-full bg-white border border-gray-200 rounded-xl py-2 px-3 text-xs font-bold text-gray-800"
+                        />
+                    </div>
+                </div>
+            </div>
+
             <!-- Add Zone Section -->
             <div class="bg-white rounded-3xl p-6 shadow-sm border border-gray-100">
                 <h3 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                     <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-sm"><i class="fas fa-plus-circle"></i></span>
                     Ajouter une zone de livraison
                 </h3>
-                              <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4 items-end bg-gray-50/30 p-4 rounded-2xl border border-gray-200/50">
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 items-end bg-gray-50/30 p-4 rounded-2xl border border-gray-200/50">
                     <div>
-                        <label class="block text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">Ville / Zone *</label>
+                        <label class="block text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">Commune / Zone (Haïti) *</label>
                         <select 
                             v-model="newZone.city" 
                             class="w-full bg-white border border-gray-200 rounded-xl py-2.5 px-3 text-xs font-medium text-gray-700 focus:ring-1 focus:ring-blue-500"
                         >
-                            <option value="">-- Choisir une ville --</option>
-                            <option value="Port-au-Prince">Port-au-Prince</option>
-                            <option value="Delmas">Delmas</option>
-                            <option value="Pétion-Ville">Pétion-Ville</option>
-                            <option value="Carrefour">Carrefour</option>
-                            <option value="Tabarre">Tabarre</option>
-                            <option value="Cité Soleil">Cité Soleil</option>
-                            <option value="Croix-des-Bouquets">Croix-des-Bouquets</option>
-                            <option value="Cap-Haïtien">Cap-Haïtien</option>
-                            <option value="Gonaïves">Gonaïves</option>
-                            <option value="Les Cayes">Les Cayes</option>
-                            <option value="Jacmel">Jacmel</option>
-                            <option value="Saint-Marc">Saint-Marc</option>
-                            <option value="Jérémie">Jérémie</option>
-                            <option value="Port-de-Paix">Port-de-Paix</option>
-                            <option value="Hinche">Hinche</option>
-                            <option value="Fort-Liberté">Fort-Liberté</option>
+                            <option value="">-- Choisir une commune --</option>
+                            <optgroup label="Ouest">
+                              <option value="Port-au-Prince">Port-au-Prince</option>
+                              <option value="Delmas">Delmas</option>
+                              <option value="Pétion-Ville">Pétion-Ville</option>
+                              <option value="Tabarre">Tabarre</option>
+                              <option value="Carrefour">Carrefour</option>
+                              <option value="Croix-des-Bouquets">Croix-des-Bouquets</option>
+                              <option value="Kenscoff">Kenscoff</option>
+                              <option value="Cité Soleil">Cité Soleil</option>
+                              <option value="Léogâne">Léogâne</option>
+                              <option value="Petit-Goâve">Petit-Goâve</option>
+                            </optgroup>
+                            <optgroup label="Nord & Nord-Est">
+                              <option value="Cap-Haïtien">Cap-Haïtien</option>
+                              <option value="Ouanaminthe">Ouanaminthe</option>
+                              <option value="Fort-Liberté">Fort-Liberté</option>
+                              <option value="Limonade">Limonade</option>
+                            </optgroup>
+                            <optgroup label="Artibonite & Centre">
+                              <option value="Gonaïves">Gonaïves</option>
+                              <option value="Saint-Marc">Saint-Marc</option>
+                              <option value="Hinche">Hinche</option>
+                              <option value="Mirebalais">Mirebalais</option>
+                            </optgroup>
+                            <optgroup label="Sud, Sud-Est, Nippes & Grand'Anse">
+                              <option value="Les Cayes">Les Cayes</option>
+                              <option value="Jacmel">Jacmel</option>
+                              <option value="Miragoâne">Miragoâne</option>
+                              <option value="Jérémie">Jérémie</option>
+                            </optgroup>
+                            <optgroup label="Nord-Ouest">
+                              <option value="Port-de-Paix">Port-de-Paix</option>
+                            </optgroup>
                             <option value="Autre">Autre Ville / Zone...</option>
                         </select>
                         <input 
                             v-if="newZone.city === 'Autre'"
                             v-model="customCity"
                             type="text" 
-                            placeholder="Saisir la ville..."
+                            placeholder="Saisir la commune..."
                             class="w-full bg-white border border-gray-200 rounded-xl py-2 px-3 text-xs font-medium text-gray-800 focus:ring-1 focus:ring-blue-500 mt-2"
                         />
                     </div>
@@ -103,6 +171,15 @@
                             type="number" 
                             min="0"
                             placeholder="Ex: 50"
+                            class="w-full bg-white border border-gray-200 rounded-xl py-2 px-3 text-xs font-medium text-gray-800 focus:ring-1 focus:ring-blue-500"
+                        />
+                    </div>
+                    <div>
+                        <label class="block text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1">Délai estimé</label>
+                        <input 
+                            v-model="newZone.estimatedDays" 
+                            type="text" 
+                            placeholder="Ex: 24h ou 2-3j"
                             class="w-full bg-white border border-gray-200 rounded-xl py-2 px-3 text-xs font-medium text-gray-800 focus:ring-1 focus:ring-blue-500"
                         />
                     </div>
@@ -228,6 +305,7 @@ interface ShippingZone {
   city: string;
   baseFee: number;
   perItemFee: number;
+  estimatedDays?: string;
   deliverable?: boolean;
 }
 
@@ -236,11 +314,19 @@ const uiStore = useUiStore();
 const saving = ref(false);
 const storeSettings = ref<any>({});
 const zones = ref<ShippingZone[]>([]);
+const globalOptions = reactive({
+  pickupEnabled: false,
+  pickupAddress: '',
+  freeShippingThreshold: 0,
+  defaultFeeEnabled: false,
+  defaultFee: 500
+});
 
 const newZone = reactive<ShippingZone>({
   city: '',
   baseFee: 150,
   perItemFee: 50,
+  estimatedDays: '24-48h',
   deliverable: true
 });
 const customCity = ref('');
@@ -251,11 +337,20 @@ onMounted(async () => {
     const store = res.data;
     storeSettings.value = store.settings || {};
     
-    if (storeSettings.value.shipping && Array.isArray(storeSettings.value.shipping.enabledZones)) {
-      zones.value = storeSettings.value.shipping.enabledZones.map((z: any) => ({
-        ...z,
-        deliverable: z.deliverable !== false
-      }));
+    const shipping = storeSettings.value.shipping;
+    if (shipping) {
+      if (Array.isArray(shipping.enabledZones)) {
+        zones.value = shipping.enabledZones.map((z: any) => ({
+          ...z,
+          estimatedDays: z.estimatedDays || '24-48h',
+          deliverable: z.deliverable !== false
+        }));
+      }
+      globalOptions.pickupEnabled = Boolean(shipping.pickupEnabled);
+      globalOptions.pickupAddress = shipping.pickupAddress || store.address || '';
+      globalOptions.freeShippingThreshold = Number(shipping.freeShippingThreshold || 0);
+      globalOptions.defaultFeeEnabled = Boolean(shipping.defaultFeeEnabled);
+      globalOptions.defaultFee = Number(shipping.defaultFee ?? 500);
     }
   } catch (e) {
     console.error("Failed to load shipping settings", e);
@@ -279,6 +374,7 @@ const addZone = () => {
     city,
     baseFee: Number(newZone.baseFee) || 0,
     perItemFee: Number(newZone.perItemFee) || 0,
+    estimatedDays: (newZone.estimatedDays || '24-48h').trim(),
     deliverable: newZone.deliverable !== false
   });
 
@@ -286,6 +382,7 @@ const addZone = () => {
   newZone.city = '';
   newZone.baseFee = 150;
   newZone.perItemFee = 50;
+  newZone.estimatedDays = '24-48h';
   newZone.deliverable = true;
   customCity.value = '';
 };
@@ -299,7 +396,12 @@ const saveShippingSettings = async () => {
   try {
     const shippingConfig = {
       enabledZones: zones.value,
-      setupCompleted: zones.value.length > 0
+      setupCompleted: zones.value.length > 0 || globalOptions.pickupEnabled || globalOptions.defaultFeeEnabled,
+      pickupEnabled: globalOptions.pickupEnabled,
+      pickupAddress: globalOptions.pickupAddress.trim(),
+      freeShippingThreshold: Math.max(0, Number(globalOptions.freeShippingThreshold) || 0),
+      defaultFeeEnabled: globalOptions.defaultFeeEnabled,
+      defaultFee: Math.max(0, Number(globalOptions.defaultFee) || 0)
     };
 
     const payload = {

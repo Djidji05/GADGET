@@ -764,8 +764,11 @@ const handleSendInfo = () => {
  'bg-yellow-100 text-yellow-700 border border-yellow-200': payout.status === 'pending',
  'bg-red-100 text-red-700 border border-red-200': payout.status === 'failed'
  }" class="px-3 py-1 inline-flex text-[10px] leading-5 font-bold rounded-full uppercase border tracking-wider">
- {{ payout.status === 'completed' ? 'Completé' : (payout.status === 'pending' ? 'Attente' : 'Échoué') }}
+ {{ payout.status === 'completed' ? 'Payé' : (payout.status === 'pending' ? 'En attente' : 'Rejeté') }}
  </span>
+ <p v-if="payout.status === 'failed' && payout.adminNote" class="text-[11px] text-red-600 mt-1 max-w-[220px] mx-auto truncate" :title="payout.adminNote">
+ {{ payout.adminNote }}
+ </p>
  </td>
  </tr>
  </tbody>
@@ -823,40 +826,51 @@ const handleSendInfo = () => {
  v-model.number="withdrawForm.amount"
  type="number" 
  required
- step="0.01"
- min="1"
+ step="1"
+ min="100"
  :max="availableBalance"
  class="w-full bg-gray-50 border-none rounded-2xl p-4 text-lg font-bold focus:ring-2 focus:ring-blue-500"
- placeholder="0.00"
+ placeholder="Min. 100 HTG"
  />
  </div>
 
  <div>
  <label class="block text-xs font-bold text-gray-500 uppercase mb-2">Méthode de retrait</label>
- <div class="grid grid-cols-2 gap-3">
+ <div class="grid grid-cols-3 gap-2">
  <button 
  type="button"
  @click="withdrawForm.method = 'MonCash'"
  :class="[
- 'p-4 rounded-2xl border-2 transition-all flex flex-col items-center gap-2',
+ 'p-3 rounded-2xl border-2 transition-all flex flex-col items-center gap-1.5',
  withdrawForm.method === 'MonCash' ? 'border-blue-600 bg-blue-50 text-blue-600' : 'border-gray-100 text-gray-400'
  ]"
  >
- <i class="fas fa-mobile-alt text-xl"></i>
+ <i class="fas fa-mobile-alt text-lg"></i>
  <span class="text-xs font-bold">MonCash</span>
  </button>
  <button 
  type="button"
- @click="withdrawForm.method = 'Natcash'"
+ @click="withdrawForm.method = 'NatCash'"
  :class="[
- 'p-4 rounded-2xl border-2 transition-all flex flex-col items-center gap-2',
- withdrawForm.method === 'Natcash' ? 'border-blue-700 bg-blue-50 text-blue-700' : 'border-gray-100 text-gray-400'
+ 'p-3 rounded-2xl border-2 transition-all flex flex-col items-center gap-1.5',
+ withdrawForm.method === 'NatCash' ? 'border-blue-700 bg-blue-50 text-blue-700' : 'border-gray-100 text-gray-400'
  ]"
  >
- <i class="fas fa-university text-xl"></i>
- <span class="text-xs font-bold">Natcash</span>
-  </button>
-  </div>
+ <i class="fas fa-wallet text-lg"></i>
+ <span class="text-xs font-bold">NatCash</span>
+ </button>
+ <button 
+ type="button"
+ @click="withdrawForm.method = 'Virement Bancaire'"
+ :class="[
+ 'p-3 rounded-2xl border-2 transition-all flex flex-col items-center gap-1.5',
+ withdrawForm.method === 'Virement Bancaire' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-gray-100 text-gray-400'
+ ]"
+ >
+ <i class="fas fa-university text-lg"></i>
+ <span class="text-[11px] font-bold">Virement</span>
+ </button>
+ </div>
  </div>
 
  <!-- Account Info Display -->

@@ -54,9 +54,26 @@
         </div>
     </div>
 
-    <!-- Stats Summary -->
-    <div class="flex justify-between items-center mb-4 px-1">
-        <h2 class="font-bold text-gray-800 text-lg">Catalogue</h2>
+    <!-- Stats Summary & Quick Filters -->
+    <div class="flex flex-wrap justify-between items-center gap-3 mb-4 px-1">
+        <div class="flex flex-wrap items-center gap-2">
+            <h2 class="font-bold text-gray-800 text-lg mr-2">Catalogue</h2>
+            <button
+                v-for="tab in [
+                    { key: 'all', label: 'Tous' },
+                    { key: 'low_stock', label: 'Stock faible' },
+                    { key: 'out_of_stock', label: 'Rupture' },
+                    { key: 'pending', label: 'En attente' }
+                ]"
+                :key="tab.key"
+                type="button"
+                @click="activeFilter = tab.key"
+                :class="activeFilter === tab.key ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50'"
+                class="px-3 py-1 rounded-full text-xs font-bold border transition-colors"
+            >
+                {{ tab.label }}
+            </button>
+        </div>
         <span class="px-3 py-1 bg-blue-50 text-blue-700 rounded-full text-xs font-bold border border-blue-100 flex items-center gap-2">
             <i class="fas fa-box"></i> {{ productPagination.total }} Articles
         </span>
@@ -68,13 +85,13 @@
             <div class="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-900 mx-auto"></div>
         </div>
 
-        <div v-else-if="products.length === 0" class="py-12 text-center bg-white rounded-3xl border border-dashed border-gray-200 md:mx-0">
+        <div v-else-if="displayedProducts.length === 0" class="py-12 text-center bg-white rounded-3xl border border-dashed border-gray-200 md:mx-0">
              <i class="fas fa-box-open text-4xl text-gray-200 mb-3 block"></i>
-             <p class="text-gray-400 text-sm">Aucun produit {{ productSearch ? 'trouvé' : 'dans votre boutique' }}</p>
-             <button v-if="!productSearch" @click="navigateToAddProduct" class="mt-4 px-6 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-blue-200">Ajouter mon premier produit</button>
+             <p class="text-gray-400 text-sm">Aucun produit {{ productSearch || activeFilter !== 'all' ? 'trouvé pour ce filtre' : 'dans votre boutique' }}</p>
+             <button v-if="!productSearch && activeFilter === 'all'" @click="navigateToAddProduct" class="mt-4 px-6 py-2 bg-blue-600 text-white rounded-xl text-sm font-bold shadow-lg shadow-blue-200">Ajouter mon premier produit</button>
         </div>
 
-        <div v-else v-for="product in products" :key="product.id" :class="{'opacity-75 grayscale': product.status === 'deleted'}" class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex gap-4 transition-all active:scale-[0.99] relative overflow-hidden group">
+        <div v-else v-for="product in displayedProducts" :key="product.id" :class="{'opacity-75 grayscale': product.status === 'deleted'}" class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 flex gap-4 transition-all active:scale-[0.99] relative overflow-hidden group">
             
             <!-- Product Image -->
             <div class="w-24 h-24 rounded-xl overflow-hidden bg-gray-50 flex-shrink-0 border border-gray-100 relative">
@@ -98,11 +115,17 @@
                         <span class="text-blue-600 font-yellix font-black text-lg">{{ formatPrice(product.price) }}</span>
                     </div>
 
-                    <!-- Admin Note if deleted -->
-                    <div v-if="product.status === 'deleted'" class="mt-1 p-1.5 bg-red-50 rounded-lg border border-red-100 inline-block">
-                        <p class="text-[10px] text-red-700 leading-tight">
-                            <span class="font-black">SUPPRIMÉ</span>
-                        </p>
+                    <!-- Moderation & Admin Note badges -->
+                    <div class="flex flex-wrap gap-1.5 mt-1">
+                        <span v-if="product.status === 'deleted'" class="px-2 py-0.5 bg-red-50 text-red-700 rounded-lg border border-red-100 text-[10px] font-black">
+                            SUPPRIMÉ
+                        </span>
+                        <span v-else-if="product.moderation_status === 'pending'" class="px-2 py-0.5 bg-amber-50 text-amber-700 rounded-lg border border-amber-200 text-[10px] font-bold">
+                            <i class="fas fa-clock mr-1"></i> En attente de validation
+                        </span>
+                        <span v-else-if="product.moderation_status === 'rejected'" class="px-2 py-0.5 bg-red-50 text-red-700 rounded-lg border border-red-200 text-[10px] font-bold" :title="product.admin_note || ''">
+                            <i class="fas fa-exclamation-circle mr-1"></i> Rejeté{{ product.admin_note ? ` : ${product.admin_note}` : '' }}
+                        </span>
                     </div>
                 </div>
                 
@@ -194,7 +217,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import api from '@/services/api';
 import SellerSidebar from '@/components/seller/SellerSidebar.vue';
@@ -204,6 +227,13 @@ const router = useRouter();
 const uiStore = useUiStore();
 const loading = ref(false);
 const products = ref<any[]>([]);
+const activeFilter = ref<string>('all');
+const displayedProducts = computed(() => {
+    if (activeFilter.value === 'low_stock') return products.value.filter(p => p.status !== 'deleted' && Number(p.stock || 0) > 0 && Number(p.stock || 0) < 5);
+    if (activeFilter.value === 'out_of_stock') return products.value.filter(p => p.status !== 'deleted' && Number(p.stock || 0) <= 0);
+    if (activeFilter.value === 'pending') return products.value.filter(p => p.moderation_status === 'pending' || p.moderation_status === 'rejected');
+    return products.value;
+});
 const productSearch = ref('');
 const productSearchTimeout = ref<any>(null);
 const productPagination = ref({

@@ -242,7 +242,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-<div class="bg-gray-50 h-screen flex flex-col font-sans overflow-hidden">
+<div class="bg-gray-50 h-screen lg:h-[calc(100vh-8rem)] lg:rounded-2xl lg:border lg:border-gray-100 flex flex-col font-sans overflow-hidden">
         <!-- Header (Mobile Only) -->
         <div v-if="!selectedConversation && !selectedDispute" class="bg-blue-900 text-white px-6 pt-12 pb-6 lg:hidden">
             <div class="flex items-center gap-4">

@@ -326,7 +326,7 @@ const getTransactionCategory = (tx: any) => {
                                             {{ formatTime(tx.created_at) }}
                                         </span>
                                         <span :class="getStatusClass(tx.status)" class="px-4 py-1.5 rounded-full text-[10px] font-black uppercase tracking-widest ring-1 ring-black/5 shadow-sm">
-                                            {{ tx.status === 'successed' || tx.status === 'success' || tx.status === 'completed' ? 'Successed' : tx.status }}
+                                            {{ tx.status === 'successed' || tx.status === 'success' || tx.status === 'completed' ? 'Réussi' : tx.status }}
                                         </span>
                                     </div>
 
@@ -412,7 +412,7 @@ const getTransactionCategory = (tx: any) => {
                                     </td>
                                     <td class="px-8 py-4 text-center">
                                         <span :class="getStatusClass(tx.status)" class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold ring-1 ring-black/5">
-                                            {{ tx.status === 'successed' || tx.status === 'success' || tx.status === 'completed' ? 'Successed' : tx.status }}
+                                            {{ tx.status === 'successed' || tx.status === 'success' || tx.status === 'completed' ? 'Réussi' : tx.status }}
                                         </span>
                                     </td>
                                     <td class="px-8 py-4 text-right whitespace-nowrap">
@@ -465,7 +465,7 @@ const getTransactionCategory = (tx: any) => {
                     <div class="w-28 h-28 rounded-full bg-green-500 flex items-center justify-center shadow-lg shadow-green-200 border-4 border-white mb-6 animate-bounce-subtle">
                         <i class="fas fa-check text-5xl text-white"></i>
                     </div>
-                    <h3 class="text-3xl font-black text-gray-900 mb-1 tracking-tight">{{ selectedTransaction.status || 'Successed' }}</h3>
+                    <h3 class="text-3xl font-black text-gray-900 mb-1 tracking-tight">{{ selectedTransaction.status || 'Réussi' }}</h3>
                     <p class="text-gray-400 font-bold uppercase tracking-widest text-xs opacity-80">
                         {{ selectedTransaction.type === 'transfer' ? 'Transfer wallet to wallet' : (selectedTransaction.description || 'Service Transaction') }}
                     </p>
@@ -557,7 +557,7 @@ const getTransactionCategory = (tx: any) => {
                     </div>
                     <div class="flex justify-between items-center text-xs font-bold">
                         <span class="text-gray-400">{{ formatTime(selectedTransaction.created_at) }}</span>
-                        <span class="text-green-500 font-black uppercase tracking-widest">{{ selectedTransaction.status || 'Successed' }}</span>
+                        <span class="text-green-500 font-black uppercase tracking-widest">{{ selectedTransaction.status || 'Réussi' }}</span>
                     </div>
                 </div>
 

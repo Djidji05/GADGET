@@ -159,8 +159,8 @@
                         <option value="12m">12 derniers mois</option>
                     </select>
                 </div>
-                <button class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-200 transition-all active:scale-95 flex items-center gap-2">
-                    <i class="fas fa-download"></i> Exporter
+                <button type="button" @click="exportSalesCSV" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl font-bold text-sm shadow-lg shadow-blue-200 transition-all active:scale-95 flex items-center gap-2">
+                    <i class="fas fa-download"></i> Exporter CSV
                 </button>
             </div>
         </div>
@@ -180,9 +180,6 @@
                         <div class="w-12 h-12 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center text-xl group-hover:scale-110 transition-transform duration-300">
                             <i class="fas fa-wallet"></i>
                         </div>
-                        <span class="bg-green-100 text-green-700 text-xs font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
-                            <i class="fas fa-arrow-up text-[10px]"></i> 12.5%
-                        </span>
                     </div>
                     <p class="text-sm font-bold text-gray-400 uppercase tracking-wide">Chiffre d'Affaires Brut</p>
                     <h3 class="text-3xl font-extrabold text-gray-900 mt-1">{{ formatPrice(stats.sales) }} <span class="text-sm opacity-50">HTG</span></h3>
@@ -210,9 +207,6 @@
                          <div class="w-12 h-12 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center text-xl group-hover:scale-110 transition-transform duration-300">
                             <i class="fas fa-shopping-bag"></i>
                         </div>
-                        <span class="bg-green-100 text-green-700 text-xs font-bold px-2.5 py-1 rounded-full flex items-center gap-1">
-                            <i class="fas fa-arrow-up text-[10px]"></i> 5.2%
-                        </span>
                     </div>
                     <p class="text-sm font-bold text-gray-400 uppercase tracking-wide">Total Commandes</p>
                     <h3 class="text-3xl font-extrabold text-gray-900 mt-1">{{ stats.orders }}</h3>
@@ -589,4 +583,33 @@ const lastDate = computed(() => {
     const last = (data && data.length > 0) ? data[data.length - 1] : null;
     return (last && last.date) ? formatDateShort(last.date) : '';
 });
+
+const exportSalesCSV = () => {
+    const rows = stats.value.recentSales || [];
+    if (rows.length === 0) return;
+    const headers = ['Date', 'Produit', 'SKU', 'Client', 'Quantite', 'Brut (HTG)', 'Commission (%)', 'Net (HTG)'];
+    const escapeCsv = (v: any) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const csvLines = [
+        headers.join(','),
+        ...rows.map((r: any) => [
+            escapeCsv(r.date ? new Date(r.date).toISOString().split('T')[0] : ''),
+            escapeCsv(r.productName),
+            escapeCsv(r.sku || 'N/A'),
+            escapeCsv(r.customerName || 'Client'),
+            r.quantity || 1,
+            Number(r.grossPrice || 0).toFixed(2),
+            Number(r.commissionRate || 0).toFixed(2),
+            Number(r.netPrice || 0).toFixed(2)
+        ].join(','))
+    ];
+    const blob = new Blob(['\uFEFF' + csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `rapport-ventes-${timeRange.value}-${new Date().toISOString().split('T')[0]}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+};
 </script>

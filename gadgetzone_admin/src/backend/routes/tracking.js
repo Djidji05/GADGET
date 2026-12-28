@@ -57,7 +57,7 @@ router.get('/:orderId', authenticateToken, async (req, res) => {
 router.post('/:orderId/update', authenticateToken, async (req, res) => {
     try {
         const { orderId } = req.params;
-        const { status, description, location } = req.body;
+        const { status, description, location, carrier_name, carrier_phone, tracking_number } = req.body;
 
         if (!status) {
             return res.status(400).json({ error: 'Le statut est obligatoire' });
@@ -125,12 +125,17 @@ router.post('/:orderId/update', authenticateToken, async (req, res) => {
         if (status === 'cancelled') {
             const { default: OrderService } = await import('../services/OrderService.js');
             const orderService = new OrderService();
-            await orderService.cancelOrder(order.id, req.user.id, 'admin');
-        } else if (validStatuses.includes(status)) {
-            order.status = status;
-            if (status === 'shipped') {
-                order.shipped_at = new Date();
+            await orderService.cancelOrder(order.id, req.user.id, req.user.role === 'admin' ? 'admin' : 'seller');
+        } else {
+            if (validStatuses.includes(status)) {
+                order.status = status;
+                if (status === 'shipped') {
+                    order.shipped_at = new Date();
+                }
             }
+            if (carrier_name !== undefined) order.carrier_name = String(carrier_name).trim().slice(0, 120) || null;
+            if (carrier_phone !== undefined) order.carrier_phone = String(carrier_phone).trim().slice(0, 40) || null;
+            if (tracking_number !== undefined) order.tracking_number = String(tracking_number).trim().slice(0, 100) || null;
             await order.save();
         }
 

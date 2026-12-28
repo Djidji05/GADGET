@@ -283,28 +283,37 @@ export default class OrderService extends BaseService {
                 }
 
                 let deliverable = true;
+                const isPickupOrder = data.delivery_method === 'pickup' || data.deliveryMethod === 'pickup';
                 if (store) {
                     let settings = store.settings;
                     if (typeof settings === 'string') {
                         try { settings = JSON.parse(settings); } catch (e) { settings = {}; }
                     }
-                    if (settings?.shipping?.enabledZones && Array.isArray(settings.shipping.enabledZones)) {
-                        const matchedZone = settings.shipping.enabledZones.find(z => z.city && z.city.toLowerCase() === deliveryCity.toLowerCase());
+                    const shippingCfg = settings?.shipping;
+                    if (isPickupOrder && shippingCfg?.pickupEnabled) {
+                        shippingFee = 0;
+                    } else if (shippingCfg?.enabledZones && Array.isArray(shippingCfg.enabledZones)) {
+                        const matchedZone = shippingCfg.enabledZones.find(z => z.city && z.city.toLowerCase() === deliveryCity.toLowerCase());
                         if (matchedZone) {
                             if (matchedZone.deliverable === false) {
                                 deliverable = false;
                             } else {
                                 const baseFee = Math.max(0, Number(matchedZone.baseFee) || 0);
                                 const perItemFee = Math.max(0, Number(matchedZone.perItemFee) || 0);
-                                
                                 const totalQty = storeItems.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
                                 shippingFee = Math.max(0, baseFee + Math.max(0, totalQty - 1) * perItemFee);
                             }
-                        } else {
-                            if (settings.shipping.setupCompleted) {
-                                deliverable = false;
-                            }
+                        } else if (shippingCfg.defaultFeeEnabled && Number(shippingCfg.defaultFee) >= 0) {
+                            shippingFee = Math.max(0, Number(shippingCfg.defaultFee) || 0);
+                        } else if (shippingCfg.setupCompleted) {
+                            deliverable = false;
                         }
+                    }
+
+                    // Seuil de livraison gratuite si configuré par le vendeur
+                    const freeThreshold = Number(shippingCfg?.freeShippingThreshold || 0);
+                    if (deliverable && freeThreshold > 0 && subtotalAmount >= freeThreshold) {
+                        shippingFee = 0;
                     }
                 }
 

@@ -9,7 +9,7 @@
       <div class="h-16 flex items-center px-6 border-b border-slate-50 dark:border-gray-800">
         <router-link to="/seller/dashboard" class="flex items-center space-x-3">
           <div class="w-8 h-8 rounded-xl bg-blue-600 flex items-center justify-center text-white font-extrabold text-sm shadow-sm shadow-blue-200">
-            HT
+            PY
           </div>
           <span class="text-base font-black text-slate-800 dark:text-gray-100 tracking-tight">
             Panyem <span class="text-xs font-bold text-blue-600 bg-blue-50 dark:bg-blue-950/55 px-1.5 py-0.5 rounded-md ml-1">Vendeur</span>
@@ -32,7 +32,7 @@
 
             <router-link to="/seller/orders" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-gray-100 transition-colors group" active-class="bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50/50 hover:text-blue-600">
               <svg class="w-4 h-4 mr-3 text-slate-400 group-hover:text-slate-600 group-[.active-class]:text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-75 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007zM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 10.5V6a3.75 3.75 0 10-7.5 0v4.5m11.356-1.993l1.263 12c.07.665-.45 1.243-1.119 1.243H4.25a1.125 1.125 0 01-1.12-1.243l1.264-12A1.125 1.125 0 015.513 7.5h12.974c.576 0 1.059.435 1.119 1.007zM8.625 10.5a.375.375 0 11-.75 0 .375.375 0 01.75 0zm7.5 0a.375.375 0 11-.75 0 .375.375 0 01.75 0z" />
               </svg>
               <span>Commandes</span>
             </router-link>
@@ -42,6 +42,11 @@
                 <path stroke-linecap="round" stroke-linejoin="round" d="M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z" />
               </svg>
               <span>Mes Produits</span>
+            </router-link>
+
+            <router-link to="/seller/messages" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-gray-100 transition-colors group" active-class="bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50/50 hover:text-blue-600">
+              <i class="fas fa-comments w-4 text-center mr-3 text-slate-400 group-hover:text-slate-600"></i>
+              <span>Messages & Litiges</span>
             </router-link>
           </div>
         </div>
@@ -71,11 +76,21 @@
               <span>Historique</span>
             </router-link>
 
-            <router-link to="/seller/promotions" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-gray-100 transition-colors group" active-class="bg-blue-600 text-white shadow-sm hover:bg-blue-600 hover:text-white">
+            <router-link to="/seller/promotions" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-gray-100 transition-colors group" active-class="bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50/50 hover:text-blue-600">
               <svg class="w-4 h-4 mr-3 text-slate-400 group-hover:text-slate-600 group-[.active-class]:text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M10.34 15.84c-.688-.06-1.386-.09-2.09-.09H7.5a4.5 4.5 0 110-9h.75c.704 0 1.402-.03 2.09-.09m0 9.18c.253.962.584 1.892.985 2.783.247.55.06 1.21-.463 1.511l-.357.205a.75.75 0 01-1.006-.322l-2.686-4.97c-.027-.051-.04-.108-.04-.165V15.24c0-.224.086-.439.24-.6l2.58-2.69a.75.75 0 011.006-.322l.357.205c.522.3.71.96.463 1.51-.401.892-.732 1.82-1.006 2.783zm9.66 0c.253-.962.584-1.892.985-2.783.247-.55.06-1.21-.463-1.511l-.357-.205a.75.75 0 00-1.006.322l-2.686 4.97a.75.75 0 00.04.165v.003c0 .224-.086.439-.24.6l-2.58 2.69a.75.75 0 00-1.006.322l-.357-.205c-.522-.3-.71-.96-.463-1.51.401-.892.732-1.82 1.006-2.783z" />
               </svg>
               <span>Promotions</span>
+            </router-link>
+
+            <router-link to="/seller/boost" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-gray-100 transition-colors group" active-class="bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50/50 hover:text-blue-600">
+              <i class="fas fa-rocket w-4 text-center mr-3 text-slate-400 group-hover:text-slate-600"></i>
+              <span>Booster</span>
+            </router-link>
+
+            <router-link to="/seller/reports" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-gray-100 transition-colors group" active-class="bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50/50 hover:text-blue-600">
+              <i class="fas fa-chart-line w-4 text-center mr-3 text-slate-400 group-hover:text-slate-600"></i>
+              <span>Rapports</span>
             </router-link>
           </div>
         </div>
@@ -84,6 +99,11 @@
         <div>
           <h4 class="px-3 text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-2.5">Outils & Aide</h4>
           <div class="space-y-1">
+            <router-link to="/seller/community" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-gray-100 transition-colors group" active-class="bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50/50 hover:text-blue-600">
+              <i class="fas fa-users w-4 text-center mr-3 text-slate-400 group-hover:text-slate-600"></i>
+              <span>Communauté</span>
+            </router-link>
+
             <router-link to="/seller/academy" class="flex items-center px-3 py-2.5 rounded-xl text-xs font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-gray-100 transition-colors group" active-class="bg-blue-50/50 dark:bg-blue-950/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50/50 hover:text-blue-600">
               <svg class="w-4 h-4 mr-3 text-slate-400 group-hover:text-slate-600 group-[.active-class]:text-blue-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.042A8.967 8.967 0 006 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 016 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 016-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0018 18a8.967 8.967 0 00-6 2.292m0-14.25v14.25" />

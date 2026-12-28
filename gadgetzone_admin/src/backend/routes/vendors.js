@@ -823,7 +823,7 @@ router.patch('/me/orders/:id', authenticateToken, isSeller, checkStoreActive, as
 
         if (status === 'cancelled') {
             const orderService = new OrderService();
-            await orderService.cancelOrder(order.id, req.user.id, 'admin');
+            await orderService.cancelOrder(order.id, req.user.id, req.user.role === 'admin' ? 'admin' : 'seller');
             await OrderItem.update({ status: 'cancelled' }, { where: { order_id: orderId } });
             const updatedLogs = await OrderLog.findAll({
                 where: { order_id: orderId },
@@ -970,13 +970,14 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, cacheMidd
                         model: Order,
                         where: { store_id: storeId, status: { [Op.ne]: 'pending' } },
                         required: true,
-                        attributes: ['seller_commission_rate']
+                        attributes: ['seller_commission_rate'],
+                        include: [{ model: User, as: 'user', attributes: ['name'], required: false }]
                     },
                     {
                         model: Product,
                         as: 'product',
                         required: true,
-                        attributes: ['name', 'image_url']
+                        attributes: ['name', 'image_url', 'sku']
                     }
                 ],
                 where: {
@@ -1035,7 +1036,25 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, cacheMidd
                 FROM orders o
                 WHERE o.store_id = :storeId 
                 AND o.status IN ('shipped', 'confirmed', 'processing')
-            `, { replacements: { storeId }, type: 'SELECT' })
+            `, { replacements: { storeId }, type: 'SELECT' }),
+
+            // 12. Today Orders & Gross Sales
+            db.sequelize.query(`
+                SELECT
+                    COUNT(*) AS today_orders,
+                    COALESCE(SUM(o.total_amount), 0) AS today_sales
+                FROM orders o
+                WHERE o.store_id = :storeId
+                  AND o.status NOT IN ('pending', 'cancelled', 'payment_pending')
+                  AND o.created_at >= CURRENT_DATE
+            `, { replacements: { storeId }, type: 'SELECT' }),
+
+            // 13. Lifetime QR Sales (paid)
+            db.sequelize.query(`
+                SELECT COALESCE(SUM(amount), 0) as total
+                FROM qr_payments
+                WHERE store_id = :storeId AND status = 'paid'
+            `, { replacements: { storeId }, type: 'SELECT' }).catch(() => [{ total: 0 }])
         ]);
 
         const productsCount = results[0];
@@ -1049,6 +1068,8 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, cacheMidd
         const unreadMessagesCount = results[8];
         const lifetimeNetResult = results[9];
         const lifetimePendingResult = results[10];
+        const todayStatsRow = Array.isArray(results[11]) ? results[11][0] : results[11];
+        const qrSalesResult = Array.isArray(results[12]) ? results[12][0] : results[12];
 
         const totalGross = parseFloat(totalStats?.totalGross || 0);
         const totalNet = parseFloat(netStatsResult[0]?.total || 0);
@@ -1058,6 +1079,9 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, cacheMidd
 
         const lifetimeNetSales = parseFloat(lifetimeNetResult[0]?.total || 0);
         const lifetimePendingSales = parseFloat(lifetimePendingResult[0]?.total || 0);
+        const todayOrders = parseInt(todayStatsRow?.today_orders || 0);
+        const todaySales = parseFloat(todayStatsRow?.today_sales || 0);
+        const totalQrSales = parseFloat(qrSalesResult?.total || 0);
 
         // Calculate Health Score
         let healthScoreValue = 100;
@@ -1080,6 +1104,9 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, cacheMidd
             lifetimeNetSales,
             lifetimePendingSales,
             totalDeposits,
+            totalQrSales,
+            todayOrders,
+            todaySales,
             orders: totalOrdersCount,
             healthScore: healthScoreValue,
             unreadMessagesCount,
@@ -1089,17 +1116,20 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, cacheMidd
                 const effectiveRate = item.Order && item.Order.seller_commission_rate !== undefined 
                     ? parseFloat(item.Order.seller_commission_rate) 
                     : defaultCommissionRate;
-                const grossPrice = parseFloat(item.price);
+                const qty = Number(item.quantity || 1);
+                const grossPrice = parseFloat(item.price) * qty;
                 const netPrice = grossPrice * (1 - effectiveRate / 100);
 
                 return {
                     id: item.id,
                     productName: item.product.name,
+                    sku: item.product.sku || null,
+                    customerName: item.Order?.user?.name || 'Client',
                     image: item.product.image_url,
                     grossPrice: grossPrice,
                     netPrice: netPrice,
                     commissionRate: effectiveRate,
-                    quantity: item.quantity || 1,
+                    quantity: qty,
                     date: item.created_at
                 };
             })
@@ -1287,11 +1317,11 @@ router.post('/me/payouts', authenticateToken, isSeller, checkStoreActive, async 
 
         console.log(`[Payout] New request from Store #${storeId}:`, { amount: parsedAmount, method, phone, accountName });
 
-        const ALLOWED_PAYOUT_METHODS = ['MonCash', 'NatCash', 'moncash', 'natcash', 'bank_transfer', 'Virement Bancaire'];
+        const ALLOWED_PAYOUT_METHODS = new Set(['moncash', 'natcash', 'bank_transfer', 'virement bancaire', 'virement']);
         if (!Number.isFinite(parsedAmount) || parsedAmount < 100) {
             return res.status(400).json({ message: 'Le montant minimum de retrait est de 100 HTG.' });
         }
-        if (method && !ALLOWED_PAYOUT_METHODS.includes(String(method))) {
+        if (method && !ALLOWED_PAYOUT_METHODS.has(String(method).trim().toLowerCase())) {
             return res.status(400).json({ message: 'Méthode de retrait non supportée.' });
         }
         if (!phone) {

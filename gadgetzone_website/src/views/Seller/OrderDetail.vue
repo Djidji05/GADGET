@@ -87,12 +87,17 @@
                     <div class="w-10 h-10 rounded-full bg-gray-50 flex items-center justify-center flex-shrink-0">
                         <i class="fas fa-user text-gray-400"></i>
                     </div>
-                    <div>
+                    <div class="flex-1">
                         <p class="text-xs text-gray-400 uppercase font-bold">Client</p>
                         <p class="font-medium text-gray-900">{{ order.user?.name || 'Client Invité' }}</p>
-                        <a :href="`tel:${clientPhone}`" class="text-blue-600 text-sm flex items-center gap-1 mt-1 font-medium" v-if="clientPhone">
-                            <i class="fas fa-phone-alt text-xs"></i> {{ clientPhone }}
-                        </a>
+                        <div class="flex flex-wrap items-center gap-2 mt-2" v-if="clientPhone">
+                            <a :href="`tel:${clientPhone}`" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-50 text-blue-700 text-xs font-bold hover:bg-blue-100 transition-colors">
+                                <i class="fas fa-phone-alt text-[11px]"></i> {{ clientPhone }}
+                            </a>
+                            <a :href="whatsappClientUrl" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-bold hover:bg-emerald-100 transition-colors">
+                                <i class="fab fa-whatsapp text-sm"></i> WhatsApp Client
+                            </a>
+                        </div>
                     </div>
                 </div>
 
@@ -117,14 +122,68 @@
                             <a 
                                 :href="`https://www.google.com/maps/search/?api=1&query=${order.shipping_coordinates.lat},${order.shipping_coordinates.lng}`" 
                                 target="_blank"
+                                rel="noopener noreferrer"
                                 class="flex items-center justify-center gap-2 w-full py-2.5 bg-green-600 text-white rounded-xl text-xs font-bold shadow-sm hover:bg-green-700 transition-all"
                             >
                                 <i class="fas fa-location-arrow"></i>
                                 Ouvrir dans Google Maps
                             </a>
                         </div>
+
+                        <!-- Actions Livreur & Bon de Livraison -->
+                        <div class="mt-3 flex flex-wrap gap-2 print:hidden">
+                            <button
+                                type="button"
+                                @click="printDeliverySlip"
+                                class="flex-1 py-2 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-800 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
+                            >
+                                <i class="fas fa-print"></i> Bon de livraison
+                            </button>
+                            <button
+                                v-if="['confirmed', 'processing', 'shipped'].includes((order.status || '').toLowerCase())"
+                                type="button"
+                                @click="shareDeliveryLink"
+                                :disabled="sharingDriverLink"
+                                class="flex-1 py-2 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
+                            >
+                                <i class="fab fa-whatsapp"></i>
+                                {{ sharingDriverLink ? 'Création...' : 'Lien Livreur (12h)' }}
+                            </button>
+                        </div>
                     </div>
                 </div>
+
+                <!-- Assignation Livreur & Étape de suivi -->
+                <div v-if="['confirmed', 'processing', 'shipped'].includes((order.status || '').toLowerCase())" class="pt-4 border-t border-gray-100 print:hidden">
+                    <p class="text-xs font-bold text-gray-700 uppercase tracking-wider mb-2.5 flex items-center gap-1.5">
+                        <i class="fas fa-motorcycle text-blue-600"></i> Suivi & Livreur assigné
+                    </p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-2.5">
+                        <input v-model="carrierForm.carrier_name" type="text" placeholder="Nom du livreur (ex: Jean Moto)" class="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-800" />
+                        <input v-model="carrierForm.carrier_phone" type="text" placeholder="Tél. livreur (ex: +509...)" class="bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-800" />
+                    </div>
+                    <div class="flex gap-2">
+                        <input v-model="carrierForm.note" type="text" placeholder="Note de suivi (ex: Colis parti vers Delmas)" class="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-3 py-2 text-xs text-gray-800" />
+                        <button type="button" @click="saveTrackingInfo" :disabled="savingTracking" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold disabled:opacity-50">
+                            {{ savingTracking ? '...' : 'Envoyer' }}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Payment Summary Badge -->
+        <div class="bg-white p-4 rounded-2xl shadow-sm border border-gray-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2">
+                <i class="fas fa-wallet text-blue-600"></i>
+                <span class="font-bold text-gray-700">Paiement :</span>
+                <span class="font-semibold text-gray-900">{{ formattedPaymentMethod }}</span>
+            </div>
+            <div>
+                <span class="text-gray-500">Payé : </span>
+                <span class="font-bold" :class="Number(order.total_paid || 0) >= Number(order.total_amount || 0) - 0.01 ? 'text-emerald-600' : 'text-amber-600'">
+                    {{ formatPrice(Number(order.total_paid || 0)) }} / {{ formatPrice(Number(order.total_amount || orderTotal)) }} HTG
+                </span>
             </div>
         </div>
 
@@ -140,16 +199,19 @@
                         <img alt="" :src="item.product?.image_url" class="w-full h-full object-cover rounded-lg mix-blend-multiply" />
                     </div>
                     <div class="flex-1">
-                        <p class="font-bold text-gray-900 text-sm line-clamp-2">{{ item.product?.name }}</p>
+                        <div class="flex items-start justify-between gap-2">
+                            <p class="font-bold text-gray-900 text-sm line-clamp-2">{{ item.product?.name }}</p>
+                            <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-black text-xs whitespace-nowrap">Qté : x{{ item.quantity || 1 }}</span>
+                        </div>
                         <div class="flex justify-between items-end mt-2">
                             <div class="text-xs text-gray-400">
                                 <span class="line-through">{{ formatPrice(item.price * item.quantity) }}</span>
-                                <span class="ml-2 text-red-500 font-bold">-{{ item.product?.category?.commission_rate || 10 }}%</span>
+                                <span class="ml-2 text-red-500 font-bold">-{{ effectiveCommissionRate }}%</span>
                             </div>
                             <div class="text-right">
                                 <p class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Gain Net</p>
                                 <p class="font-black text-blue-900 text-lg">
-                                    {{ formatPrice((item.price * item.quantity) * (1 - (item.product?.category?.commission_rate || 10) / 100)) }} 
+                                    {{ formatPrice((item.price * item.quantity) * (1 - effectiveCommissionRate / 100)) }} 
                                     <span class="text-xs opacity-60">HTG</span>
                                 </p>
                             </div>
@@ -165,13 +227,13 @@
                     <span class="font-bold text-gray-900">{{ formatPrice(orderTotal) }} HTG</span>
                 </div>
                 <div class="flex justify-between text-sm">
-                    <span class="text-gray-500 font-medium whitespace-nowrap">Commission Totale (Vérifiée)</span>
-                    <span class="font-bold text-red-500">- {{ formatPrice(orderTotal - order.items.reduce((acc: number, i: any) => acc + ((i.price * i.quantity) * (1 - (i.product?.category?.commission_rate || 10) / 100)), 0)) }} HTG</span>
+                    <span class="text-gray-500 font-medium whitespace-nowrap">Commission ({{ effectiveCommissionRate }}%)</span>
+                    <span class="font-bold text-red-500">- {{ formatPrice(Math.max(0, orderTotal - netSellerTotal)) }} HTG</span>
                 </div>
                 <div class="flex justify-between items-center text-xl font-black pt-4 border-t border-gray-100 mt-2">
                     <span class="text-gray-900">Gain Net</span>
                     <div class="text-right">
-                        <span class="text-blue-600 block leading-none">{{ formatPrice(order.items.reduce((acc: number, i: any) => acc + ((i.price * i.quantity) * (1 - (i.product?.category?.commission_rate || 10) / 100)), 0)) }} <span class="text-xs opacity-60">HTG</span></span>
+                        <span class="text-blue-600 block leading-none">{{ formatPrice(netSellerTotal) }} <span class="text-xs opacity-60">HTG</span></span>
                         <span class="text-[10px] text-emerald-500 bg-emerald-50 px-2 py-0.5 rounded-md border border-emerald-100 uppercase tracking-tighter mt-1 inline-block">Vérification Terminée</span>
                     </div>
                 </div>
@@ -273,7 +335,7 @@
         </template>
 
         <template v-else-if="order.status.toLowerCase() === 'shipped'">
-             <router-link to="/seller/my-qr" class="w-full py-3.5 rounded-xl bg-green-600 text-white font-bold text-sm shadow-lg shadow-green-200 active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+             <router-link to="/seller/my-qr?tab=scanner" class="w-full py-3.5 rounded-xl bg-green-600 text-white font-bold text-sm shadow-lg shadow-green-200 active:scale-[0.98] transition-all flex items-center justify-center gap-2">
                 <i class="fas fa-qrcode"></i> Scanner le QR client pour livrer
             </router-link>
         </template>
@@ -350,6 +412,88 @@ const orderTotal = computed(() => {
     if (!order.value || !order.value.items) return 0;
     return order.value.items.reduce((acc: number, item: any) => acc + (item.price * item.quantity), 0);
 });
+
+const effectiveCommissionRate = computed(() => {
+    if (order.value?.seller_commission_rate !== undefined && order.value?.seller_commission_rate !== null) {
+        return Number(order.value.seller_commission_rate);
+    }
+    return Number(order.value?.items?.[0]?.product?.category?.commission_rate ?? 5);
+});
+
+const netSellerTotal = computed(() => {
+    if (order.value?.seller_net_amount !== undefined && order.value?.seller_net_amount !== null && Number(order.value.seller_net_amount) > 0) {
+        return Number(order.value.seller_net_amount);
+    }
+    return Math.round(orderTotal.value * (1 - effectiveCommissionRate.value / 100));
+});
+
+const formattedPaymentMethod = computed(() => {
+    const raw = order.value?.payment_method;
+    if (!raw) return 'Non spécifié';
+    if (typeof raw === 'string' && raw.startsWith('{')) {
+        try {
+            const parsed = JSON.parse(raw);
+            return parsed.type || parsed.method || parsed.name || raw;
+        } catch {
+            return raw;
+        }
+    }
+    return typeof raw === 'object' ? (raw.type || raw.method || 'Paiement') : String(raw);
+});
+
+const whatsappClientUrl = computed(() => {
+    const digits = (clientPhone.value || '').replace(/[^\d]/g, '');
+    const cleanPhone = digits.length === 8 ? `509${digits}` : digits;
+    const msg = `Bonjour ${order.value?.user?.name || ''}, concernant votre commande #${order.value?.order_number || order.value?.id} sur Panyem...`;
+    return `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+});
+
+const carrierForm = ref({
+    carrier_name: '',
+    carrier_phone: '',
+    note: ''
+});
+const savingTracking = ref(false);
+const sharingDriverLink = ref(false);
+
+const saveTrackingInfo = async () => {
+    if (!order.value) return;
+    savingTracking.value = true;
+    try {
+        await api.post(`/tracking/${order.value.id}/update`, {
+            status: order.value.status,
+            description: carrierForm.value.note || `Livreur assigné : ${carrierForm.value.carrier_name || 'Livreur'}`,
+            carrier_name: carrierForm.value.carrier_name,
+            carrier_phone: carrierForm.value.carrier_phone
+        });
+        uiStore.showToast('Suivi livreur mis à jour et client notifié !', 'success');
+        carrierForm.value.note = '';
+        await fetchOrder();
+    } catch (e: any) {
+        uiStore.showToast(e?.response?.data?.message || e?.response?.data?.error || 'Erreur lors de la mise à jour du suivi', 'error');
+    } finally {
+        savingTracking.value = false;
+    }
+};
+
+const shareDeliveryLink = async () => {
+    if (!order.value) return;
+    sharingDriverLink.value = true;
+    try {
+        const res = await api.post('/delivery/session');
+        const scanUrl = `${window.location.origin}/delivery-scan?token=${res.data.token}`;
+        const text = `🚚 Livraison Panyem - Commande #${order.value.order_number || order.value.id}\nClient: ${order.value.user?.name || 'Client'} (${clientPhone.value || 'N/A'})\nAdresse: ${formattedAddress.value}\nLien scanner (12h): ${scanUrl}`;
+        window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+    } catch (e: any) {
+        uiStore.showToast('Impossible de générer le lien livreur', 'error');
+    } finally {
+        sharingDriverLink.value = false;
+    }
+};
+
+const printDeliverySlip = () => {
+    window.print();
+};
 
 const updateStatus = async (newStatus: string) => {
     uiStore.confirm({

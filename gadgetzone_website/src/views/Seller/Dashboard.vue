@@ -517,11 +517,11 @@
                     </div>
                     <div class="min-w-0">
                       <div class="font-semibold text-slate-800 text-sm truncate max-w-[200px]">{{ order.items[0]?.product?.name }}</div>
-                      <div class="text-xs text-slate-400">Client: {{ order.user?.firstName || 'Particulier' }}</div>
+                      <div class="text-xs text-slate-400">Client: {{ order.user?.name || order.user?.firstName || 'Particulier' }}</div>
                     </div>
                   </div>
                 </td>
-                <td class="py-4 text-center font-semibold text-slate-600">01</td>
+                <td class="py-4 text-center font-semibold text-slate-600">{{ String(order.items.reduce((acc: number, i: any) => acc + Number(i.quantity || 1), 0)).padStart(2, '0') }}</td>
                 <td class="py-4 text-xs">
                   <div class="font-semibold text-slate-700">{{ new Date(order.created_at).toLocaleDateString() }}</div>
                   <div class="text-slate-400">{{ new Date(order.created_at).toLocaleTimeString().slice(0,5) }}</div>
@@ -584,10 +584,10 @@
  type="number" 
  required
  step="1"
- min="1"
+ min="100"
  :max="availableBalance"
  class="w-full bg-gray-50 border-2 border-transparent focus:border-blue-500 rounded-2xl p-4 text-xl font-bold focus:outline-none transition-all pr-12"
- placeholder="0"
+ placeholder="Min. 100"
  />
  <span class="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-gray-400">HTG</span>
  </div>
@@ -595,29 +595,39 @@
 
  <div>
  <label class="block text-xs font-bold text-gray-500 uppercase mb-2">Méthode de retrait</label>
- <div class="grid grid-cols-2 gap-3">
+ <div class="grid grid-cols-3 gap-2">
  <button 
  type="button"
  @click="withdrawForm.method = 'MonCash'"
  :class="[
- 'p-4 rounded-2xl border-2 transition-all flex flex-col items-center gap-2',
+ 'p-3 rounded-2xl border-2 transition-all flex flex-col items-center gap-1.5',
  withdrawForm.method === 'MonCash' ? 'border-blue-600 bg-blue-50 text-blue-600' : 'border-gray-100 text-gray-400'
  ]"
  >
- <img alt="" src="https://moncash.digicelgroup.com/images/moncash_logo.png" class="h-6 object-contain" v-if="false" />
- <i class="fas fa-mobile-alt text-xl" v-else></i>
+ <i class="fas fa-mobile-alt text-lg"></i>
  <span class="text-xs font-bold">MonCash</span>
  </button>
  <button 
  type="button"
- @click="withdrawForm.method = 'Natcash'"
+ @click="withdrawForm.method = 'NatCash'"
  :class="[
- 'p-4 rounded-2xl border-2 transition-all flex flex-col items-center gap-2',
- withdrawForm.method === 'Natcash' ? 'border-blue-700 bg-blue-50 text-blue-700' : 'border-gray-100 text-gray-400'
+ 'p-3 rounded-2xl border-2 transition-all flex flex-col items-center gap-1.5',
+ withdrawForm.method === 'NatCash' ? 'border-blue-700 bg-blue-50 text-blue-700' : 'border-gray-100 text-gray-400'
  ]"
  >
- <i class="fas fa-wallet text-xl"></i>
- <span class="text-xs font-bold">Natcash</span>
+ <i class="fas fa-wallet text-lg"></i>
+ <span class="text-xs font-bold">NatCash</span>
+ </button>
+ <button 
+ type="button"
+ @click="withdrawForm.method = 'Virement Bancaire'"
+ :class="[
+ 'p-3 rounded-2xl border-2 transition-all flex flex-col items-center gap-1.5',
+ withdrawForm.method === 'Virement Bancaire' ? 'border-emerald-600 bg-emerald-50 text-emerald-700' : 'border-gray-100 text-gray-400'
+ ]"
+ >
+ <i class="fas fa-university text-lg"></i>
+ <span class="text-[11px] font-bold">Virement</span>
  </button>
  </div>
  </div>

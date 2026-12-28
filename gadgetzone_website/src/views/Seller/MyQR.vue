@@ -25,6 +25,33 @@ const scanError = ref<string | null>(null);
 const html5QrCode = ref<Html5Qrcode | null>(null);
 const scannerId = "qr-reader";
 const fileInput = ref<HTMLInputElement | null>(null);
+const manualOrderId = ref('');
+const manualCode = ref('');
+
+const switchTab = async (tab: 'shop_qr' | 'scanner') => {
+    if (activeTab.value === tab) return;
+    if (tab === 'shop_qr' && scannerActive.value) {
+        await stopScanner();
+    }
+    activeTab.value = tab;
+    if (tab === 'scanner') {
+        setTimeout(() => startScanner(), 350);
+    }
+};
+
+const submitManualDeliveryCode = async () => {
+    const token = manualCode.value.trim().toUpperCase();
+    if (!token) {
+        uiStore.showToast('Veuillez saisir le code de livraison client.', 'warning');
+        return;
+    }
+    const payload = manualOrderId.value.trim()
+        ? JSON.stringify({ orderId: manualOrderId.value.trim(), deliveryToken: token })
+        : token;
+    await onScanSuccess(payload);
+    manualCode.value = '';
+    manualOrderId.value = '';
+};
 
 const fetchStoreData = async () => {
     try {
@@ -258,16 +285,39 @@ onUnmounted(() => {
         <!-- MAIN UI OVERLAY -->
         <div class="relative z-10 flex flex-col min-h-screen">
             <!-- HEADER -->
-            <header class="px-6 py-8 flex items-center justify-between bg-transparent backdrop-blur-md">
+            <header class="px-6 py-6 flex items-center justify-between bg-transparent backdrop-blur-md">
                 <button @click="router.push('/seller/dashboard')" class="w-10 h-10 flex items-center justify-center rounded-2xl active:scale-95 transition-all"
                         :class="activeTab === 'scanner' ? 'text-white' : 'text-gray-900'">
                     <i class="fas fa-chevron-left text-xl"></i>
                 </button>
                 <h1 class="text-lg font-bold tracking-tight" :class="activeTab === 'scanner' ? 'text-white' : 'text-gray-900'">
-                    {{ activeTab === 'scanner' ? 'Scanner le code QR' : 'Mon code QR' }}
+                    {{ activeTab === 'scanner' ? 'Scanner Livraison' : 'Mon code QR' }}
                 </h1>
                 <div class="w-10"></div>
             </header>
+
+            <!-- TAB SWITCHER -->
+            <div class="px-6 mb-4 flex justify-center">
+                <div class="inline-flex p-1 rounded-2xl border backdrop-blur-md"
+                     :class="activeTab === 'scanner' ? 'bg-white/10 border-white/20' : 'bg-white border-gray-200 shadow-sm'">
+                    <button
+                        type="button"
+                        @click="switchTab('shop_qr')"
+                        class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
+                        :class="activeTab === 'shop_qr' ? 'bg-blue-600 text-white shadow' : (activeTab === 'scanner' ? 'text-white/80 hover:text-white' : 'text-gray-600')"
+                    >
+                        <i class="fas fa-store mr-1.5"></i> Mon QR Boutique
+                    </button>
+                    <button
+                        type="button"
+                        @click="switchTab('scanner')"
+                        class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
+                        :class="activeTab === 'scanner' ? 'bg-green-600 text-white shadow' : 'text-gray-600 hover:text-gray-900'"
+                    >
+                        <i class="fas fa-qrcode mr-1.5"></i> Scanner Livraison
+                    </button>
+                </div>
+            </div>
 
             <!-- SCANNER TAB CONTENT -->
             <div v-if="activeTab === 'scanner'" class="flex-1 flex flex-col items-center px-8 pt-6 animate-in fade-in duration-700">
@@ -292,13 +342,36 @@ onUnmounted(() => {
                     <div class="absolute left-4 right-4 h-0.5 bg-blue-500/80 shadow-[0_0_15px_rgba(37,99,235,1)] blur-[0.5px] animate-scan-line"></div>
                 </div>
 
-                <button @click="fileInput?.click()" class="mt-12 flex items-center gap-2 group active:scale-95 transition-all">
+                <button @click="fileInput?.click()" class="mt-8 flex items-center gap-2 group active:scale-95 transition-all">
                     <div class="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center border border-white/10 group-hover:bg-white/30 transition-colors">
                         <i class="fas fa-image text-white text-xs"></i>
                     </div>
                     <span class="text-[11px] font-black text-white uppercase tracking-widest">Téléverser un QR</span>
                     <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="handleFileUpload" />
                 </button>
+
+                <!-- Fallback Saisie Manuelle Code Livraison -->
+                <form @submit.prevent="submitManualDeliveryCode" class="mt-6 w-full max-w-[320px] bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 space-y-2.5">
+                    <p class="text-[11px] font-bold text-white/90 text-center">Caméra indisponible ? Saisissez le code client :</p>
+                    <div class="flex gap-2">
+                        <input
+                            v-model="manualOrderId"
+                            type="text"
+                            placeholder="N° Cmd (opt.)"
+                            class="w-28 bg-white/90 text-gray-900 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none"
+                        />
+                        <input
+                            v-model="manualCode"
+                            type="text"
+                            placeholder="Code livraison"
+                            class="flex-1 bg-white/90 text-gray-900 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase focus:outline-none"
+                            required
+                        />
+                    </div>
+                    <button type="submit" class="w-full py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold transition-colors">
+                        <i class="fas fa-check mr-1.5"></i> Valider la livraison
+                    </button>
+                </form>
             </div>
 
             <!-- SHOP QR TAB CONTENT (Reference Image Style) -->
