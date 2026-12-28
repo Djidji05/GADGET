@@ -305,7 +305,7 @@
     </div>
 
     <!-- Fixed Bottom Actions -->
-    <div v-if="order" class="fixed md:absolute bottom-[65px] md:bottom-0 left-0 right-0 bg-white p-4 border-t border-gray-100 shadow-[0_-5px_20px_rgba(0,0,0,0.05)] z-50 flex gap-3">
+    <div v-if="order" class="fixed md:absolute bottom-0 left-0 right-0 bg-white p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] border-t border-gray-100 shadow-[0_-5px_20px_rgba(0,0,0,0.05)] z-50 flex gap-3 print:hidden">
         
         <template v-if="order.status && (order.status.toLowerCase() === 'pending' || order.status.toLowerCase() === 'payment_pending')">
             <div class="flex-1 py-3 px-3 rounded-xl bg-amber-50 text-amber-700 font-semibold text-xs flex items-center justify-center border border-amber-100">

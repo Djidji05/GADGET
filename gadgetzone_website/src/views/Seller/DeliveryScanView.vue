@@ -1,88 +1,128 @@
 <template>
-  <div class="min-h-screen bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8 flex flex-col justify-center">
-    <div class="sm:mx-auto sm:w-full sm:max-w-md">
-      <!-- Logo or Premium Icon -->
-      <div class="flex justify-center">
-        <div class="w-16 h-16 bg-indigo-100 dark:bg-indigo-900/30 rounded-2xl flex items-center justify-center text-indigo-600 dark:text-indigo-400 shadow-md">
-          <i class="fas fa-shipping-fast text-2xl"></i>
-        </div>
-      </div>
-      <h2 class="mt-6 text-center text-3xl font-extrabold text-gray-900 dark:text-white">
-        Scanner de Livraison
-      </h2>
-      <p v-if="storeName" class="mt-2 text-center text-sm text-gray-600 dark:text-gray-400">
-        Boutique : <span class="font-semibold text-indigo-600 dark:text-indigo-400">{{ storeName }}</span>
-      </p>
-      <p v-if="expirationText" class="mt-1 text-center text-xs text-gray-400">
-        Expire le : {{ expirationText }}
-      </p>
+  <div class="min-h-screen bg-slate-950 text-white py-8 px-4 flex flex-col items-center justify-center relative overflow-y-auto">
+    <!-- Ambient background glow -->
+    <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+      <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[420px] h-[420px] rounded-full bg-emerald-500/10 blur-3xl"></div>
+      <div class="absolute bottom-0 right-0 w-[300px] h-[300px] rounded-full bg-blue-600/10 blur-3xl"></div>
     </div>
 
-    <div class="mt-8 sm:mx-auto sm:w-full sm:max-w-md">
-      <div class="bg-white dark:bg-gray-800 py-8 px-4 shadow-xl rounded-3xl sm:px-10 border border-gray-100 dark:border-gray-700">
-        
-        <!-- Error State (Invalid/Expired Session URL) -->
-        <div v-if="sessionError" class="text-center py-6 space-y-4">
-          <div class="w-12 h-12 bg-red-50 text-red-500 rounded-full flex items-center justify-center mx-auto">
-            <i class="fas fa-exclamation-circle text-xl"></i>
-          </div>
-          <h3 class="text-lg font-bold text-gray-900 dark:text-white">Lien de livraison invalide ou expiré</h3>
-          <p class="text-sm text-gray-500 dark:text-gray-400">
-            Ce lien de scanner n'est plus valide ou a expiré (validité de 12 heures). Veuillez demander au vendeur de générer et partager un nouveau lien.
-          </p>
+    <div class="relative z-10 w-full max-w-md space-y-5">
+      <!-- Header -->
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 bg-emerald-500/15 border border-emerald-500/30 rounded-2xl flex items-center justify-center text-emerald-400 mx-auto shadow-lg">
+          <i class="fas fa-truck-fast text-xl"></i>
         </div>
+        <h1 class="text-2xl font-black tracking-tight text-white">Scanner de Livraison</h1>
+        <div v-if="storeName" class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-xs font-bold text-slate-200">
+          <i class="fas fa-store text-emerald-400 text-[11px]"></i>
+          <span>{{ storeName }}</span>
+        </div>
+        <p v-if="expirationText" class="text-[11px] text-slate-400">
+          <i class="fas fa-clock mr-1"></i> Valide jusqu'au {{ expirationText }}
+        </p>
+      </div>
 
-        <!-- Active Scanner State -->
-        <div v-else class="space-y-6">
-          
-          <!-- Scanner Container -->
-          <div class="space-y-4">
+      <!-- Error State (Invalid/Expired Session URL) -->
+      <div v-if="sessionError" class="bg-slate-900/90 border border-red-500/30 rounded-3xl p-7 text-center space-y-3 shadow-2xl">
+        <div class="w-14 h-14 bg-red-500/15 border border-red-500/30 text-red-400 rounded-2xl flex items-center justify-center mx-auto">
+          <i class="fas fa-exclamation-triangle text-xl"></i>
+        </div>
+        <h3 class="text-lg font-extrabold text-white">Lien de livraison invalide ou expiré</h3>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Ce lien de scanner n'est plus valide ou a expiré (validité de 12 heures). Demandez au vendeur de générer un nouveau lien depuis sa commande.
+        </p>
+      </div>
+
+      <!-- Active Scanner State -->
+      <template v-else>
+        <!-- Camera Card -->
+        <div class="bg-slate-900/90 border border-white/10 rounded-3xl p-4 shadow-2xl space-y-3">
+          <div class="flex items-center justify-between px-1">
+            <span class="inline-flex items-center gap-2 text-xs font-bold text-slate-200">
+              <span class="w-2 h-2 rounded-full" :class="showScanner ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'"></span>
+              {{ showScanner ? 'Caméra active' : 'Prêt à scanner' }}
+            </span>
             <button
+              type="button"
               @click="toggleScanner"
-              class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-lg shadow-indigo-100 transition-all flex items-center justify-center gap-2"
+              class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5"
+              :class="showScanner
+                ? 'bg-white/10 hover:bg-white/15 text-slate-200 border border-white/15'
+                : 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-md shadow-emerald-950/50'"
             >
               <i class="fas" :class="showScanner ? 'fa-video-slash' : 'fa-camera'"></i>
-              {{ showScanner ? 'Fermer la caméra' : 'Démarrer le scanner caméra' }}
+              <span>{{ showScanner ? 'Arrêter' : 'Démarrer caméra' }}</span>
             </button>
-
-            <div v-show="showScanner" class="border-2 border-dashed border-gray-200 dark:border-gray-700 rounded-2xl overflow-hidden p-2 bg-gray-50 dark:bg-gray-900/50">
-              <div id="runner-qr-reader" style="width: 100%"></div>
-            </div>
           </div>
 
-          <!-- Manual Code Input -->
-          <div class="border-t border-gray-100 dark:border-gray-700 pt-6">
-            <label class="block text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-2" for="token-input">
-              Ou saisir le jeton manuellement
-            </label>
-            <div class="flex gap-2">
-              <input
-                id="token-input"
-                v-model="manualToken"
-                type="text"
-                placeholder="Ex: JETON12345"
-                class="flex-1 bg-gray-50 border-none rounded-xl py-3 px-4 text-sm font-medium text-gray-900 focus:ring-2 focus:ring-indigo-500/20 transition-all placeholder-gray-300"
-              />
+          <!-- Contained Viewfinder -->
+          <div class="relative w-full aspect-square max-h-[280px] mx-auto rounded-2xl overflow-hidden bg-black border border-white/10">
+            <div v-show="showScanner" id="runner-qr-reader" class="w-full h-full"></div>
+
+            <div v-if="showScanner" class="absolute inset-0 pointer-events-none flex items-center justify-center p-6">
+              <div class="relative w-full h-full max-w-[210px] max-h-[210px]">
+                <div class="absolute top-0 left-0 w-9 h-9 border-t-4 border-l-4 border-emerald-400 rounded-tl-2xl"></div>
+                <div class="absolute top-0 right-0 w-9 h-9 border-t-4 border-r-4 border-emerald-400 rounded-tr-2xl"></div>
+                <div class="absolute bottom-0 left-0 w-9 h-9 border-b-4 border-l-4 border-emerald-400 rounded-bl-2xl"></div>
+                <div class="absolute bottom-0 right-0 w-9 h-9 border-b-4 border-r-4 border-emerald-400 rounded-br-2xl"></div>
+                <div class="absolute left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_12px_rgba(52,211,153,0.9)] animate-runner-scan"></div>
+              </div>
+            </div>
+
+            <div v-else class="absolute inset-0 bg-slate-950/90 flex flex-col items-center justify-center p-6 text-center">
+              <div class="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-3">
+                <i class="fas fa-qrcode text-emerald-400 text-2xl"></i>
+              </div>
+              <p class="text-xs text-slate-300 font-medium mb-3">Scannez le QR code du client à la remise du colis</p>
               <button
-                @click="submitToken"
-                :disabled="!manualToken.trim() || isValidating"
-                class="px-5 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl text-sm font-bold shadow-md transition-all flex items-center gap-2"
+                type="button"
+                @click="toggleScanner"
+                class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-lg shadow-emerald-950/60"
               >
-                <i v-if="isValidating" class="fas fa-circle-notch animate-spin"></i>
-                Valider
+                <i class="fas fa-camera mr-1.5"></i> Ouvrir la caméra
               </button>
             </div>
           </div>
-
-          <!-- Status Message / Success Toast -->
-          <div v-if="statusMessage" class="p-4 rounded-xl text-sm font-medium text-center" :class="statusClass">
-            <i class="fas mr-2" :class="statusIcon"></i>
-            {{ statusMessage }}
-          </div>
-
         </div>
 
-      </div>
+        <!-- Manual Code Card -->
+        <div class="bg-slate-900/90 border border-white/10 rounded-3xl p-5 shadow-xl space-y-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center">
+              <i class="fas fa-keyboard text-xs"></i>
+            </div>
+            <div>
+              <label class="block text-xs font-bold text-white" for="token-input">Ou saisir le code manuellement</label>
+              <p class="text-[11px] text-slate-400">Code affiché sur la commande du client</p>
+            </div>
+          </div>
+
+          <div class="flex gap-2">
+            <input
+              id="token-input"
+              v-model="manualToken"
+              type="text"
+              placeholder="Ex: A1B2C3D4E5"
+              class="flex-1 bg-slate-950/80 border border-white/15 rounded-xl py-3 px-4 text-xs font-mono font-bold uppercase tracking-wider text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 transition-colors"
+            />
+            <button
+              type="button"
+              @click="submitToken"
+              :disabled="!manualToken.trim() || isValidating"
+              class="px-5 py-3 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl text-xs font-extrabold uppercase tracking-wider shadow-md transition-all flex items-center gap-2"
+            >
+              <i v-if="isValidating" class="fas fa-circle-notch animate-spin"></i>
+              <span>Valider</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Status Message -->
+        <div v-if="statusMessage" class="p-4 rounded-2xl text-xs font-bold text-center flex items-center justify-center gap-2" :class="statusClass">
+          <i class="fas text-sm" :class="statusIcon"></i>
+          <span>{{ statusMessage }}</span>
+        </div>
+      </template>
     </div>
   </div>
 </template>
@@ -108,8 +148,8 @@ const statusMessage = ref('');
 const statusType = ref<'success' | 'error' | ''>('');
 
 const statusClass = computed(() => {
-  if (statusType.value === 'success') return 'bg-green-50 text-green-700 border border-green-100';
-  if (statusType.value === 'error') return 'bg-red-50 text-red-700 border border-red-100';
+  if (statusType.value === 'success') return 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+  if (statusType.value === 'error') return 'bg-red-500/15 text-red-300 border border-red-500/30';
   return '';
 });
 
@@ -137,7 +177,7 @@ const decodeToken = (token: string) => {
 };
 
 onMounted(() => {
-  const token = route.query.session as string;
+  const token = (route.query.session || route.query.token) as string;
   if (!token) {
     sessionError.value = true;
     return;
@@ -244,3 +284,22 @@ onBeforeUnmount(() => {
   stopScanner();
 });
 </script>
+
+<style scoped>
+#runner-qr-reader :deep(video) {
+  object-fit: cover !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+@keyframes runner-scan {
+  0% { top: 8%; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { top: 92%; opacity: 0; }
+}
+
+.animate-runner-scan {
+  animation: runner-scan 2.4s ease-in-out infinite;
+}
+</style>

@@ -274,169 +274,284 @@ onUnmounted(() => {
 </script>
 
 <template>
-<div class="min-h-screen font-sans relative overflow-hidden transition-colors duration-500" :class="activeTab === 'scanner' ? 'bg-black' : 'bg-[#FFF8F0]'">
-        
-        <!-- FULL SCREEN CAMERA BACKGROUND -->
-        <div v-show="activeTab === 'scanner'" class="fixed inset-0 z-0">
-            <div id="qr-reader" class="w-full h-full"></div>
-            <div class="absolute inset-0 bg-black/40 backdrop-blur-[2px]"></div>
-        </div>
-
-        <!-- MAIN UI OVERLAY -->
-        <div class="relative z-10 flex flex-col min-h-screen">
-            <!-- HEADER -->
-            <header class="px-6 py-6 flex items-center justify-between bg-transparent backdrop-blur-md">
-                <button @click="router.push('/seller/dashboard')" class="w-10 h-10 flex items-center justify-center rounded-2xl active:scale-95 transition-all"
-                        :class="activeTab === 'scanner' ? 'text-white' : 'text-gray-900'">
-                    <i class="fas fa-chevron-left text-xl"></i>
-                </button>
-                <h1 class="text-lg font-bold tracking-tight" :class="activeTab === 'scanner' ? 'text-white' : 'text-gray-900'">
-                    {{ activeTab === 'scanner' ? 'Scanner Livraison' : 'Mon code QR' }}
-                </h1>
-                <div class="w-10"></div>
-            </header>
-
-            <!-- TAB SWITCHER -->
-            <div class="px-6 mb-4 flex justify-center">
-                <div class="inline-flex p-1 rounded-2xl border backdrop-blur-md"
-                     :class="activeTab === 'scanner' ? 'bg-white/10 border-white/20' : 'bg-white border-gray-200 shadow-sm'">
-                    <button
-                        type="button"
-                        @click="switchTab('shop_qr')"
-                        class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
-                        :class="activeTab === 'shop_qr' ? 'bg-blue-600 text-white shadow' : (activeTab === 'scanner' ? 'text-white/80 hover:text-white' : 'text-gray-600')"
-                    >
-                        <i class="fas fa-store mr-1.5"></i> Mon QR Boutique
-                    </button>
-                    <button
-                        type="button"
-                        @click="switchTab('scanner')"
-                        class="px-4 py-2 rounded-xl text-xs font-bold transition-all"
-                        :class="activeTab === 'scanner' ? 'bg-green-600 text-white shadow' : 'text-gray-600 hover:text-gray-900'"
-                    >
-                        <i class="fas fa-qrcode mr-1.5"></i> Scanner Livraison
-                    </button>
-                </div>
-            </div>
-
-            <!-- SCANNER TAB CONTENT -->
-            <div v-if="activeTab === 'scanner'" class="flex-1 flex flex-col items-center px-8 pt-6 animate-in fade-in duration-700">
-                <div class="text-center mb-8 relative">
-                    <h2 class="text-3xl font-black tracking-tighter mb-2 text-white drop-shadow-lg">Panyem</h2>
-                    <p class="text-[12px] font-medium text-white/80 leading-relaxed max-w-[250px] mx-auto drop-shadow-md">
-                        Placer le code QR du client dans le cadre ou téléverser une image.
-                    </p>
-                </div>
-
-                <div class="relative w-full aspect-square max-w-[260px]">
-                    <div class="absolute inset-0 rounded-[40px] border-2 border-white/40 shadow-[0_0_0_1000px_rgba(0,0,0,0.4)]"></div>
-                    <div class="absolute inset-0 pointer-events-none">
-                         <div class="absolute top-0 left-0 w-10 h-10 border-t-4 border-l-4 border-white rounded-tl-[25px]"></div>
-                         <div class="absolute top-0 right-0 w-10 h-10 border-t-4 border-r-4 border-white rounded-tr-[25px]"></div>
-                         <div class="absolute bottom-0 left-0 w-10 h-10 border-b-4 border-l-4 border-white rounded-bl-[25px]"></div>
-                         <div class="absolute bottom-0 right-0 w-10 h-10 border-b-4 border-r-4 border-white rounded-br-[25px]"></div>
-                         <button class="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center pointer-events-auto active:scale-90 transition-all border border-white/20">
-                             <i class="fas fa-bolt-lightning text-white text-base"></i>
-                         </button>
-                    </div>
-                    <div class="absolute left-4 right-4 h-0.5 bg-blue-500/80 shadow-[0_0_15px_rgba(37,99,235,1)] blur-[0.5px] animate-scan-line"></div>
-                </div>
-
-                <button @click="fileInput?.click()" class="mt-8 flex items-center gap-2 group active:scale-95 transition-all">
-                    <div class="w-8 h-8 rounded-lg bg-white/20 flex items-center justify-center border border-white/10 group-hover:bg-white/30 transition-colors">
-                        <i class="fas fa-image text-white text-xs"></i>
-                    </div>
-                    <span class="text-[11px] font-black text-white uppercase tracking-widest">Téléverser un QR</span>
-                    <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="handleFileUpload" />
-                </button>
-
-                <!-- Fallback Saisie Manuelle Code Livraison -->
-                <form @submit.prevent="submitManualDeliveryCode" class="mt-6 w-full max-w-[320px] bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-4 space-y-2.5">
-                    <p class="text-[11px] font-bold text-white/90 text-center">Caméra indisponible ? Saisissez le code client :</p>
-                    <div class="flex gap-2">
-                        <input
-                            v-model="manualOrderId"
-                            type="text"
-                            placeholder="N° Cmd (opt.)"
-                            class="w-28 bg-white/90 text-gray-900 rounded-xl px-3 py-2 text-xs font-bold focus:outline-none"
-                        />
-                        <input
-                            v-model="manualCode"
-                            type="text"
-                            placeholder="Code livraison"
-                            class="flex-1 bg-white/90 text-gray-900 rounded-xl px-3 py-2 text-xs font-mono font-bold uppercase focus:outline-none"
-                            required
-                        />
-                    </div>
-                    <button type="submit" class="w-full py-2.5 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-bold transition-colors">
-                        <i class="fas fa-check mr-1.5"></i> Valider la livraison
-                    </button>
-                </form>
-            </div>
-
-            <!-- SHOP QR TAB CONTENT (Reference Image Style) -->
-            <div v-else class="flex-1 flex flex-col items-center px-6 pt-4 animate-in fade-in duration-700">
-                <div v-if="store" class="w-full max-w-[340px] bg-white dark:bg-gray-900 rounded-[32px] overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.05)] relative">
-                    <!-- NORMAL STATE (static QR only) -->
-                    <div class="p-8 pb-4 flex flex-col items-center">
-                        <!-- DISPLAY QR CODE -->
-                        <div class="flex flex-col items-center w-full">
-                            <div class="p-4 bg-white rounded-2xl border border-gray-100 shadow-sm mb-6 relative">
-                                <img :src="qrImageUrl" alt="QR Code" class="w-[220px] h-[220px] object-contain" />
-                            </div>
-                            
-                            <h3 class="text-xl font-black text-gray-900 dark:text-white tracking-tight uppercase">{{ store.name }}</h3>
-                            <p class="text-gray-500 dark:text-gray-400 font-bold text-sm mt-1 mb-4">
-                                {{ store.phone || 'Panyem Vendor' }}
-                            </p>
-                        </div>
-                    </div>
-
-                    <!-- TICKET DIVIDER -->
-                    <div class="relative py-2 flex items-center">
-                        <div class="absolute left-0 -translate-x-1/2 w-8 h-8 rounded-full bg-[#FFF8F0] dark:bg-gray-950"></div>
-                        <div class="flex-1 border-t-2 border-dashed border-gray-100 dark:border-gray-800"></div>
-                        <div class="absolute right-0 translate-x-1/2 w-8 h-8 rounded-full bg-[#FFF8F0] dark:bg-gray-950"></div>
-                    </div>
-
-                    <!-- ACTION SECTION -->
-                    <div class="px-8 py-6 flex items-center justify-around">
-                        <button @click="shareToWhatsApp" class="flex items-center gap-2 group active:scale-95 transition-all">
-                            <i class="fas fa-share-nodes text-blue-600 text-lg"></i>
-                            <span class="text-[11px] font-black text-gray-700 dark:text-gray-300">Partager le QR</span>
-                        </button>
-                        <div class="w-[1px] h-6 bg-gray-100 dark:bg-gray-800"></div>
-                        <button @click="downloadQR" class="flex items-center gap-2 group active:scale-95 transition-all">
-                            <i class="fas fa-file-arrow-down text-blue-600 text-lg"></i>
-                            <span class="text-[11px] font-black text-gray-700 dark:text-gray-300">Télécharger</span>
-                        </button>
-                    </div>
-                </div>
-
-                <div v-if="loading" class="w-full max-w-[340px] bg-white animate-pulse rounded-[32px] h-[500px]"></div>
-            </div>
-
-            <!-- Overlays & Feedback -->
-            <div v-if="scanning" class="fixed inset-0 bg-black/80 backdrop-blur-2xl z-[100] flex flex-col items-center justify-center p-8 text-center animate-in fade-in">
-                <div class="w-12 h-12 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-6"></div>
-                <h4 class="text-white font-black text-xl tracking-tight">Vérification...</h4>
-            </div>
-
-            <div v-if="scanResult" class="fixed inset-0 bg-white z-[110] flex flex-col items-center justify-center p-10 text-center animate-in zoom-in">
-                <div class="w-20 h-20 rounded-[28px] flex items-center justify-center mb-6 shadow-2xl"
-                     :class="scanResult.success ? 'bg-green-500 text-white shadow-green-200' : 'bg-red-500 text-white shadow-red-200'">
-                    <i class="fas text-3xl" :class="scanResult.success ? 'fa-check' : 'fa-times'"></i>
-                </div>
-                <h4 class="text-gray-900 font-black text-2xl tracking-tight mb-2">{{ scanResult.success ? 'Succès !' : 'Oups...' }}</h4>
-                <p class="text-gray-500 font-bold text-sm leading-relaxed mb-10">{{ scanResult.message }}</p>
-                <button @click="scanResult = null; startScanner()" class="w-full py-4 rounded-xl bg-blue-600 text-white font-black text-xs uppercase tracking-widest shadow-xl shadow-blue-100 active:scale-95 transition-all">
-                    Recommencer
-                </button>
-            </div>
-        </div>
-
-
+  <div
+    class="min-h-screen font-sans relative overflow-y-auto transition-colors duration-300 pb-10"
+    :class="activeTab === 'scanner' ? 'bg-slate-950 text-white' : 'bg-gradient-to-b from-slate-50 to-blue-50/40 text-gray-900'"
+  >
+    <!-- Subtle ambient glow in scanner mode -->
+    <div v-if="activeTab === 'scanner'" class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+      <div class="absolute -top-24 left-1/2 -translate-x-1/2 w-[420px] h-[420px] rounded-full bg-emerald-500/10 blur-3xl"></div>
+      <div class="absolute bottom-0 right-0 w-[300px] h-[300px] rounded-full bg-blue-600/10 blur-3xl"></div>
     </div>
+
+    <div class="relative z-10 max-w-md mx-auto flex flex-col min-h-screen px-4">
+      <!-- HEADER -->
+      <header class="pt-5 pb-4 flex items-center justify-between">
+        <button
+          type="button"
+          @click="router.push('/seller/dashboard')"
+          class="w-10 h-10 flex items-center justify-center rounded-2xl border active:scale-95 transition-all"
+          :class="activeTab === 'scanner'
+            ? 'bg-white/10 border-white/15 text-white hover:bg-white/15'
+            : 'bg-white border-gray-200 text-gray-800 shadow-sm hover:bg-gray-50'"
+          aria-label="Retour"
+        >
+          <i class="fas fa-arrow-left text-sm"></i>
+        </button>
+
+        <div class="text-center">
+          <h1 class="text-base font-extrabold tracking-tight" :class="activeTab === 'scanner' ? 'text-white' : 'text-gray-900'">
+            {{ activeTab === 'scanner' ? 'Scanner de Livraison' : 'Mon QR Boutique' }}
+          </h1>
+          <p v-if="store?.name" class="text-[11px] font-medium" :class="activeTab === 'scanner' ? 'text-slate-400' : 'text-gray-500'">
+            {{ store.name }}
+          </p>
+        </div>
+
+        <div class="w-10"></div>
+      </header>
+
+      <!-- TAB SWITCHER -->
+      <div class="mb-5 flex justify-center">
+        <div
+          class="w-full grid grid-cols-2 p-1 rounded-2xl border"
+          :class="activeTab === 'scanner' ? 'bg-slate-900/90 border-white/10' : 'bg-white border-gray-200 shadow-sm'"
+        >
+          <button
+            type="button"
+            @click="switchTab('shop_qr')"
+            class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+            :class="activeTab === 'shop_qr'
+              ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+              : (activeTab === 'scanner' ? 'text-slate-400 hover:text-white' : 'text-gray-600 hover:text-gray-900')"
+          >
+            <i class="fas fa-store text-xs"></i>
+            <span>QR Boutique</span>
+          </button>
+          <button
+            type="button"
+            @click="switchTab('scanner')"
+            class="py-2.5 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5"
+            :class="activeTab === 'scanner'
+              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25'
+              : 'text-gray-600 hover:text-gray-900'"
+          >
+            <i class="fas fa-qrcode text-xs"></i>
+            <span>Scanner Livraison</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- SCANNER TAB CONTENT -->
+      <div v-if="activeTab === 'scanner'" class="flex-1 flex flex-col gap-5 animate-in fade-in">
+        <!-- Camera Viewport Card -->
+        <div class="bg-slate-900/90 border border-white/10 rounded-3xl p-4 shadow-2xl">
+          <div class="flex items-center justify-between mb-3 px-1">
+            <span class="inline-flex items-center gap-2 text-xs font-bold text-slate-200">
+              <span class="w-2 h-2 rounded-full" :class="scannerActive ? 'bg-emerald-400 animate-pulse' : 'bg-slate-500'"></span>
+              {{ scannerActive ? 'Caméra active' : 'Caméra en pause' }}
+            </span>
+            <button
+              type="button"
+              @click="scannerActive ? stopScanner() : startScanner()"
+              class="text-[11px] font-bold px-3 py-1 rounded-lg border transition-colors"
+              :class="scannerActive
+                ? 'bg-white/5 border-white/15 text-slate-300 hover:bg-white/10'
+                : 'bg-emerald-600 border-emerald-500 text-white hover:bg-emerald-700'"
+            >
+              <i class="fas mr-1" :class="scannerActive ? 'fa-pause' : 'fa-play'"></i>
+              {{ scannerActive ? 'Pause' : 'Démarrer' }}
+            </button>
+          </div>
+
+          <!-- Contained Camera Frame -->
+          <div class="relative w-full aspect-square max-h-[300px] mx-auto rounded-2xl overflow-hidden bg-black border border-white/10">
+            <div id="qr-reader" class="w-full h-full"></div>
+
+            <!-- Viewfinder Overlay -->
+            <div class="absolute inset-0 pointer-events-none flex items-center justify-center p-6">
+              <div class="relative w-full h-full max-w-[220px] max-h-[220px]">
+                <div class="absolute top-0 left-0 w-9 h-9 border-t-4 border-l-4 border-emerald-400 rounded-tl-2xl"></div>
+                <div class="absolute top-0 right-0 w-9 h-9 border-t-4 border-r-4 border-emerald-400 rounded-tr-2xl"></div>
+                <div class="absolute bottom-0 left-0 w-9 h-9 border-b-4 border-l-4 border-emerald-400 rounded-bl-2xl"></div>
+                <div class="absolute bottom-0 right-0 w-9 h-9 border-b-4 border-r-4 border-emerald-400 rounded-br-2xl"></div>
+                <div
+                  v-if="scannerActive"
+                  class="absolute left-3 right-3 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_12px_rgba(52,211,153,0.9)] animate-scan-line"
+                ></div>
+              </div>
+            </div>
+
+            <!-- Placeholder when camera stopped -->
+            <div v-if="!scannerActive" class="absolute inset-0 bg-slate-950/85 flex flex-col items-center justify-center p-6 text-center">
+              <div class="w-14 h-14 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-center mb-3">
+                <i class="fas fa-camera text-slate-400 text-xl"></i>
+              </div>
+              <p class="text-xs font-semibold text-slate-300 mb-3">Scannez le QR code affiché par le client</p>
+              <button
+                type="button"
+                @click="startScanner"
+                class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors shadow-lg shadow-emerald-900/40"
+              >
+                <i class="fas fa-video mr-1.5"></i> Activer la caméra
+              </button>
+            </div>
+          </div>
+
+          <!-- Camera Error Alert -->
+          <div v-if="scanError" class="mt-3 p-3 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-200 text-xs font-medium flex items-center gap-2">
+            <i class="fas fa-exclamation-triangle text-amber-400"></i>
+            <span>{{ scanError }}</span>
+          </div>
+
+          <!-- Upload Image Action -->
+          <div class="mt-3 flex items-center justify-between gap-2">
+            <p class="text-[11px] text-slate-400">Placez le QR client dans le cadre vert.</p>
+            <button
+              type="button"
+              @click="fileInput?.click()"
+              class="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-bold text-white transition-colors"
+            >
+              <i class="fas fa-image text-emerald-400"></i>
+              <span>Importer QR</span>
+            </button>
+            <input type="file" ref="fileInput" class="hidden" accept="image/*" @change="handleFileUpload" />
+          </div>
+        </div>
+
+        <!-- Manual Code Fallback Card -->
+        <form
+          @submit.prevent="submitManualDeliveryCode"
+          class="bg-slate-900/90 border border-white/10 rounded-3xl p-5 shadow-xl space-y-3"
+        >
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-xl bg-blue-500/15 border border-blue-500/30 text-blue-400 flex items-center justify-center">
+              <i class="fas fa-keyboard text-xs"></i>
+            </div>
+            <div>
+              <h3 class="text-xs font-bold text-white">Saisie manuelle du code</h3>
+              <p class="text-[11px] text-slate-400">Si la caméra est indisponible ou floue</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <input
+              v-model="manualOrderId"
+              type="text"
+              placeholder="N° Cmd (opt.)"
+              class="col-span-1 bg-slate-950/80 border border-white/15 text-white placeholder-slate-500 rounded-xl px-3 py-2.5 text-xs font-semibold focus:outline-none focus:border-emerald-500 transition-colors"
+            />
+            <input
+              v-model="manualCode"
+              type="text"
+              placeholder="Code client (ex: A1B2C3D4)"
+              class="col-span-2 bg-slate-950/80 border border-white/15 text-white placeholder-slate-500 rounded-xl px-3 py-2.5 text-xs font-mono font-bold uppercase tracking-wider focus:outline-none focus:border-emerald-500 transition-colors"
+              required
+            />
+          </div>
+
+          <button
+            type="submit"
+            :disabled="!manualCode.trim() || scanning"
+            class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold uppercase tracking-wider transition-all active:scale-[0.98] shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-2"
+          >
+            <i class="fas fa-check-circle"></i>
+            <span>Confirmer la livraison</span>
+          </button>
+        </form>
+      </div>
+
+      <!-- SHOP QR TAB CONTENT -->
+      <div v-else class="flex-1 flex flex-col items-center pt-2 animate-in fade-in">
+        <div v-if="store" class="w-full bg-white rounded-3xl overflow-hidden shadow-xl shadow-slate-200/60 border border-gray-100">
+          <div class="p-7 pb-4 flex flex-col items-center">
+            <div class="p-4 bg-white rounded-2xl border-2 border-blue-50 shadow-inner mb-5">
+              <img :src="qrImageUrl" alt="QR Code Boutique" class="w-[210px] h-[210px] object-contain" />
+            </div>
+            <h3 class="text-lg font-black text-gray-900 tracking-tight uppercase text-center">{{ store.name }}</h3>
+            <p class="text-gray-500 font-semibold text-xs mt-1 mb-2">{{ store.phone || 'Boutique Panyem' }}</p>
+            <button
+              type="button"
+              @click="copyToClipboard"
+              class="mt-1 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold hover:bg-blue-100 transition-colors"
+            >
+              <i class="fas fa-copy text-[10px]"></i> Copier le lien boutique
+            </button>
+          </div>
+
+          <!-- Ticket Divider -->
+          <div class="relative py-2 flex items-center">
+            <div class="absolute left-0 -translate-x-1/2 w-7 h-7 rounded-full bg-slate-50 border-r border-gray-100"></div>
+            <div class="flex-1 border-t-2 border-dashed border-gray-100"></div>
+            <div class="absolute right-0 translate-x-1/2 w-7 h-7 rounded-full bg-slate-50 border-l border-gray-100"></div>
+          </div>
+
+          <!-- Actions -->
+          <div class="px-6 py-5 grid grid-cols-2 gap-3">
+            <button
+              type="button"
+              @click="shareToWhatsApp"
+              class="py-3 px-4 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+            >
+              <i class="fab fa-whatsapp text-base"></i>
+              <span>Partager</span>
+            </button>
+            <button
+              type="button"
+              @click="downloadQR"
+              class="py-3 px-4 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold text-xs flex items-center justify-center gap-2 transition-colors"
+            >
+              <i class="fas fa-download text-sm"></i>
+              <span>Télécharger</span>
+            </button>
+          </div>
+        </div>
+
+        <div v-if="loading" class="w-full bg-white animate-pulse rounded-3xl h-[440px]"></div>
+      </div>
+    </div>
+
+    <!-- Verification Loading Overlay -->
+    <div v-if="scanning" class="fixed inset-0 bg-slate-950/85 backdrop-blur-md z-[100] flex flex-col items-center justify-center p-8 text-center">
+      <div class="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin mb-5"></div>
+      <h4 class="text-white font-black text-lg tracking-tight">Validation en cours...</h4>
+      <p class="text-slate-400 text-xs mt-1">Vérification du code de livraison</p>
+    </div>
+
+    <!-- Result Modal Overlay -->
+    <div v-if="scanResult" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-[110] flex items-center justify-center p-5 animate-in fade-in">
+      <div class="w-full max-w-sm bg-white rounded-3xl p-7 text-center shadow-2xl animate-in zoom-in">
+        <div
+          class="w-18 h-18 w-[72px] h-[72px] rounded-2xl flex items-center justify-center mx-auto mb-5 shadow-lg"
+          :class="scanResult.success ? 'bg-emerald-500 text-white shadow-emerald-200' : 'bg-red-500 text-white shadow-red-200'"
+        >
+          <i class="fas text-3xl" :class="scanResult.success ? 'fa-check' : 'fa-times'"></i>
+        </div>
+        <h4 class="text-gray-900 font-black text-xl tracking-tight mb-2">
+          {{ scanResult.success ? 'Livraison confirmée !' : 'Validation refusée' }}
+        </h4>
+        <p class="text-gray-600 font-medium text-sm leading-relaxed mb-6">{{ scanResult.message }}</p>
+
+        <div class="space-y-2.5">
+          <button
+            v-if="scanResult.success && scanResult.orderId"
+            type="button"
+            @click="router.push(`/seller/orders/${scanResult.orderId}`)"
+            class="w-full py-3.5 rounded-xl bg-gray-900 hover:bg-black text-white font-bold text-xs uppercase tracking-wider transition-all"
+          >
+            Voir la commande #{{ scanResult.orderId }}
+          </button>
+          <button
+            type="button"
+            @click="scanResult = null; startScanner()"
+            class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider shadow-md transition-all"
+          >
+            {{ scanResult.success ? 'Scanner une autre livraison' : 'Réessayer' }}
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 </template>
 
 <style scoped>
