@@ -23,6 +23,11 @@ const OrderItem = sequelize.define('OrderItem', {
     type: DataTypes.DECIMAL(10, 2),
     allowNull: false
   },
+  selected_options: {
+    type: DataTypes.JSONB,
+    allowNull: true,
+    defaultValue: null
+  },
   status: {
     type: DataTypes.STRING,
     defaultValue: 'pending',

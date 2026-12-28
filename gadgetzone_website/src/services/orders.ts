@@ -3,6 +3,8 @@ import api from './api'
 export interface OrderItem {
   id: number
   productId: number
+  selectedOptions?: { color?: string; size?: string } | null
+  selected_options?: { color?: string; size?: string } | null
   product: {
     id: number
     name: string
@@ -33,6 +35,7 @@ export interface CreateOrderData {
     productId: number
     offerId?: number
     quantity: number
+    selectedOptions?: { color?: string; size?: string } | null
   }[]
   shippingAddress: ShippingAddress
   shippingCoordinates?: { lat: number; lng: number } | null
@@ -106,6 +109,7 @@ const mapOrderResponse = (data: any): Order => {
     items: data.items?.map((item: any) => ({
       ...item,
       productId: item.product_id,
+      selectedOptions: item.selected_options || item.selectedOptions || null,
       unitPrice: item.unit_price || item.price || item.unitPrice,
       product: {
         ...item.product,
@@ -124,7 +128,8 @@ export const ordersService = {
       items: data.items.map(item => ({
         product_id: item.productId,
         offer_id: item.offerId,
-        quantity: item.quantity
+        quantity: item.quantity,
+        selected_options: item.selectedOptions || null
       })),
 
       shipping_address: data.shippingAddress,

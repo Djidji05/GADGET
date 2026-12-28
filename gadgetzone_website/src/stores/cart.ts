@@ -34,15 +34,26 @@ export const useCartStore = defineStore('cart', () => {
     try {
       error.value = null
 
-      // Check if item already exists in cart
-      const existingItem = items.value.find((item) => item.productId === productId)
+      const optKey = (opts: any) => {
+        if (!opts || typeof opts !== 'object') return ''
+        return `${String(opts.color || '').trim().toLowerCase()}|${String(opts.size || '').trim().toLowerCase()}`
+      }
+      const incomingKey = optKey(options.selectedOptions)
+
+      // Check if same product + same options already exists in cart
+      const existingItem = items.value.find(
+        (item) =>
+          item.productId === productId &&
+          (item.offerId || null) === (options.offerId || null) &&
+          optKey(item.selectedOptions) === incomingKey
+      )
 
       if (existingItem && !options.offerId) {
-        // Update quantity (only if not a specific offer)
+        // Update quantity
         const newQuantity = existingItem.quantity + quantity
         cart.value = await cartService.updateQuantity(existingItem.id, newQuantity)
       } else {
-        // Add new item (or new offer)
+        // Add new item (or new variant/offer)
         cart.value = await cartService.addToCart(productId, quantity, options)
       }
     } catch (err: any) {

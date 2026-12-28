@@ -203,6 +203,14 @@
                             <p class="font-bold text-gray-900 text-sm line-clamp-2">{{ item.product?.name }}</p>
                             <span class="px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 font-black text-xs whitespace-nowrap">Qté : x{{ item.quantity || 1 }}</span>
                         </div>
+                        <div v-if="(item.selected_options || item.selectedOptions)?.color || (item.selected_options || item.selectedOptions)?.size" class="flex flex-wrap gap-1.5 mt-1.5">
+                            <span v-if="(item.selected_options || item.selectedOptions)?.color" class="inline-flex items-center px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 text-[11px] font-bold border border-indigo-100">
+                                <i class="fas fa-palette mr-1 text-[10px]"></i> Couleur : {{ (item.selected_options || item.selectedOptions).color }}
+                            </span>
+                            <span v-if="(item.selected_options || item.selectedOptions)?.size" class="inline-flex items-center px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 text-[11px] font-bold border border-purple-100">
+                                <i class="fas fa-ruler mr-1 text-[10px]"></i> Taille : {{ (item.selected_options || item.selectedOptions).size }}
+                            </span>
+                        </div>
                         <div class="flex justify-between items-end mt-2">
                             <div class="text-xs text-gray-400">
                                 <span class="line-through">{{ formatPrice(item.price * item.quantity) }}</span>

@@ -1,9 +1,15 @@
 import api from './api'
 
+export interface SelectedOptions {
+  color?: string
+  size?: string
+}
+
 export interface CartItem {
   id: number
   productId: number
   offerId?: number
+  selectedOptions?: SelectedOptions | null
   offer?: {
     id: number
     name?: string

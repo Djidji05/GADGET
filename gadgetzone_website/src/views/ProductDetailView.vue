@@ -1358,6 +1358,13 @@ const averageRating = computed(() => {
   return Math.round(sum / reviews.value.length)
 })
 
+const getCurrentSelectedOptions = () => {
+  const opts: { color?: string; size?: string } = {}
+  if (selectedColor.value) opts.color = selectedColor.value
+  if (selectedSize.value) opts.size = selectedSize.value
+  return Object.keys(opts).length > 0 ? opts : null
+}
+
 const buyNow = async () => {
   if (!product.value || isAddingToCart.value) return
 
@@ -1366,6 +1373,7 @@ const buyNow = async () => {
     const itemPrice = product.value.buyBox ? Number(product.value.buyBox.price) : Number(product.value.price)
     await cartStore.addToCart(product.value.id, quantity.value, {
       variant: null,
+      selectedOptions: getCurrentSelectedOptions(),
       customPrice: itemPrice,
       offerId: product.value.buyBox?.id || null
     })
@@ -1391,6 +1399,7 @@ const addToCart = async (offer: any = null) => {
     
     await cartStore.addToCart(product.value.id, quantity.value, {
       variant: null,
+      selectedOptions: getCurrentSelectedOptions(),
       customPrice: itemPrice,
       offerId: offer?.id || null
     })

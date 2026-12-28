@@ -121,6 +121,14 @@
                         <img alt="" v-if="item.product?.image_url" :src="item.product.image_url" class="w-10 h-10 object-cover rounded" />
                         <div class="flex flex-col">
                           <div class="font-medium text-gray-900 dark:text-white">{{ item.product?.name || '-' }}</div>
+                          <div v-if="item.selected_options?.color || item.selected_options?.size" class="flex flex-wrap gap-1.5 mt-1">
+                            <span v-if="item.selected_options?.color" class="px-2 py-0.5 rounded bg-blue-50 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 text-xs font-semibold">
+                              Couleur : {{ item.selected_options.color }}
+                            </span>
+                            <span v-if="item.selected_options?.size" class="px-2 py-0.5 rounded bg-purple-50 dark:bg-purple-900/30 text-purple-700 dark:text-purple-300 text-xs font-semibold">
+                              Taille : {{ item.selected_options.size }}
+                            </span>
+                          </div>
                           <div class="text-sm text-gray-500 dark:text-gray-400">{{ formatProductId(item.product_id) }}</div>
                           <span v-if="item.product?.store" class="text-xs text-gray-500">
                             Vendu par : <span class="font-semibold text-blue-600">{{ item.product.store.name }}</span>

@@ -78,6 +78,14 @@
  </div>
  <div>
  <p class="font-bold text-gray-900 text-sm">{{ item.product.name }}</p>
+ <div v-if="(item.selectedOptions || item.selected_options)?.color || (item.selectedOptions || item.selected_options)?.size" class="flex flex-wrap gap-1.5 mt-1">
+ <span v-if="(item.selectedOptions || item.selected_options)?.color" class="px-2 py-0.5 rounded bg-blue-50 text-blue-700 text-[11px] font-bold">
+ Couleur : {{ (item.selectedOptions || item.selected_options)?.color }}
+ </span>
+ <span v-if="(item.selectedOptions || item.selected_options)?.size" class="px-2 py-0.5 rounded bg-purple-50 text-purple-700 text-[11px] font-bold">
+ Taille : {{ (item.selectedOptions || item.selected_options)?.size }}
+ </span>
+ </div>
  <button 
  v-if="order.status === 'delivered'" 
  @click="openReviewModal(item.product)" 

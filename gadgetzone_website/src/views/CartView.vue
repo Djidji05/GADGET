@@ -97,6 +97,14 @@
                     >
                       {{ item.product.name }}
                     </router-link>
+                    <div v-if="item.selectedOptions?.color || item.selectedOptions?.size" class="flex flex-wrap gap-1.5 mt-1.5">
+                      <span v-if="item.selectedOptions?.color" class="inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[11px] font-bold border border-blue-100 dark:border-blue-900/50">
+                        Couleur : {{ item.selectedOptions.color }}
+                      </span>
+                      <span v-if="item.selectedOptions?.size" class="inline-flex items-center px-2 py-0.5 rounded-md bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[11px] font-bold border border-purple-100 dark:border-purple-900/50">
+                        Taille : {{ item.selectedOptions.size }}
+                      </span>
+                    </div>
                   </div>
                   
                   <!-- Actions (Delete and Share) -->

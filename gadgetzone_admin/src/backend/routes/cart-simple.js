@@ -9,6 +9,22 @@ const router = express.Router();
 const tempCarts = new Map();
 const MAX_TEMP_CARTS = 5000;
 
+const sanitizeSelectedOptions = (raw) => {
+  if (!raw || typeof raw !== 'object') return null;
+  const color = typeof raw.color === 'string' ? raw.color.trim().slice(0, 60) : '';
+  const size = typeof raw.size === 'string' ? raw.size.trim().slice(0, 60) : '';
+  if (!color && !size) return null;
+  const result = {};
+  if (color) result.color = color;
+  if (size) result.size = size;
+  return result;
+};
+
+const optionsKey = (opts) => {
+  if (!opts || typeof opts !== 'object') return '';
+  return `${String(opts.color || '').toLowerCase()}|${String(opts.size || '').toLowerCase()}`;
+};
+
 const getCartIdentifier = (req, res) => {
   if (req.user?.id) {
     const userKey = `user_${req.user.id}`;
@@ -21,7 +37,10 @@ const getCartIdentifier = (req, res) => {
         const userCart = getOrCreateCart(userKey);
         for (const gItem of guestCart.items) {
           const existing = userCart.items.find(
-            (i) => Number(i.productId) === Number(gItem.productId) && (i.offerId || null) === (gItem.offerId || null)
+            (i) =>
+              Number(i.productId) === Number(gItem.productId) &&
+              (i.offerId || null) === (gItem.offerId || null) &&
+              optionsKey(i.selectedOptions) === optionsKey(gItem.selectedOptions)
           );
           if (existing) {
             existing.quantity += gItem.quantity;
@@ -125,7 +144,7 @@ router.delete('/promo', optionalAuth, async (req, res) => {
 // Ajouter un produit au panier
 router.post('/add', optionalAuth, async (req, res) => {
   try {
-    const { productId: rawProductId, quantity: rawQty = 1, offerId = null } = req.body;
+    const { productId: rawProductId, quantity: rawQty = 1, offerId = null, selectedOptions: rawOptions = null } = req.body;
     const productId = Number(rawProductId);
     const quantity = Number(rawQty);
 
@@ -143,9 +162,14 @@ router.post('/add', optionalAuth, async (req, res) => {
 
     const cart = getOrCreateCart(getCartIdentifier(req, res));
     const normalizedOfferId = offerId ? Number(offerId) : null;
+    const selectedOptions = sanitizeSelectedOptions(rawOptions);
+    const incomingOptKey = optionsKey(selectedOptions);
 
     let cartItem = cart.items.find(
-      (item) => Number(item.productId) === productId && (item.offerId || null) === normalizedOfferId
+      (item) =>
+        Number(item.productId) === productId &&
+        (item.offerId || null) === normalizedOfferId &&
+        optionsKey(item.selectedOptions) === incomingOptKey
     );
 
     if (cartItem) {
@@ -157,6 +181,7 @@ router.post('/add', optionalAuth, async (req, res) => {
         id: Date.now() + Math.floor(Math.random() * 1000),
         productId,
         offerId: normalizedOfferId,
+        selectedOptions,
         quantity,
         unitPrice: Number(product.price),
         subtotal: quantity * Number(product.price),

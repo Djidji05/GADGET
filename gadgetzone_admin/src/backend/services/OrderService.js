@@ -37,8 +37,20 @@ export default class OrderService extends BaseService {
             throw new Error('Le panier est vide : au moins un article est requis.');
         }
 
-        // Agréger les quantités par produit (empêche le contournement de stock par lignes dupliquées)
-        const aggregatedByProduct = new Map();
+        // Normaliser et agréger par (product_id, color, size) tout en vérifiant le stock total par product_id
+        const sanitizeOptions = (raw) => {
+            if (!raw || typeof raw !== 'object') return null;
+            const color = typeof raw.color === 'string' ? raw.color.trim().slice(0, 60) : '';
+            const size = typeof raw.size === 'string' ? raw.size.trim().slice(0, 60) : '';
+            if (!color && !size) return null;
+            const out = {};
+            if (color) out.color = color;
+            if (size) out.size = size;
+            return out;
+        };
+
+        const aggregatedByVariant = new Map();
+        const totalQtyByProduct = new Map();
         for (const item of items) {
             const actualProductId = Number(item.product_id || item.productId);
             const qty = Number(item.quantity);
@@ -48,15 +60,23 @@ export default class OrderService extends BaseService {
             if (!Number.isInteger(qty) || qty <= 0) {
                 throw new Error(`Quantité invalide pour le produit ${actualProductId}. La quantité doit être un nombre entier positif.`);
             }
-            const existing = aggregatedByProduct.get(actualProductId);
+            const opts = sanitizeOptions(item.selected_options || item.selectedOptions);
+            const variantKey = `${actualProductId}|${(opts?.color || '').toLowerCase()}|${(opts?.size || '').toLowerCase()}`;
+            totalQtyByProduct.set(actualProductId, (totalQtyByProduct.get(actualProductId) || 0) + qty);
+            const existing = aggregatedByVariant.get(variantKey);
             if (existing) {
                 existing.quantity += qty;
             } else {
-                aggregatedByProduct.set(actualProductId, { ...item, product_id: actualProductId, quantity: qty });
+                aggregatedByVariant.set(variantKey, {
+                    ...item,
+                    product_id: actualProductId,
+                    quantity: qty,
+                    selected_options: opts
+                });
             }
         }
         // Trier les IDs produits par ordre croissant pour éviter les deadlocks sur FOR UPDATE
-        const normalizedItems = Array.from(aggregatedByProduct.values()).sort((a, b) => a.product_id - b.product_id);
+        const normalizedItems = Array.from(aggregatedByVariant.values()).sort((a, b) => a.product_id - b.product_id);
 
         const result = await sequelize.transaction(async (t) => {
             const user = await User.findByPk(user_id, { transaction: t });
@@ -109,7 +129,8 @@ export default class OrderService extends BaseService {
                     throw new Error(`Le produit ${product.name} n'est actuellement pas disponible à la vente.`);
                 }
 
-                if (Number(product.stock) < item.quantity) {
+                const totalRequestedForProduct = totalQtyByProduct.get(actualProductId) || item.quantity;
+                if (Number(product.stock) < totalRequestedForProduct) {
                     throw new Error(`Stock insuffisant pour le produit ${product.name} (Disponible : ${product.stock}).`);
                 }
 
@@ -236,7 +257,8 @@ export default class OrderService extends BaseService {
                 itemsByStore[storeId].push({
                     product_id: item.product_id || item.productId,
                     quantity: item.quantity,
-                    price: item.price
+                    price: item.price,
+                    selected_options: item.selected_options || null
                 });
             }
 

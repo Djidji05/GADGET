@@ -621,6 +621,14 @@
                     <h4 class="font-bold text-gray-800 dark:text-gray-100 truncate leading-snug">
                       {{ item.product.name }}
                     </h4>
+                    <div v-if="item.selectedOptions?.color || item.selectedOptions?.size" class="flex flex-wrap gap-1 mt-0.5">
+                      <span v-if="item.selectedOptions?.color" class="px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-[10px] font-bold">
+                        Couleur : {{ item.selectedOptions.color }}
+                      </span>
+                      <span v-if="item.selectedOptions?.size" class="px-1.5 py-0.5 rounded bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 text-[10px] font-bold">
+                        Taille : {{ item.selectedOptions.size }}
+                      </span>
+                    </div>
                     <p class="text-[10px] text-gray-500 mt-0.5">Qté : <span class="font-bold text-gray-800 dark:text-gray-200">{{ item.quantity }}</span></p>
 
                     <div class="flex justify-between items-center mt-1">
@@ -961,20 +969,30 @@ const placeOrder = async () => {
       }
     }
 
-    // Agrégation
+    // Agrégation par (productId, offerId, color, size) pour préserver les variantes
+    const optKey = (opts: any) => {
+      if (!opts || typeof opts !== 'object') return ''
+      return `${String(opts.color || '').toLowerCase()}|${String(opts.size || '').toLowerCase()}`
+    }
     const aggregatedItems = items.value.reduce((acc, item) => {
-      const existing = acc.find(i => i.productId === item.productId && i.offerId === item.offerId)
+      const existing = acc.find(
+        i =>
+          i.productId === item.productId &&
+          i.offerId === item.offerId &&
+          optKey(i.selectedOptions) === optKey(item.selectedOptions)
+      )
       if (existing) {
         existing.quantity += item.quantity
       } else {
         acc.push({
           productId: item.productId,
           offerId: item.offerId,
-          quantity: item.quantity
+          quantity: item.quantity,
+          selectedOptions: item.selectedOptions || null
         })
       }
       return acc
-    }, [] as { productId: number; offerId?: number; quantity: number }[])
+    }, [] as { productId: number; offerId?: number; quantity: number; selectedOptions?: { color?: string; size?: string } | null }[])
 
     const orderData: CreateOrderData = {
       userId: authStore.customer?.id || 0,
