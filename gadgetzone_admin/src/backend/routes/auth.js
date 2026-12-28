@@ -1420,6 +1420,8 @@ router.post('/exchange-one-time-code', authLimiter, async (req, res) => {
     }
 
     // Préparer les infos de réponse (sans mot de passe)
+    const { Store } = await import('../models/index.js');
+    const userStore = await Store.findOne({ where: { userId: user.id }, attributes: ['id', 'status'] });
     const nameParts = user.name ? user.name.split(' ') : ['', ''];
     const firstName = nameParts[0] || '';
     const lastName = nameParts.slice(1).join(' ') || '';
@@ -1432,6 +1434,9 @@ router.post('/exchange-one-time-code', authLimiter, async (req, res) => {
       email: user.email,
       phone: user.phone,
       role: user.role,
+      storeId: userStore ? userStore.id : null,
+      storeStatus: userStore ? userStore.status : null,
+      two_factor_enabled: Boolean(user.two_factor_enabled),
       is_ambassador: user.is_ambassador,
       referral_code: user.referral_code,
       created_at: user.created_at

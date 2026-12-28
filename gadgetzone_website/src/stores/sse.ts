@@ -8,6 +8,7 @@ export const useSSEStore = defineStore('sse', () => {
     const isConnected = ref(false)
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null
     let manualDisconnect = false
+    let isConnecting = false
 
     const listeners = new Map<string, Set<(data: any) => void>>()
     const boundHandlers = new Map<string, (e: MessageEvent) => void>()
@@ -27,8 +28,9 @@ export const useSSEStore = defineStore('sse', () => {
     const connect = async () => {
         const authStore = useAuthStore()
         if (!authStore.isAuthenticated || !authStore.token) return
-        if (eventSource.value) return
+        if (eventSource.value || isConnecting) return
 
+        isConnecting = true
         manualDisconnect = false
         if (reconnectTimer) {
             clearTimeout(reconnectTimer)
@@ -44,7 +46,12 @@ export const useSSEStore = defineStore('sse', () => {
             }
         } catch {
             // Fallback sur cookie HttpOnly uniquement si la demande de ticket échoue
+        } finally {
+            isConnecting = false
         }
+
+        // Vérifier que l'utilisateur ne s'est pas déconnecté pendant l'attente du ticket
+        if (manualDisconnect || !authStore.isAuthenticated || eventSource.value) return
 
         const es = new EventSource(url, { withCredentials: true })
         eventSource.value = es

@@ -1,6 +1,6 @@
 import BaseService from './BaseService.js';
 import OrderRepository from '../repositories/OrderRepository.js';
-import { Order, Product, User, Referral, OrderLog, Offer, Store, Wallet, OrderItem, OrderTracking, sequelize, LoyaltyAccount, LoyaltyTransaction, FlashSale } from '../models/index.js';
+import { Order, Product, User, Referral, OrderLog, Offer, Store, Wallet, OrderItem, OrderTracking, sequelize, LoyaltyAccount, LoyaltyTransaction, FlashSale, Promotion } from '../models/index.js';
 import { notifyNewOrder, notifyOrderStatusChange } from '../utils/notificationHelper.js';
 import TrustScoreService from './TrustScoreService.js';
 import { sendToUser } from '../utils/sseManager.js';
@@ -29,6 +29,7 @@ export default class OrderService extends BaseService {
         const shipping_coordinates = data.shipping_coordinates || data.shippingCoordinates;
         const reference_point = data.reference_point || data.referencePoint;
         const referral_code = data.referral_code || data.referralCode;
+        const promo_code = data.promo_code || data.promoCode;
         const payment_method = data.payment_method || data.paymentMethod;
         const points_to_use = data.points_to_use || data.pointsToUse;
 
@@ -180,9 +181,8 @@ export default class OrderService extends BaseService {
                 const maxDiscount = Math.floor(overallSubtotal * 0.5);
                 
                 if (calculatedDiscount > maxDiscount) {
-                    overallDiscount = maxDiscount;
-                    // Recalculer les points nécessaires (20 points = 1 HTG de réduction)
-                    pointsToUse = Math.ceil(overallDiscount / 5) * 100;
+                    pointsToUse = Math.floor(maxDiscount / 5) * 100;
+                    overallDiscount = (pointsToUse / 100) * 5;
                 } else {
                     overallDiscount = calculatedDiscount;
                 }
@@ -191,6 +191,41 @@ export default class OrderService extends BaseService {
                 if (pointsToUse > 0) {
                     await loyaltyAccount.decrement('points_balance', { by: pointsToUse, transaction: t });
                 }
+            }
+
+            // 1c. Validation et application du code promo (atomique sous verrou)
+            if (promo_code && String(promo_code).trim() !== '') {
+                const normalizedPromo = String(promo_code).trim().toUpperCase();
+                const promotion = await Promotion.findOne({
+                    where: { code: normalizedPromo, isActive: true },
+                    transaction: t,
+                    lock: t.LOCK.UPDATE
+                });
+                if (!promotion) {
+                    throw new Error('Code promo invalide ou expiré.');
+                }
+                const nowPromo = new Date();
+                if (promotion.startDate && new Date(promotion.startDate) > nowPromo) {
+                    throw new Error('Ce code promo n\'est pas encore actif.');
+                }
+                if (promotion.endDate && new Date(promotion.endDate) < nowPromo) {
+                    throw new Error('Ce code promo est expiré.');
+                }
+                if (promotion.usageLimit && Number(promotion.usageCount || 0) >= Number(promotion.usageLimit)) {
+                    throw new Error('La limite d\'utilisation de ce code promo a été atteinte.');
+                }
+                if (promotion.minAmount && overallSubtotal < Number(promotion.minAmount)) {
+                    throw new Error(`Le montant minimum pour ce code promo est de ${promotion.minAmount} HTG.`);
+                }
+                let promoDiscount = 0;
+                if (promotion.discountType === 'percentage') {
+                    const pct = Math.min(Math.max(Number(promotion.discount) || 0, 0), 100);
+                    promoDiscount = Math.round(overallSubtotal * (pct / 100));
+                } else {
+                    promoDiscount = Math.max(0, Number(promotion.discount) || 0);
+                }
+                overallDiscount = Math.min(overallSubtotal, overallDiscount + promoDiscount);
+                await promotion.increment('usageCount', { by: 1, transaction: t });
             }
 
             // 2. Group by Store
@@ -259,11 +294,11 @@ export default class OrderService extends BaseService {
                             if (matchedZone.deliverable === false) {
                                 deliverable = false;
                             } else {
-                                const baseFee = Number(matchedZone.baseFee) || 0;
-                                const perItemFee = Number(matchedZone.perItemFee) || 0;
+                                const baseFee = Math.max(0, Number(matchedZone.baseFee) || 0);
+                                const perItemFee = Math.max(0, Number(matchedZone.perItemFee) || 0);
                                 
                                 const totalQty = storeItems.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
-                                shippingFee = baseFee + Math.max(0, totalQty - 1) * perItemFee;
+                                shippingFee = Math.max(0, baseFee + Math.max(0, totalQty - 1) * perItemFee);
                             }
                         } else {
                             if (settings.shipping.setupCompleted) {
@@ -327,6 +362,7 @@ export default class OrderService extends BaseService {
             return {
                 id: createdOrders[0].id,
                 orderIds: createdOrders.map(o => o.id),
+                storeIds: itemsByStoreKeys.map(Number).filter(Boolean),
                 totalOrders: createdOrders.length,
                 totalAmount: createdOrders.reduce((acc, o) => acc + Number(o.total_amount), 0)
             };
@@ -335,9 +371,13 @@ export default class OrderService extends BaseService {
         // 📡 SSE : Notifier chaque vendeur concerné en temps réel (après commit transaction)
         setImmediate(async () => {
             try {
-                const storeIds = [...new Set((items || []).map(i => i.storeId).filter(Boolean))];
-                for (const storeId of storeIds) {
-                    const store = await Store.findByPk(storeId, { include: [{ model: User, as: 'owner', attributes: ['id'] }] });
+                const storeIds = result.storeIds || [];
+                if (storeIds.length === 0) return;
+                const stores = await Store.findAll({
+                    where: { id: storeIds },
+                    include: [{ model: User, as: 'owner', attributes: ['id'] }]
+                });
+                for (const store of stores) {
                     if (store?.owner?.id) {
                         sendToUser(store.owner.id, 'new_order', {
                             message: 'Nouvelle commande reçue !',
@@ -618,9 +658,12 @@ export default class OrderService extends BaseService {
                 throw new Error('Accès refusé : Seul le vendeur de cette commande peut valider la livraison.');
             }
 
-            // 3. Validation de l'état actuel
+            // 3. Validation de l'état actuel et du paiement intégral
             if (order.status !== 'shipped' && order.status !== 'confirmed') {
                 throw new Error(`La commande doit être en statut "Expédiée" pour être validée (Statut actuel : ${order.status}).`);
+            }
+            if (Number(order.total_amount || 0) > 0 && (!order.transaction_id || Number(order.total_paid || 0) < Number(order.total_amount) - 0.01)) {
+                throw new Error('Impossible de valider la livraison : le paiement de cette commande n\'est pas confirmé.');
             }
 
             // 4. Exécuter la transition vers Delivered

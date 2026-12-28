@@ -282,7 +282,7 @@ const startServer = async () => {
       return false;
     });
 
-    app.listen(PORT, '0.0.0.0', () => {
+    const httpServer = app.listen(PORT, '0.0.0.0', () => {
       console.log(`🚀 Backend server running on port ${PORT}`);
       console.log(`📊 API available at: http://localhost:${PORT}/api`);
       console.log(`🏥 Health check: http://localhost:${PORT}/health`);
@@ -330,6 +330,35 @@ const startServer = async () => {
       setTimeout(purgeOldVisits, 60000).unref();
       setInterval(purgeOldVisits, 24 * 60 * 60 * 1000).unref();
     });
+
+    // Arrêt propre (SIGTERM / SIGINT) pour préserver les transactions et connexions en cours
+    let shuttingDown = false;
+    const gracefulShutdown = async (signal) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      console.log(`🛑 [${signal}] Graceful shutdown started...`);
+      const forceTimer = setTimeout(() => {
+        console.error('⏱️ Forced shutdown after 10s timeout');
+        process.exit(1);
+      }, 10000);
+      forceTimer.unref();
+      try {
+        await new Promise((resolve) => httpServer.close(resolve));
+        const { default: sequelize } = await import('./src/backend/config/database.js');
+        await sequelize.close().catch(() => {});
+        const { default: redisClient } = await import('./src/backend/config/redis.js');
+        if (redisClient && typeof redisClient.quit === 'function') {
+          await redisClient.quit().catch(() => {});
+        }
+        console.log('✅ Graceful shutdown complete.');
+        process.exit(0);
+      } catch (err) {
+        console.error('❌ Shutdown error:', err.message);
+        process.exit(1);
+      }
+    };
+    process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+    process.on('SIGINT', () => gracefulShutdown('SIGINT'));
   } catch (error) {
     console.error('❌ Failed to start server:', error);
   }

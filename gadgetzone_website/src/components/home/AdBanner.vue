@@ -146,7 +146,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue';
 import { usePersonalizationStore } from '@/stores/personalization';
 import { storeToRefs } from 'pinia';
 import { normalizeImageUrl } from '@/utils/urlHelper';
@@ -209,6 +209,14 @@ const stopAutoSlide = () => {
 
 onMounted(() => {
   startAutoSlide();
+});
+
+onActivated(() => {
+  startAutoSlide();
+});
+
+onDeactivated(() => {
+  stopAutoSlide();
 });
 
 onUnmounted(() => {

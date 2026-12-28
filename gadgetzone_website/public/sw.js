@@ -26,7 +26,9 @@ self.addEventListener('activate', (event) => {
 
 // Fetch : stratégie selon le type de requête
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return
   const url = new URL(event.request.url)
+  if (url.origin !== self.location.origin) return
   
   // ⚡ Ignorer les requêtes API, SSE, uploads, robots et sitemap (toujours réseau)
   if (

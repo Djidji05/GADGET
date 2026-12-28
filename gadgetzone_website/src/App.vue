@@ -152,8 +152,17 @@ onMounted(() => {
   setupInactivityTracking()
 
   const REFRESH_INTERVAL = 5 * 60 * 1000
-  refreshTimer = setInterval(() => {
+  refreshTimer = setInterval(async () => {
     if (authStore.isAuthenticated && document.visibilityState === 'visible') {
+      try {
+        const { authService } = await import('@/services/auth')
+        const newToken = await authService.refreshToken()
+        if (newToken) {
+          authStore.token = newToken
+        }
+      } catch {
+        // Fallback silencieux si refresh indisponible
+      }
       authStore.fetchUserProfile().catch(() => {})
     }
   }, REFRESH_INTERVAL)

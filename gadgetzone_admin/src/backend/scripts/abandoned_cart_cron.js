@@ -51,10 +51,9 @@ const startAbandonedCartCron = () => {
 
             if (abandonedCarts.length === 0) {
                 console.log('✅ [CRON] Aucun panier abandonné récent trouvé.');
-                return;
+            } else {
+                console.log(`🛒 [CRON] ${abandonedCarts.length} panier(s) abandonné(s) détecté(s). Envoi des emails...`);
             }
-
-            console.log(`🛒 [CRON] ${abandonedCarts.length} panier(s) abandonné(s) détecté(s). Envoi des emails...`);
 
             for (const cart of abandonedCarts) {
                 const user = cart.customer;
@@ -121,7 +120,7 @@ const startAbandonedCartCron = () => {
 
                 const unpaidOrders = await db.Order.findAll({
                     where: {
-                        status: 'pending',
+                        status: { [Op.in]: ['pending', 'payment_pending'] },
                         total_paid: { [Op.lte]: 0 },
                         created_at: { [Op.between]: [twentyFourHoursAgo, twoHoursAgo] }
                     },
@@ -130,6 +129,10 @@ const startAbandonedCartCron = () => {
                     ],
                     limit: 50
                 });
+
+                if (remindedPendingOrders.size > 5000) {
+                    remindedPendingOrders.clear();
+                }
 
                 for (const order of unpaidOrders) {
                     const cacheKey = `reminder:pending_order:${order.id}`;

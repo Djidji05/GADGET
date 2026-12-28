@@ -72,8 +72,9 @@ router.post('/', authenticateToken, uploadLimiter, (req, res, next) => {
         return res.status(400).json({ error: 'Aucun fichier fourni ou format invalide.' });
     }
 
-    // Restreindre les uploads vidéo aux vendeurs et administrateurs
-    if (videoFiles.length > 0 && !['admin', 'gestionnaire', 'seller'].includes(req.user?.role)) {
+    // Restreindre les uploads vidéo aux vendeurs et administrateurs (quel que soit le champ)
+    const hasVideo = videoFiles.length > 0 || allUploadedFiles.some(f => f.mimetype?.startsWith('video/'));
+    if (hasVideo && !['admin', 'gestionnaire', 'seller'].includes(req.user?.role)) {
         cleanupFiles(allUploadedFiles);
         return res.status(403).json({ error: 'Le téléversement de vidéos est réservé aux vendeurs et administrateurs.' });
     }
@@ -97,14 +98,18 @@ router.post('/', authenticateToken, uploadLimiter, (req, res, next) => {
             let localThumbPath = null;
             if (file.mimetype.startsWith('image/')) {
                 try {
+                    const meta = await sharp(file.path, { limitInputPixels: 25_000_000 }).metadata();
+                    if (!['jpeg', 'png', 'webp', 'gif'].includes(meta.format || '')) {
+                        throw new Error('Format image non autorisé');
+                    }
                     const ext = path.extname(file.filename);
                     const nameWithoutExt = path.basename(file.filename, ext);
-                    const webpFilename = `${nameWithoutExt}.webp`;
+                    const webpFilename = `${nameWithoutExt}-opt.webp`;
                     const thumbFilename = `${nameWithoutExt}-thumb.webp`;
                     const webpPath = path.join(path.dirname(file.path), webpFilename);
                     const thumbPath = path.join(path.dirname(file.path), thumbFilename);
 
-                    await sharp(file.path)
+                    await sharp(file.path, { limitInputPixels: 25_000_000 })
                         .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
                         .webp({ quality: 80 })
                         .toFile(webpPath);

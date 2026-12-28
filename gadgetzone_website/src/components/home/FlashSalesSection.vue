@@ -68,7 +68,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, onActivated, onDeactivated } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '@/services/api'
 import { normalizeImageUrl } from '@/utils/urlHelper'
@@ -108,17 +108,29 @@ const goToProduct = (product: any) => {
   if (product) router.push(`/products/${product.slug || product.id}`)
 }
 
+const startTimer = () => {
+  if (!timerInterval && flashSales.value.length > 0) {
+    now.value = Date.now()
+    timerInterval = setInterval(() => { now.value = Date.now() }, 1_000)
+  }
+}
+
+const stopTimer = () => {
+  if (timerInterval) {
+    clearInterval(timerInterval)
+    timerInterval = null
+  }
+}
+
 onMounted(async () => {
   try {
     const { data } = await api.get('/flash-sales/active')
     flashSales.value = data.flash_sales || []
   } catch {}
-  if (flashSales.value.length > 0) {
-    timerInterval = setInterval(() => { now.value = Date.now() }, 1_000)
-  }
+  startTimer()
 })
 
-onUnmounted(() => {
-  if (timerInterval) clearInterval(timerInterval)
-})
+onActivated(startTimer)
+onDeactivated(stopTimer)
+onUnmounted(stopTimer)
 </script>

@@ -14,8 +14,7 @@ const connection = {
     host: process.env.REDIS_HOST || 'localhost',
     port: Number(process.env.REDIS_PORT) || 6379,
     password: process.env.REDIS_PASSWORD || undefined,
-    maxRetriesPerRequest: null,
-    enableOfflineQueue: false
+    maxRetriesPerRequest: null
 };
 
 const paymentService = new PaymentService();
@@ -24,13 +23,16 @@ const reconciliationWorker = useRedisWorkers ? new Worker('reconciliation-queue'
     workerLogger.info(`🔄 Starting Payment Reconciliation Job ${job.id}`);
 
     try {
-        // 1. Find all pending orders older than 15 minutes (to avoid race conditions with webhooks)
+        // 1. Find pending orders between 15m and 48h old (bounded batch to avoid unbounded scans)
         const fifteenMinutesAgo = new Date(Date.now() - 15 * 60 * 1000);
+        const fortyEightHoursAgo = new Date(Date.now() - 48 * 60 * 60 * 1000);
         const pendingOrders = await Order.findAll({
             where: {
                 status: { [Op.in]: ['payment_pending', 'partially_paid'] },
-                created_at: { [Op.lt]: fifteenMinutesAgo }
-            }
+                created_at: { [Op.between]: [fortyEightHoursAgo, fifteenMinutesAgo] }
+            },
+            order: [['created_at', 'DESC']],
+            limit: 50
         });
 
         workerLogger.info(`📦 Found ${pendingOrders.length} pending orders to reconcile.`);

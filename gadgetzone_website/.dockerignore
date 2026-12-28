@@ -10,4 +10,8 @@ dev-dist
 .eslintcache
 *.log
 *.txt
+*.md
+*.png
+scripts
+coverage
 website_parsed.json

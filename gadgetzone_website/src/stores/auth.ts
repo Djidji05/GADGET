@@ -44,6 +44,9 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = authData.token
       authService.saveAuthData(authData)
 
+      const { useCartStore } = await import('./cart')
+      useCartStore().loadCart().catch(() => {})
+
       return authData
     } catch (err: any) {
       error.value = err.response?.data?.message || 'Erreur de connexion'
@@ -62,6 +65,10 @@ export const useAuthStore = defineStore('auth', () => {
       customer.value = authData.customer
       token.value = authData.token
       authService.saveAuthData(authData)
+
+      const { useCartStore } = await import('./cart')
+      useCartStore().loadCart().catch(() => {})
+
       return authData
     } catch (err: any) {
       error.value = err.response?.data?.error || 'Code invalide'
@@ -103,6 +110,9 @@ export const useAuthStore = defineStore('auth', () => {
       token.value = authData.token
       isFirstLogin.value = true
       authService.saveAuthData(authData)
+
+      const { useCartStore } = await import('./cart')
+      useCartStore().loadCart().catch(() => {})
 
       return authData
     } catch (err: any) {

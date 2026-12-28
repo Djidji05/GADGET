@@ -248,9 +248,10 @@ export default class PaymentService extends BaseService {
                             lock: t.LOCK.UPDATE
                         });
 
-                        await wallet.update({
-                            available_balance: Number(wallet.available_balance) + Number(qrPayment.amount),
-                            total_earned: Number(wallet.total_earned || 0) + Number(qrPayment.amount)
+                        const qrAmt = Number(qrPayment.amount);
+                        await wallet.increment({
+                            available_balance: qrAmt,
+                            total_earned: qrAmt
                         }, { transaction: t });
 
                         finalizedStoreUserId = store.userId;
@@ -287,7 +288,18 @@ export default class PaymentService extends BaseService {
 
                 try {
                     await sequelize.transaction(async (t) => {
-                        // 🛡️ Idempotency: ignore duplicate webhook/verify replay for the same paid transaction
+                        // Lock order rows first (deterministic id ASC order) to prevent double-credit races
+                        const sortedIds = orderGroup.map(o => o.id).sort((a, b) => a - b);
+                        const lockedOrders = [];
+                        for (const oid of sortedIds) {
+                            const lockedO = await Order.findByPk(oid, {
+                                transaction: t,
+                                lock: t.LOCK.UPDATE
+                            });
+                            if (lockedO) lockedOrders.push(lockedO);
+                        }
+
+                        // 🛡️ Idempotency check AFTER acquiring row locks
                         const alreadyApplied = await OrderPayment.findOne({
                             where: {
                                 order_id: targetOrder.id,
@@ -303,11 +315,7 @@ export default class PaymentService extends BaseService {
 
                         let remainingPayment = paidAmount;
 
-                        for (const o of orderGroup) {
-                            const lockedO = await Order.findByPk(o.id, {
-                                transaction: t,
-                                lock: t.LOCK.UPDATE
-                            });
+                        for (const lockedO of lockedOrders) {
                             if (!lockedO || lockedO.status === 'confirmed') continue;
 
                             const currentTotalPaid = Number(lockedO.total_paid || 0);
@@ -537,6 +545,16 @@ export default class PaymentService extends BaseService {
 
                 try {
                     await sequelize.transaction(async (t) => {
+                        const sortedIds = ordersToFinalize.map(o => o.id).sort((a, b) => a - b);
+                        const lockedOrders = [];
+                        for (const oid of sortedIds) {
+                            const lockedO = await Order.findByPk(oid, {
+                                transaction: t,
+                                lock: t.LOCK.UPDATE
+                            });
+                            if (lockedO) lockedOrders.push(lockedO);
+                        }
+
                         const alreadyApplied = await OrderPayment.findOne({
                             where: { order_id: orderOrBoost.id, transaction_id: txRef, status: 'paid' },
                             transaction: t
@@ -545,11 +563,7 @@ export default class PaymentService extends BaseService {
 
                         let remainingPayment = paidAmount;
 
-                        for (const o of ordersToFinalize) {
-                            const lockedO = await Order.findByPk(o.id, {
-                                transaction: t,
-                                lock: t.LOCK.UPDATE
-                            });
+                        for (const lockedO of lockedOrders) {
                             if (!lockedO || lockedO.status === 'confirmed') continue;
 
                             const currentTotalPaid = Number(lockedO.total_paid || 0);
@@ -675,9 +689,10 @@ export default class PaymentService extends BaseService {
                             transaction: t,
                             lock: t.LOCK.UPDATE
                         });
-                        await wallet.update({
-                            available_balance: Number(wallet.available_balance) + Number(qrPayment.amount),
-                            total_earned: Number(wallet.total_earned || 0) + Number(qrPayment.amount)
+                        const qrAmt = Number(qrPayment.amount);
+                        await wallet.increment({
+                            available_balance: qrAmt,
+                            total_earned: qrAmt
                         }, { transaction: t });
 
                         finalizedStoreUserId = store.userId;
@@ -723,7 +738,7 @@ export default class PaymentService extends BaseService {
             }
 
             await sequelize.transaction(async (t) => {
-                const PAYABLE_STATUSES = ['pending', 'awaiting_payment', 'partial', 'unpaid'];
+                const PAYABLE_STATUSES = ['pending', 'payment_pending', 'partially_paid'];
                 for (const o of orderGroup) {
                     const lockedO = await Order.findByPk(o.id, { transaction: t, lock: t.LOCK.UPDATE });
                     if (!lockedO || !PAYABLE_STATUSES.includes(lockedO.status)) continue;
@@ -799,6 +814,16 @@ export default class PaymentService extends BaseService {
                 const txRef = paymentDetails.transaction_id || transactionId;
 
                 await sequelize.transaction(async (t) => {
+                    const sortedIds = ordersToFinalize.map(o => o.id).sort((a, b) => a - b);
+                    const lockedOrders = [];
+                    for (const oid of sortedIds) {
+                        const lockedO = await Order.findByPk(oid, {
+                            transaction: t,
+                            lock: t.LOCK.UPDATE
+                        });
+                        if (lockedO) lockedOrders.push(lockedO);
+                    }
+
                     const alreadyApplied = await OrderPayment.findOne({
                         where: { order_id: orderOrBoost.id, transaction_id: txRef, status: 'paid' },
                         transaction: t
@@ -807,11 +832,7 @@ export default class PaymentService extends BaseService {
 
                     let remainingPayment = paidAmount;
 
-                    for (const o of ordersToFinalize) {
-                        const lockedO = await Order.findByPk(o.id, {
-                            transaction: t,
-                            lock: t.LOCK.UPDATE
-                        });
+                    for (const lockedO of lockedOrders) {
                         if (!lockedO || lockedO.status === 'confirmed') continue;
 
                         const currentTotalPaid = Number(lockedO.total_paid || 0);

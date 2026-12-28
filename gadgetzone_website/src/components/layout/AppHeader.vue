@@ -314,7 +314,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useCartStore } from '@/stores/cart'
@@ -369,12 +369,20 @@ const handleLogout = async () => {
   router.push('/')
 }
 
-// Close dropdown when clicking outside
-document.addEventListener('click', (e) => {
+// Close dropdown when clicking outside (cleaned up on unmount)
+const handleHeaderClickOutside = (e: MouseEvent) => {
   const target = e.target as HTMLElement
   if (!target.closest('.relative')) {
     showAccountMenu.value = false
     showMobileMenu.value = false
   }
+}
+
+onMounted(() => {
+  document.addEventListener('click', handleHeaderClickOutside)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('click', handleHeaderClickOutside)
 })
 </script>

@@ -284,9 +284,11 @@ export const authService = {
     return token
   },
   logout() {
+    const currentToken = localStorage.getItem('auth_token')
+    const headers = currentToken ? { Authorization: `Bearer ${currentToken}` } : undefined
+    api.post('/auth/logout', {}, { headers }).catch(() => {})
     localStorage.removeItem('auth_token')
     localStorage.removeItem('user_data')
-    api.post('/auth/logout').catch(() => {})
   },
   isAuthenticated() {
     return !!localStorage.getItem('auth_token')

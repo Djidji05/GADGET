@@ -14,9 +14,14 @@ const isSafeBrandUrl = (url) => {
 };
 
 const reencodeBrandLogo = async (file) => {
-    const outputName = `${path.parse(file.filename).name}.webp`;
+    const meta = await sharp(file.path, { limitInputPixels: 25_000_000 }).metadata();
+    if (!['jpeg', 'png', 'webp', 'gif'].includes(meta.format || '')) {
+        try { if (fs.existsSync(file.path)) fs.unlinkSync(file.path); } catch {}
+        throw new Error('Format logo non autorisé');
+    }
+    const outputName = `${path.parse(file.filename).name}-opt.webp`;
     const outputPath = path.join(path.dirname(file.path), outputName);
-    await sharp(file.path)
+    await sharp(file.path, { limitInputPixels: 25_000_000 })
         .resize(600, 600, { withoutEnlargement: true, fit: 'inside' })
         .webp({ quality: 85 })
         .toFile(outputPath);

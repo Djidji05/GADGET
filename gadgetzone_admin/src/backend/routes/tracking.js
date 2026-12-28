@@ -101,11 +101,15 @@ router.post('/:orderId/update', authenticateToken, async (req, res) => {
             });
         }
 
-        if (status === 'shipped' && (order.status === 'payment_pending' || order.status === 'pending')) {
-            return res.status(400).json({
-                error: 'Paiement requis',
-                message: 'Impossible d\'expédier une commande non confirmée.'
-            });
+        if (['processing', 'shipped'].includes(status)) {
+            const unpaidStatus = ['payment_pending', 'pending', 'partially_paid'].includes(order.status);
+            const unpaidAmount = Number(order.total_amount || 0) > 0 && (!order.transaction_id || Number(order.total_paid || 0) < Number(order.total_amount) - 0.01);
+            if (unpaidStatus || unpaidAmount) {
+                return res.status(400).json({
+                    error: 'Paiement requis',
+                    message: 'Impossible de préparer ou d\'expédier une commande dont le paiement n\'est pas intégralement confirmé.'
+                });
+            }
         }
 
         // Créer l'étape de suivi

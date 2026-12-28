@@ -3,6 +3,7 @@ services:
   db:
     image: postgres:15-alpine
     restart: always
+    mem_limit: 1g
     environment:
       POSTGRES_USER: ${DB_USER:?DB_USER is required}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
@@ -22,12 +23,13 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Cache haute performance
+  # Cache & Queues BullMQ haute performance (noeviction + AOF pour protéger les jobs paiement et révocations JWT)
   redis:
     image: redis:7-alpine
     restart: always
+    mem_limit: 384m
     command: >
-      sh -c 'if [ -n "$$REDIS_PASSWORD" ]; then exec redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru --requirepass "$$REDIS_PASSWORD"; else exec redis-server --maxmemory 256mb --maxmemory-policy allkeys-lru; fi'
+      sh -c 'if [ -n "$$REDIS_PASSWORD" ]; then exec redis-server --maxmemory 256mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec --requirepass "$$REDIS_PASSWORD"; else exec redis-server --maxmemory 256mb --maxmemory-policy noeviction --appendonly yes --appendfsync everysec; fi'
     environment:
       REDIS_PASSWORD: ${REDIS_PASSWORD:-}
     networks:
@@ -49,6 +51,7 @@ services:
   meilisearch:
     image: getmeili/meilisearch:v1.3
     restart: always
+    mem_limit: 512m
     environment:
       MEILI_MASTER_KEY: ${MEILISEARCH_KEY:?MEILISEARCH_KEY is required}
       MEILI_NO_ANALYTICS: "true"
@@ -63,6 +66,11 @@ services:
       timeout: 5s
       retries: 5
       start_period: 10s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   # Backend API + Admin UI (manage.panyem.com)
   backend:
@@ -70,6 +78,7 @@ services:
       context: ./gadgetzone_admin
       dockerfile: Dockerfile
     restart: always
+    mem_limit: 1g
     environment:
       DB_HOST: db
       DB_PORT: 5432
@@ -135,9 +144,10 @@ services:
       context: ./gadgetzone_website
       dockerfile: Dockerfile
       args:
-        VITE_API_URL: ${VITE_API_URL:-https://manage.panyem.com/api}
+        VITE_API_URL: ${VITE_API_URL:-/api}
         VITE_SITE_URL: ${FRONTEND_URL:-https://panyem.com}
     restart: always
+    mem_limit: 256m
     depends_on:
       backend:
         condition: service_healthy
@@ -145,6 +155,11 @@ services:
       - ./uploads:/usr/share/nginx/uploads:ro
     networks:
       - gadget_network
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/robots.txt"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     logging:
       driver: "json-file"
       options:
@@ -155,6 +170,7 @@ services:
   npm:
     image: 'jc21/nginx-proxy-manager:2.12.3'
     restart: always
+    mem_limit: 256m
     ports:
       - '80:80'
       - '127.0.0.1:81:81'
@@ -164,6 +180,11 @@ services:
       - ./npm_letsencrypt:/etc/letsencrypt
     networks:
       - gadget_network
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 networks:
   gadget_network:

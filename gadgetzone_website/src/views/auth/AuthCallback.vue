@@ -14,12 +14,14 @@
 import { onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useCartStore } from '@/stores/cart'
 import { authService } from '@/services/auth'
 import { api } from '@/services/api'
 
 const router = useRouter()
 const route = useRoute()
 const authStore = useAuthStore()
+const cartStore = useCartStore()
 
 onMounted(async () => {
   const code = route.query.code as string
@@ -39,6 +41,7 @@ onMounted(async () => {
       authService.saveAuthData({ token: authToken, customer: customerData })
       authStore.token = authToken
       authStore.customer = customerData
+      await cartStore.loadCart().catch(() => {})
 
       router.push('/')
     } catch (err) {

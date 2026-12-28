@@ -435,6 +435,26 @@ router.put('/me', authenticateToken, isSeller, async (req, res) => {
             moncashNumber, natcashNumber, settings 
         } = req.body;
 
+        // Fusionner prudemment settings pour préserver KYC (identityData, statusReason, payoutPhone) et borner les frais >= 0
+        let mergedSettings = store.settings;
+        if (settings !== undefined && settings && typeof settings === 'object') {
+            const existing = (store.settings && typeof store.settings === 'object') ? store.settings : {};
+            const sanitizedIncoming = { ...settings };
+            delete sanitizedIncoming.identityData;
+            delete sanitizedIncoming.statusReason;
+            if (sanitizedIncoming.shipping?.enabledZones && Array.isArray(sanitizedIncoming.shipping.enabledZones)) {
+                sanitizedIncoming.shipping = {
+                    ...sanitizedIncoming.shipping,
+                    enabledZones: sanitizedIncoming.shipping.enabledZones.map((z) => ({
+                        ...z,
+                        baseFee: Math.min(Math.max(0, Number(z.baseFee) || 0), 50000),
+                        perItemFee: Math.min(Math.max(0, Number(z.perItemFee) || 0), 50000)
+                    }))
+                };
+            }
+            mergedSettings = { ...existing, ...sanitizedIncoming };
+        }
+
         const updateFields = {
             description: description !== undefined ? description : store.description,
             logoUrl: logoUrl !== undefined ? logoUrl : store.logoUrl,
@@ -447,7 +467,7 @@ router.put('/me', authenticateToken, isSeller, async (req, res) => {
             natcashNumber: natcashNumber !== undefined ? natcashNumber : store.natcashNumber,
             latitude: req.body.latitude !== undefined ? req.body.latitude : store.latitude,
             longitude: req.body.longitude !== undefined ? req.body.longitude : store.longitude,
-            settings: settings !== undefined ? settings : store.settings
+            settings: mergedSettings
         };
 
         if (name !== undefined && name !== store.name) {
@@ -1267,8 +1287,12 @@ router.post('/me/payouts', authenticateToken, isSeller, checkStoreActive, async 
 
         console.log(`[Payout] New request from Store #${storeId}:`, { amount: parsedAmount, method, phone, accountName });
 
-        if (!Number.isFinite(parsedAmount) || parsedAmount <= 0) {
-            return res.status(400).json({ message: 'Montant de retrait invalide.' });
+        const ALLOWED_PAYOUT_METHODS = ['MonCash', 'NatCash', 'moncash', 'natcash', 'bank_transfer', 'Virement Bancaire'];
+        if (!Number.isFinite(parsedAmount) || parsedAmount < 100) {
+            return res.status(400).json({ message: 'Le montant minimum de retrait est de 100 HTG.' });
+        }
+        if (method && !ALLOWED_PAYOUT_METHODS.includes(String(method))) {
+            return res.status(400).json({ message: 'Méthode de retrait non supportée.' });
         }
         if (!phone) {
             return res.status(400).json({ message: 'Le numéro de retrait est requis.' });

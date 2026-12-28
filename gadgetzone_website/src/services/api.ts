@@ -13,6 +13,7 @@ const API_BASE_URL = getApiBaseUrl();
 export const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 30000,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -117,7 +118,7 @@ export const disputeService = {
     return response.data
   },
   addMessage: async (id: number, content: string) => {
-    const response = await api.post(`/disputes/${id}/messages`, { content })
+    const response = await api.post(`/disputes/${id}/messages`, { message: content })
     return response.data
   }
 }

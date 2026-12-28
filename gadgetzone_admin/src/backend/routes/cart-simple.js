@@ -10,7 +10,39 @@ const tempCarts = new Map();
 const MAX_TEMP_CARTS = 5000;
 
 const getCartIdentifier = (req, res) => {
-  if (req.user?.id) return `user_${req.user.id}`;
+  if (req.user?.id) {
+    const userKey = `user_${req.user.id}`;
+    // Fusionner automatiquement le panier invité dans le panier utilisateur dès qu'il est connecté
+    const sid = req.cookies?.cart_sid;
+    if (sid && /^[a-f0-9-]{16,64}$/i.test(sid)) {
+      const guestKey = `guest_${sid}`;
+      const guestCart = tempCarts.get(guestKey);
+      if (guestCart && guestCart.items.length > 0) {
+        const userCart = getOrCreateCart(userKey);
+        for (const gItem of guestCart.items) {
+          const existing = userCart.items.find(
+            (i) => Number(i.productId) === Number(gItem.productId) && (i.offerId || null) === (gItem.offerId || null)
+          );
+          if (existing) {
+            existing.quantity += gItem.quantity;
+            existing.subtotal = existing.quantity * Number(existing.unitPrice);
+          } else {
+            userCart.items.push(gItem);
+          }
+        }
+        if (!userCart.promoCode && guestCart.promoCode) {
+          userCart.promoCode = guestCart.promoCode;
+          userCart.promoInfo = guestCart.promoInfo;
+        }
+        recalculateCartTotals(userCart);
+      }
+      tempCarts.delete(guestKey);
+      if (res) {
+        res.clearCookie('cart_sid', { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax' });
+      }
+    }
+    return userKey;
+  }
   let sid = req.cookies?.cart_sid;
   if (!sid || !/^[a-f0-9-]{16,64}$/i.test(sid)) {
     sid = crypto.randomUUID();

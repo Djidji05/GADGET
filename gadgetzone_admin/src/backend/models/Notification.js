@@ -12,7 +12,7 @@ const Notification = sequelize.define('Notification', {
         allowNull: false,
         field: 'user_id',
         references: {
-            model: 'Users',
+            model: 'users',
             key: 'id'
         },
         onDelete: 'CASCADE'

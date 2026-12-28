@@ -39,7 +39,12 @@ const getFeeRate = (method) => {
 router.get('/pending-orders', async (req, res) => {
     try {
         const orders = await Order.findAll({
-            where: { status: { [Op.in]: ['cancelled', 'cancelled_refund_pending'] } },
+            where: {
+                [Op.or]: [
+                    { status: 'cancelled_refund_pending' },
+                    { status: 'cancelled', total_paid: { [Op.gt]: 0 } }
+                ]
+            },
             include: [
                 {
                     model: User,
@@ -202,8 +207,13 @@ router.post('/', async (req, res) => {
                 throw err;
             }
 
-            // Utiliser le montant réellement payé (évite le sur-remboursement sur paiements partiels)
+            // Utiliser le montant réellement payé (interdire de rembourser une commande impayée)
             const paidAmount = Number(order.total_paid || 0);
+            if (paidAmount <= 0 && !order.transaction_id) {
+                const err = new Error('Impossible de rembourser une commande qui n\'a reçu aucun paiement.');
+                err.status = 400;
+                throw err;
+            }
             const originalAmount = paidAmount > 0 ? paidAmount : parseFloat(order.total_amount);
             const feeAmount = parseFloat((originalAmount * feeRate / 100).toFixed(2));
             const refundAmount = parseFloat((originalAmount - feeAmount).toFixed(2));

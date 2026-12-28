@@ -200,6 +200,17 @@ class PaymentController {
                 const groupTotal = orderGroup.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
                 const groupPaid = orderGroup.reduce((sum, o) => sum + Number(o.total_paid || 0), 0);
                 authoritativeAmount = Math.max(0, groupTotal - groupPaid);
+
+                // Commande gratuite (100% couverte par promo/points) : finaliser directement
+                if (groupTotal <= 0) {
+                    const { sequelize } = await import('../models/index.js');
+                    await sequelize.transaction(async (t) => {
+                        for (const o of orderGroup) {
+                            await this.paymentService.finalizePayment(o, `FREE-${Date.now()}`, 'Stripe', t);
+                        }
+                    });
+                    return res.json({ redirectUrl: null, amountProcessed: 0 });
+                }
             }
 
             if (!Number.isFinite(authoritativeAmount) || authoritativeAmount <= 0) {

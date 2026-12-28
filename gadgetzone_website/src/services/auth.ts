@@ -42,6 +42,7 @@ export interface AuthResponse {
 export interface TwoFactorChallenge {
   require2FA: true
   email: string
+  preAuthToken?: string
   message?: string
 }
 
@@ -66,6 +67,16 @@ export const authService = {
       customer: response.data.user,
       token: response.data.token
     }
+  },
+
+  // Rafraîchir le token JWT (renouvelle lastActivity pour éviter la déconnexion après 60 min)
+  refreshToken: async (): Promise<string | null> => {
+    const response = await api.post('/auth/refresh')
+    const newToken = response.data?.token || null
+    if (newToken) {
+      localStorage.setItem('customer_token', newToken)
+    }
+    return newToken
   },
 
   // Déconnexion

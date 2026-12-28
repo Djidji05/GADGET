@@ -25,7 +25,8 @@ router.get('/', authenticateToken, requireAdmin, async (req, res) => {
     }
 });
 
-const ALLOWED_DISPUTE_STATUSES = ['pending', 'open', 'in_review', 'resolved', 'rejected', 'closed'];
+const ALLOWED_DISPUTE_STATUSES = ['pending', 'under_review', 'resolved', 'closed'];
+const ALLOWED_DISPUTE_REASONS = ['not_received', 'damaged', 'wrong_item', 'other'];
 
 /**
  * POST /api/disputes
@@ -38,8 +39,10 @@ router.post('/', authenticateToken, async (req, res) => {
 
         const cleanReason = String(reason || '').trim();
         const cleanDescription = String(description || '').trim();
-        if (!order_id || cleanReason.length < 3 || cleanReason.length > 200) {
-            return res.status(400).json({ error: 'Raison du litige invalide (3 à 200 caractères requis)' });
+        if (!order_id || !ALLOWED_DISPUTE_REASONS.includes(cleanReason)) {
+            return res.status(400).json({
+                error: `Raison du litige invalide. Valeurs autorisées : ${ALLOWED_DISPUTE_REASONS.join(', ')}`
+            });
         }
         if (cleanDescription.length < 10 || cleanDescription.length > 2000) {
             return res.status(400).json({ error: 'Description invalide (10 à 2000 caractères requis)' });
@@ -56,7 +59,7 @@ router.post('/', authenticateToken, async (req, res) => {
             where: {
                 order_id,
                 user_id,
-                status: ['pending', 'open', 'in_review']
+                status: ['pending', 'under_review']
             }
         });
         if (existingOpen) {
@@ -207,7 +210,11 @@ router.get('/:id', authenticateToken, async (req, res) => {
  */
 router.post('/:id/messages', authenticateToken, async (req, res) => {
     try {
-        const { message } = req.body;
+        const rawMessage = req.body.message !== undefined ? req.body.message : req.body.content;
+        const message = String(rawMessage || '').trim();
+        if (!message) {
+            return res.status(400).json({ error: 'Le message ne peut pas être vide' });
+        }
         const dispute_id = req.params.id;
         const sender_id = req.user.id;
 

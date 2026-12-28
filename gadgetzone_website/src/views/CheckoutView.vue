@@ -1058,6 +1058,14 @@ const placeOrder = async () => {
           returnUrl: `${window.location.origin}/payment/callback?status=success&transaction_id={CHECKOUT_SESSION_ID}`
         })
 
+        if (response.data.amountProcessed === 0) {
+          for (const item of checkoutItems.value) {
+            await cartStore.removeFromCart(item.id).catch(() => {})
+          }
+          router.push(`/payment/success?orderId=${formatOrderId(order.id)}`)
+          return
+        }
+
         if (response.data.redirectUrl) {
           const safeUrl = (() => {
             try {
@@ -1095,7 +1103,13 @@ const placeOrder = async () => {
       }
     }
 
-    await cartStore.clearCart()
+    if (checkoutItems.value.length >= cartStore.items.length) {
+      await cartStore.clearCart()
+    } else {
+      for (const item of checkoutItems.value) {
+        await cartStore.removeFromCart(item.id).catch(() => {})
+      }
+    }
     router.push(`/payment/success?orderId=${formatOrderId(order.id)}`)
   } catch (error: any) {
     console.error('Error placing order:', error)

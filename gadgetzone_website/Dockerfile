@@ -8,8 +8,8 @@ RUN npm ci
 
 COPY . .
 
-# Injection des URLs pour le site client (personnalisable via --build-arg)
-ARG VITE_API_URL=https://manage.panyem.com/api
+# Injection des URLs pour le site client (same-origin /api par défaut via Nginx proxy)
+ARG VITE_API_URL=/api
 ARG VITE_SITE_URL=https://panyem.com
 ENV VITE_API_URL=$VITE_API_URL
 ENV VITE_SITE_URL=$VITE_SITE_URL
