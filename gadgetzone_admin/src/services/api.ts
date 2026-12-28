@@ -283,6 +283,18 @@ export const authService = {
     }
     return token
   },
+  async setup2FA() {
+    const response = await api.post('/auth/2fa/setup')
+    return response.data
+  },
+  async verifyEnable2FA(code: string) {
+    const response = await api.post('/auth/2fa/verify-enable', { code })
+    return response.data
+  },
+  async disable2FA(password: string) {
+    const response = await api.post('/auth/2fa/disable', { password })
+    return response.data
+  },
   logout() {
     const currentToken = localStorage.getItem('auth_token')
     const headers = currentToken ? { Authorization: `Bearer ${currentToken}` } : undefined

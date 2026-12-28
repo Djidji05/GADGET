@@ -105,6 +105,9 @@
           </div>
         </div>
       </div>
+
+      <!-- Section: 2FA Personnelle du compte connecté -->
+      <TwoFactorCard />
     </div>
 
     <!-- Sticky Action Bar -->
@@ -145,6 +148,7 @@ import { ref, onMounted, computed } from 'vue';
 import { useUIStore } from '@/stores/ui';
 import { useSidebar } from '@/composables/useSidebar';
 import { settingsService } from '@/services/api';
+import TwoFactorCard from '@/components/profile/TwoFactorCard.vue';
 import { ShieldCheck, Fingerprint, Clock, Key, Save } from 'lucide-vue-next';
 
 const uiStore = useUIStore();

@@ -247,8 +247,21 @@ router.post('/login', authLimiter, validateLogin, async (req, res) => {
       });
     }
 
-    // 🔒 VÉRIFICATION 2FA
-    if (user.two_factor_enabled) {
+    // 🔒 VÉRIFICATION 2FA (par utilisateur OU politique globale admin dans Paramètres → Sécurité)
+    let require2FAForUser = Boolean(user.two_factor_enabled);
+    if (!require2FAForUser && ['admin', 'gestionnaire'].includes(user.role)) {
+      try {
+        const Setting = (await import('../models/Setting.js')).default;
+        const global2fa = await Setting.findOne({ where: { category: 'security', key: 'two_factor_enabled' } });
+        if (global2fa && String(global2fa.value) === 'true') {
+          require2FAForUser = true;
+        }
+      } catch {
+        // Ignore si la table settings n'est pas encore initialisée
+      }
+    }
+
+    if (require2FAForUser) {
       const code = crypto.randomInt(100000, 1000000).toString();
       const expires = new Date(Date.now() + 10 * 60 * 1000); // 10 mins
 
