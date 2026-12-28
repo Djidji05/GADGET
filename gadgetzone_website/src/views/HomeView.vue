@@ -81,19 +81,20 @@
             </div>
           </div>
 
-          <!-- Carousel Indicators (toujours 2 points max quel que soit le nombre de bannières) -->
+          <!-- Carousel Indicators (1 point par bannière) -->
           <div v-if="banners.length > 1" class="absolute bottom-1.5 md:bottom-6 lg:bottom-56 left-1/2 transform -translate-x-1/2 flex items-center gap-1 z-20">
             <button
-              v-for="dotIdx in 2"
-              :key="dotIdx"
-              @click="goToBanner(dotIdx === 1 ? (currentBannerIndex - 1 + banners.length) % banners.length : (currentBannerIndex + 1) % banners.length)"
-              :aria-label="dotIdx === 1 ? 'Bannière précédente' : 'Bannière suivante'"
+              v-for="(banner, index) in banners"
+              :key="`dot-${banner.id}-${index}`"
+              @click="goToBanner(index)"
+              :aria-label="`Aller à la bannière ${index + 1}`"
+              :aria-current="currentBannerIndex === index ? 'true' : 'false'"
               class="p-1.5 flex items-center justify-center focus:outline-none"
             >
               <span
                 :class="[
                   'h-2 rounded-full transition-all shadow-sm block',
-                  currentBannerIndex % 2 === dotIdx - 1
+                  currentBannerIndex === index
                     ? 'bg-white w-6 md:w-8'
                     : 'bg-white/50 hover:bg-white/80 w-2'
                 ]"
