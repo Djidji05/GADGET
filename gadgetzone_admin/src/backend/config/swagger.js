@@ -23,7 +23,7 @@ const options = {
                 description: 'Development server'
             },
             {
-                url: 'https://api.panyem.com',
+                url: 'https://manage.panyem.com/api',
                 description: 'Production server'
             }
         ],

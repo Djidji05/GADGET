@@ -39,7 +39,7 @@ const { isMobile, isTablet, isDesktop } = useDevice()
 
 // Check if current route is an auth page
 const isAuthPage = computed(() => {
-  return route.path === '/login' || route.path === '/register' || route.path === '/forgot-password' || route.path === '/reset-password'
+  return route.path === '/login' || route.path === '/register' || route.path === '/forgot-password' || route.path === '/reset-password' || route.path === '/auth/callback'
 })
 
 // Check if current route is a seller page

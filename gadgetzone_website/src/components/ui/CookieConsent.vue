@@ -16,6 +16,9 @@
           </div>
         </div>
         <div class="cookie-actions">
+          <button @click="declineCookies" class="btn-decline">
+            Refuser
+          </button>
           <button @click="acceptCookies" class="btn-accept">
             {{ $t('common.cookie_accept') }}
           </button>
@@ -38,7 +41,7 @@ onMounted(() => {
     setTimeout(() => {
       accepted.value = false
     }, 1000)
-  } else {
+  } else if (consent === 'true') {
     // Already accepted, inject scripts
     analyticsService.injectScripts()
   }
@@ -49,6 +52,11 @@ const acceptCookies = () => {
   accepted.value = true
   // Inject scripts immediately after acceptance
   analyticsService.injectScripts()
+}
+
+const declineCookies = () => {
+  localStorage.setItem('cookie_consent', 'false')
+  accepted.value = true
 }
 </script>
 
@@ -127,6 +135,27 @@ const acceptCookies = () => {
 
 .cookie-actions {
   flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.btn-decline {
+  background: transparent;
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 0.75rem 1.25rem;
+  border-radius: 0.75rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.btn-decline:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
 }
 
 .btn-accept {

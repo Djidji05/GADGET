@@ -205,7 +205,7 @@ router.put('/:id/reject', authenticateToken, requireAdmin, async (req, res) => {
                 const vendorUser = await User.findByPk(userId);
                 if (vendorUser && vendorUser.email) {
                     const template = emailTemplates.vendorPayoutRejected(
-                        vendorUser.name || payout.store.name || 'Vendeur',
+                        vendorUser.name || payoutStore.name || 'Vendeur',
                         payout.amount,
                         reason
                     );

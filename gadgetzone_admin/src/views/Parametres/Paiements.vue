@@ -88,7 +88,14 @@
                 </select>
               </div>
               <div class="flex items-center gap-3">
-                <input type="checkbox" id="auto-convert" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-600" checked />
+                <input
+                  type="checkbox"
+                  id="auto-convert"
+                  v-model="settings.auto_exchange_rate"
+                  true-value="true"
+                  false-value="false"
+                  class="w-4 h-4 rounded text-blue-600 focus:ring-blue-600"
+                />
                 <label for="auto-convert" class="text-sm text-gray-600 dark:text-gray-400">Appliquer les taux de change automatiques (BNC/BRH)</label>
               </div>
             </div>
@@ -155,6 +162,7 @@ interface PaymentMethod {
 }
 
 interface PaymentSettings {
+  moncash_enabled: string;
   moncash_client_id: string;
   moncash_client_secret: string;
   moncash_sandbox: string;
@@ -162,6 +170,7 @@ interface PaymentSettings {
   bank_transfer_enabled: string;
   cod_enabled: string;
   default_currency: string;
+  auto_exchange_rate: string;
 }
 
 const uiStore = useUIStore();
@@ -178,13 +187,15 @@ const paymentMethods = ref<PaymentMethod[]>([
 ]);
 
 const settings = ref<PaymentSettings>({
+  moncash_enabled: 'true',
   moncash_client_id: '',
   moncash_client_secret: '',
   moncash_sandbox: 'true',
   natcash_enabled: 'false',
   bank_transfer_enabled: 'false',
   cod_enabled: 'true',
-  default_currency: 'HTG'
+  default_currency: 'HTG',
+  auto_exchange_rate: 'true'
 });
 
 const loadSettings = async () => {
@@ -192,16 +203,19 @@ const loadSettings = async () => {
     loading.value = true;
     const data = await settingsService.get('payment');
     settings.value = {
+      moncash_enabled: String(data.moncash_enabled ?? 'true'),
       moncash_client_id: data.moncash_client_id || '',
       moncash_client_secret: data.moncash_client_secret || '',
       moncash_sandbox: String(data.moncash_sandbox || 'true'),
       natcash_enabled: String(data.natcash_enabled || 'false'),
       bank_transfer_enabled: String(data.bank_transfer_enabled || 'false'),
       cod_enabled: String(data.cod_enabled || 'true'),
-      default_currency: data.default_currency || 'HTG'
+      default_currency: data.default_currency || 'HTG',
+      auto_exchange_rate: String(data.auto_exchange_rate ?? 'true')
     };
     
     // Sync payment methods enabled state with settings
+    paymentMethods.value[0].enabled = settings.value.moncash_enabled === 'true';
     paymentMethods.value[1].enabled = settings.value.natcash_enabled === 'true';
     paymentMethods.value[2].enabled = settings.value.bank_transfer_enabled === 'true';
     paymentMethods.value[3].enabled = settings.value.cod_enabled === 'true';
@@ -215,6 +229,7 @@ const loadSettings = async () => {
 
 // Update settings when toggles are clicked
 watch(() => paymentMethods.value, (newVal) => {
+  settings.value.moncash_enabled = newVal[0].enabled ? 'true' : 'false';
   settings.value.natcash_enabled = newVal[1].enabled ? 'true' : 'false';
   settings.value.bank_transfer_enabled = newVal[2].enabled ? 'true' : 'false';
   settings.value.cod_enabled = newVal[3].enabled ? 'true' : 'false';

@@ -2,8 +2,6 @@ import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import vueDevTools from 'vite-plugin-vue-devtools'
-import { VitePWA } from 'vite-plugin-pwa'
 
 function fontDisplaySwapPlugin() {
   return {
@@ -30,53 +28,11 @@ function fontDisplaySwapPlugin() {
   }
 }
 
-function asyncCssPlugin() {
-  return {
-    name: 'async-css-plugin',
-    transformIndexHtml(html: string) {
-      return html.replace(
-        /<link rel="stylesheet"([^>]*)\s+href="([^"]+\.css)"([^>]*)>/g,
-        '<link rel="preload"$1 href="$2"$3 as="style" onload="this.onload=null;this.rel=\'stylesheet\'"><noscript><link rel="stylesheet"$1 href="$2"$3></noscript>'
-      );
-    }
-  }
-}
-
 // https://vite.dev/config/
 export default defineConfig(({ mode }) => ({
   plugins: [
     fontDisplaySwapPlugin(),
     vue(),
-    VitePWA({
-      registerType: 'autoUpdate',
-      injectRegister: null,
-      manifest: false,
-      workbox: {
-        maximumFileSizeToCacheInBytes: 512 * 1024,
-        globIgnores: [
-          '**/html5-qrcode*',
-          '**/charts*',
-          '**/images/panyem_logo.PNG',
-          '**/images/Flyer_*',
-          '**/images/Volcan.png',
-          '**/images/manette.png',
-          '**/images/support magnetique.png',
-          '**/images/Tensionmetre.png',
-          '**/images/Stand.png',
-          '**/images/Imprimante.png',
-          '**/Dashboard*',
-          '**/AddProduct*',
-          '**/Reports*',
-          '**/Transactions*',
-          '**/Payments*',
-          '**/Seller*'
-        ]
-      },
-      devOptions: {
-        enabled: false
-      }
-    }),
-    // vueDevTools(),
   ],
   resolve: {
     alias: {

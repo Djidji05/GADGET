@@ -179,12 +179,12 @@ export const uploadLimiter = rateLimit({
 });
 
 /**
- * Rate limiter strict pour les Webhooks de paiement
- * Limite: 10 requêtes par minute par IP
+ * Rate limiter pour les Webhooks de paiement (protégé par signature HMAC/Stripe)
+ * Limite: 200 requêtes par minute par IP pour absorber les pics et retries
  */
 export const webhookLimiter = rateLimit({
     windowMs: 60 * 1000,
-    max: 10,
+    max: 200,
     message: {
         error: 'Trop de tentatives de Webhook',
         message: 'Accès limité pour protéger l\'infrastructure.'

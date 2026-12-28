@@ -506,11 +506,13 @@ const applyPromo = async () => {
 
 const removePromoCode = async () => {
   try {
+    const api = (await import('@/services/api')).default
+    await api.delete('/cart/promo')
     await cartStore.loadCart()
     promoCode.value = ''
     uiStore.showToast(t('cart.promo_removed') || 'Code promo retiré', 'success')
   } catch (err) {
-    console.error('Failed to reload cart:', err)
+    console.error('Failed to remove promo code:', err)
   }
 }
 </script>

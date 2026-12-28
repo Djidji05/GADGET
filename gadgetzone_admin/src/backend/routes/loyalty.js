@@ -118,22 +118,20 @@ router.get('/leaderboard', async (req, res) => {
             include: [{
                 model: User,
                 as: 'user',
-                attributes: ['id', 'name', 'email']
+                attributes: ['id', 'name']
             }]
         });
 
         const formatted = topAccounts.map((acc, index) => {
-            const userName = acc.user?.name || 'Client';
-            // Masquer l'email pour des raisons de confidentialité
-            const emailParts = (acc.user?.email || '').split('@');
-            const maskedEmail = emailParts.length === 2 
-                ? `${emailParts[0].substring(0, 3)}***@${emailParts[1]}` 
-                : '***';
+            const rawName = (acc.user?.name || 'Client').trim();
+            const parts = rawName.split(/\s+/);
+            const displayName = parts.length > 1
+                ? `${parts[0]} ${parts[1].charAt(0).toUpperCase()}.`
+                : parts[0];
 
             return {
                 rank: index + 1,
-                name: userName,
-                email: maskedEmail,
+                name: displayName,
                 lifetime_points: acc.lifetime_points,
                 tier: acc.tier || loyaltyService.calculateTier(acc.lifetime_points)
             };

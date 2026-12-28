@@ -723,9 +723,10 @@ export default class PaymentService extends BaseService {
             }
 
             await sequelize.transaction(async (t) => {
+                const PAYABLE_STATUSES = ['pending', 'awaiting_payment', 'partial', 'unpaid'];
                 for (const o of orderGroup) {
                     const lockedO = await Order.findByPk(o.id, { transaction: t, lock: t.LOCK.UPDATE });
-                    if (!lockedO || lockedO.status === 'confirmed') continue;
+                    if (!lockedO || !PAYABLE_STATUSES.includes(lockedO.status)) continue;
                     await lockedO.update({ total_paid: Number(lockedO.total_amount) }, { transaction: t });
                     await this.finalizePayment(lockedO, sessionDetails.payment_intent || transactionId, 'Stripe', t);
                 }

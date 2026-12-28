@@ -31,7 +31,7 @@
             </div>
           </div>
           <div class="flex items-start space-x-3">
-            <i class="las fa-shield-alt text-blue-600 mt-1"></i>
+            <i class="las la-shield-alt text-blue-600 mt-1"></i>
             <div>
               <p class="font-medium">Sécurité</p>
               <p class="text-sm text-gray-600">La transaction a été bloquée pour votre sécurité</p>

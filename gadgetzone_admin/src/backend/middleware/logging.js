@@ -106,7 +106,7 @@ export const logError = (error, req = null, additionalContext = {}) => {
 
   console.error('❌ ERROR:', JSON.stringify(errorLog, null, 2));
 
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_FILE_LOGS === 'true') {
     const logDir = path.join(__dirname, '../../logs');
     const errorLogFile = path.join(logDir, `errors-${new Date().toISOString().split('T')[0]}.log`);
     appendLogAsync(errorLogFile, JSON.stringify(errorLog) + '\n');
@@ -130,7 +130,7 @@ export const logSecurity = (event, req, details = {}) => {
 
   console.warn('🔒 SECURITY:', JSON.stringify(securityLog, null, 2));
 
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_FILE_LOGS === 'true') {
     const logDir = path.join(__dirname, '../../logs');
     const securityLogFile = path.join(logDir, `security-${new Date().toISOString().split('T')[0]}.log`);
     appendLogAsync(securityLogFile, JSON.stringify(securityLog) + '\n');
@@ -151,7 +151,7 @@ export const logPerformance = (operation, duration, metadata = {}) => {
 
   console.log(`⚡ PERF: ${operation} - ${duration}ms`);
 
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_FILE_LOGS === 'true') {
     const logDir = path.join(__dirname, '../../logs');
     const perfLogFile = path.join(logDir, `performance-${new Date().toISOString().split('T')[0]}.log`);
     appendLogAsync(perfLogFile, JSON.stringify(perfLog) + '\n');
@@ -172,7 +172,7 @@ export const logActivity = (action, userId, details = {}) => {
 
   console.log(`📝 ACTIVITY: ${action} - User: ${userId}`);
 
-  if (process.env.NODE_ENV === 'production') {
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_FILE_LOGS === 'true') {
     const logDir = path.join(__dirname, '../../logs');
     const activityLogFile = path.join(logDir, `activity-${new Date().toISOString().split('T')[0]}.log`);
     appendLogAsync(activityLogFile, JSON.stringify(activityLog) + '\n');
@@ -180,6 +180,7 @@ export const logActivity = (action, userId, details = {}) => {
 };
 
 const logToFile = (data) => {
+  if (process.env.ENABLE_FILE_LOGS !== 'true') return;
   const logDir = path.join(__dirname, '../../logs');
   const logFile = path.join(logDir, `access-${new Date().toISOString().split('T')[0]}.log`);
   appendLogAsync(logFile, JSON.stringify(data) + '\n');
@@ -202,9 +203,39 @@ export const asyncErrorLogger = (err, req, res, next) => {
 export const healthCheck = async () => {
   const { default: sequelize } = await import('../config/database.js');
   await sequelize.authenticate();
+
+  let redisStatus = 'disabled';
+  try {
+    const { default: redisClient } = await import('../config/redis.js');
+    if (redisClient && typeof redisClient.ping === 'function') {
+      const pong = await Promise.race([
+        redisClient.ping(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 1500))
+      ]);
+      redisStatus = pong === 'PONG' ? 'connected' : 'degraded';
+    }
+  } catch {
+    redisStatus = 'disconnected';
+  }
+
+  let meilisearchStatus = 'disabled';
+  if (process.env.MEILISEARCH_HOST) {
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 1500);
+      const resp = await fetch(`${process.env.MEILISEARCH_HOST.replace(/\/+$/, '')}/health`, { signal: controller.signal });
+      clearTimeout(timer);
+      meilisearchStatus = resp.ok ? 'connected' : 'degraded';
+    } catch {
+      meilisearchStatus = 'disconnected';
+    }
+  }
+
   return {
     timestamp: new Date().toISOString(),
     uptime: Math.floor(process.uptime()),
-    database: 'connected'
+    database: 'connected',
+    redis: redisStatus,
+    meilisearch: meilisearchStatus
   };
 };

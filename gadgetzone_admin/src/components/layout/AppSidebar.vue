@@ -342,6 +342,7 @@ const allMenuGroups: MenuGroup[] = [
         subItems: [
           { name: "Vue d'ensemble", path: "/finance" },
           { name: "Paiements & Retraits", path: "/paiements" },
+          { name: "Rapports", path: "/rapports" },
         ],
       },
       {
@@ -373,11 +374,6 @@ const allMenuGroups: MenuGroup[] = [
         icon: PageIcon,
         name: "Blog",
         path: "/marketing/blog",
-      },
-      {
-        icon: PageIcon,
-        name: "Pages Statiques",
-        path: "/parametres/pages",
       },
       {
         icon: PageIcon,

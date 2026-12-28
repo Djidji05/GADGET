@@ -67,7 +67,7 @@ class ProductController {
             res.json(result.products || result);
         } catch (error) {
             console.error('❌ Controller Error [searchProducts]:', error);
-            res.status(500).json({ error: 'Search failed', message: error.message });
+            res.status(500).json({ error: 'Search failed', message: process.env.NODE_ENV === 'production' ? 'Erreur serveur interne' : error.message });
         }
     };
 
@@ -86,7 +86,7 @@ class ProductController {
             res.json(result.products || result);
         } catch (error) {
             console.error('❌ Controller Error [getNewProducts]:', error);
-            res.status(500).json({ error: 'Failed to fetch new products', message: error.message });
+            res.status(500).json({ error: 'Failed to fetch new products', message: process.env.NODE_ENV === 'production' ? 'Erreur serveur interne' : error.message });
         }
     };
 
@@ -96,7 +96,7 @@ class ProductController {
             res.json(products);
         } catch (error) {
             console.error('❌ Controller Error [getFeaturedProducts]:', error);
-            res.status(500).json({ error: 'Failed to fetch featured products', message: error.message });
+            res.status(500).json({ error: 'Failed to fetch featured products', message: process.env.NODE_ENV === 'production' ? 'Erreur serveur interne' : error.message });
         }
     };
 
@@ -111,7 +111,7 @@ class ProductController {
             res.json(product);
         } catch (error) {
             console.error('❌ Controller Error [getProductById]:', error);
-            res.status(500).json({ error: 'Failed to fetch product', message: error.message });
+            res.status(500).json({ error: 'Failed to fetch product', message: process.env.NODE_ENV === 'production' ? 'Erreur serveur interne' : error.message });
         }
     };
 
@@ -236,7 +236,7 @@ class ProductController {
             res.status(204).send();
         } catch (error) {
             console.error('❌ Controller Error [deleteProduct]:', error);
-            res.status(500).json({ error: 'Failed to delete product', message: error.message });
+            res.status(500).json({ error: 'Failed to delete product', message: process.env.NODE_ENV === 'production' ? 'Erreur serveur interne' : error.message });
         }
     };
 
@@ -270,7 +270,7 @@ class ProductController {
             res.json({ ids });
         } catch (error) {
             console.error('❌ Controller Error [searchByImage]:', error);
-            res.status(500).json({ error: 'Échec de la recherche par image', message: error.message });
+            res.status(500).json({ error: 'Échec de la recherche par image', message: process.env.NODE_ENV === 'production' ? 'Erreur serveur interne' : error.message });
         }
     };
 }

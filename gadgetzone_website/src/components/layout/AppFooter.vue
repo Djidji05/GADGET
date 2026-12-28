@@ -183,7 +183,7 @@
               <div class="w-8 h-8 rounded bg-gray-800 flex items-center justify-center flex-shrink-0 text-blue-500">
                 <i class="fas fa-envelope"></i>
               </div>
-              <span class="hover:text-blue-400 transition-colors text-sm">support@panyem.ht</span>
+              <span class="hover:text-blue-400 transition-colors text-sm">support@panyem.com</span>
             </li>
             <li class="flex items-start gap-3">
               <div class="w-8 h-8 rounded bg-gray-800 flex items-center justify-center flex-shrink-0 text-blue-500">

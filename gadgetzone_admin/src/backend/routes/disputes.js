@@ -25,6 +25,8 @@ router.get('/', authenticateToken, requireAdmin, async (req, res) => {
     }
 });
 
+const ALLOWED_DISPUTE_STATUSES = ['pending', 'open', 'in_review', 'resolved', 'rejected', 'closed'];
+
 /**
  * POST /api/disputes
  * Ouvrir un nouveau litige
@@ -34,17 +36,38 @@ router.post('/', authenticateToken, async (req, res) => {
         const { order_id, reason, description } = req.body;
         const user_id = req.user.id;
 
+        const cleanReason = String(reason || '').trim();
+        const cleanDescription = String(description || '').trim();
+        if (!order_id || cleanReason.length < 3 || cleanReason.length > 200) {
+            return res.status(400).json({ error: 'Raison du litige invalide (3 à 200 caractères requis)' });
+        }
+        if (cleanDescription.length < 10 || cleanDescription.length > 2000) {
+            return res.status(400).json({ error: 'Description invalide (10 à 2000 caractères requis)' });
+        }
+
         const order = await Order.findByPk(order_id);
         if (!order) return res.status(404).json({ error: 'Commande non trouvée' });
 
         // Vérifier que la commande appartient à l'utilisateur
         if (order.user_id !== user_id) return res.status(403).json({ error: 'Action non autorisée' });
 
+        // Empêcher les doublons de litige ouvert sur la même commande
+        const existingOpen = await Dispute.findOne({
+            where: {
+                order_id,
+                user_id,
+                status: ['pending', 'open', 'in_review']
+            }
+        });
+        if (existingOpen) {
+            return res.status(409).json({ error: 'Un litige est déjà ouvert pour cette commande', dispute: existingOpen });
+        }
+
         const dispute = await Dispute.create({
             order_id,
             user_id,
-            reason,
-            description,
+            reason: cleanReason,
+            description: cleanDescription,
             status: 'pending'
         });
 
@@ -237,6 +260,11 @@ router.post('/:id/messages', authenticateToken, async (req, res) => {
 router.patch('/:id/status', authenticateToken, requireAdmin, async (req, res) => {
     try {
         const { status } = req.body;
+        if (!status || !ALLOWED_DISPUTE_STATUSES.includes(status)) {
+            return res.status(400).json({
+                error: `Statut invalide. Valeurs autorisées : ${ALLOWED_DISPUTE_STATUSES.join(', ')}`
+            });
+        }
         const dispute = await Dispute.findByPk(req.params.id);
         if (!dispute) return res.status(404).json({ error: 'Litige non trouvé' });
 

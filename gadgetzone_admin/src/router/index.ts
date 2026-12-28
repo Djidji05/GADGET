@@ -484,7 +484,8 @@ const router = createRouter({
       component: () => import('../views/Parametres/AlertesSecurite.vue'),
       meta: {
         title: 'Alertes de Sécurité',
-        requiresAdmin: true
+        requiresAdmin: true,
+        requiresSuperAdmin: true
       },
     },
     {

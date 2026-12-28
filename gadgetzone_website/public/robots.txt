@@ -1,4 +1,14 @@
 User-agent: *
 Allow: /
+Disallow: /seller/
+Disallow: /account/
+Disallow: /checkout
+Disallow: /cart
+Disallow: /orders
+Disallow: /login
+Disallow: /register
+Disallow: /auth/
+Disallow: /forgot-password
+Disallow: /reset-password
 
 Sitemap: https://panyem.com/sitemap.xml

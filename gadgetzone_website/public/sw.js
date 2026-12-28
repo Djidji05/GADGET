@@ -28,8 +28,14 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
   
-  // ⚡ Ignorer les requêtes API, SSE et uploads (toujours réseau)
-  if (url.pathname.startsWith('/api') || url.pathname.startsWith('/sse') || url.pathname.startsWith('/uploads')) return
+  // ⚡ Ignorer les requêtes API, SSE, uploads, robots et sitemap (toujours réseau)
+  if (
+    url.pathname.startsWith('/api') ||
+    url.pathname.startsWith('/sse') ||
+    url.pathname.startsWith('/uploads') ||
+    url.pathname === '/robots.txt' ||
+    url.pathname === '/sitemap.xml'
+  ) return
 
   // 🖼️ Assets statiques : Cache-first avec fallback réseau
   if (event.request.destination === 'image' || 

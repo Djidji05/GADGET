@@ -78,7 +78,7 @@
               <input 
                 type="url" 
                 v-model="settings.site_url" 
-                placeholder="https://panyem.ht" 
+                placeholder="https://panyem.com" 
                 class="w-full rounded-lg border-[1.5px] border-stroke bg-transparent py-3 px-5 outline-none transition focus:border-blue-600 dark:border-form-strokedark dark:bg-form-input" 
               />
             </div>
@@ -98,7 +98,7 @@
               <input 
                 type="email" 
                 v-model="settings.contact_email" 
-                placeholder="contact@panyem.ht" 
+                placeholder="contact@panyem.com" 
                 class="w-full rounded-lg border-[1.5px] border-stroke bg-transparent py-3 px-5 outline-none transition focus:border-blue-600 dark:border-form-strokedark dark:bg-form-input" 
               />
             </div>

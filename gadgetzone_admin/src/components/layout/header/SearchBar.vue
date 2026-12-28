@@ -96,7 +96,7 @@
             </div>
             <div class="flex-1 min-w-0">
               <p class="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{{ product.name }}</p>
-              <p class="text-xs text-gray-500 truncate">{{ product.price }} $</p>
+              <p class="text-xs text-gray-500 truncate">{{ product.price }} HTG</p>
             </div>
           </router-link>
         </div>

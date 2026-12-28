@@ -1,4 +1,6 @@
 import express from 'express';
+import dns from 'node:dns';
+import net from 'node:net';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,6 +92,31 @@ const ogJpegCache = new Map();
 const OG_CACHE_MAX = 150;
 const OG_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
+const isPrivateOrReservedIp = (ip) => {
+  if (!ip || typeof ip !== 'string') return true;
+  const clean = ip.replace(/^::ffff:/i, '');
+  if (net.isIPv4(clean)) {
+    const parts = clean.split('.').map(Number);
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true; // CGNAT
+    if (a >= 224) return true; // multicast / reserved
+    return false;
+  }
+  if (net.isIPv6(clean)) {
+    const lower = clean.toLowerCase();
+    if (lower === '::1' || lower === '::' || lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80')) {
+      return true;
+    }
+    return false;
+  }
+  return true;
+};
+
 const loadImageBuffer = async (rawImageUrl) => {
   const extracted = extractImageUrl(rawImageUrl);
   if (!extracted) return null;
@@ -98,7 +125,7 @@ const loadImageBuffer = async (rawImageUrl) => {
   const uploadsMatch = extracted.match(/\/uploads\/(.+)$/);
   if (uploadsMatch && !uploadsMatch[1].includes('..')) {
     const candidate = path.resolve(UPLOADS_ROOT, uploadsMatch[1]);
-    if (candidate.startsWith(UPLOADS_ROOT)) {
+    if (candidate.startsWith(UPLOADS_ROOT + path.sep)) {
       try {
         return await fs.promises.readFile(candidate);
       } catch {
@@ -107,13 +134,25 @@ const loadImageBuffer = async (rawImageUrl) => {
     }
   }
 
-  // 2. Remote HTTPS image (e.g. Cloudinary)
+  // 2. Remote HTTPS image (e.g. Cloudinary) with SSRF protection
   if (/^https:\/\//i.test(extracted)) {
     try {
       const parsed = new URL(extracted);
       const host = parsed.hostname.toLowerCase();
-      if (host === 'localhost' || host === '127.0.0.1' || host.endsWith('.local')) return null;
-      const resp = await axios.get(extracted, { responseType: 'arraybuffer', timeout: 5000, maxContentLength: 8 * 1024 * 1024 });
+      if (!host || host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) return null;
+      if (net.isIP(host) && isPrivateOrReservedIp(host)) return null;
+
+      const resolved = await dns.promises.lookup(host, { all: true });
+      if (!resolved.length || resolved.some((entry) => isPrivateOrReservedIp(entry.address))) {
+        return null;
+      }
+
+      const resp = await axios.get(extracted, {
+        responseType: 'arraybuffer',
+        timeout: 5000,
+        maxRedirects: 0,
+        maxContentLength: 8 * 1024 * 1024
+      });
       return Buffer.from(resp.data);
     } catch {
       return null;

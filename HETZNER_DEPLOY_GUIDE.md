@@ -36,9 +36,11 @@ Copiez et remplissez ces valeurs :
 DB_USER=postgres
 DB_PASSWORD=votre_mot_de_passe_robuste
 DB_NAME=htfasil
+REDIS_PASSWORD=votre_mot_de_passe_redis
 MEILISEARCH_KEY=votre_cle_meilisearch_32_octets
 JWT_SECRET=une_cle_secrete_tres_longue_et_aleatoire
 FRONTEND_URL=https://panyem.com
+BACKEND_URL=https://manage.panyem.com
 ALLOWED_ORIGINS=https://panyem.com,https://www.panyem.com,https://manage.panyem.com
 VITE_API_URL=https://manage.panyem.com/api
 ```  

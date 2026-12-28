@@ -2,7 +2,7 @@ import express from 'express';
 import { Op } from 'sequelize';
 import bcrypt from 'bcrypt';
 import { User, Store } from '../models/index.js';
-import { authenticateToken, requireAdmin, hasPermission, requireSuperAdmin, invalidateUserCache } from '../middleware/auth.js';
+import { authenticateToken, requireAdmin, hasPermission, requireSuperAdmin, invalidateUserCache, revokeUserTokens } from '../middleware/auth.js';
 import { notifyNewSystemUser } from '../utils/notificationHelper.js';
 
 const router = express.Router();
@@ -26,8 +26,8 @@ router.get('/', authenticateToken, hasPermission('manage_users'), async (req, re
         const userWhere = {};
         if (search) {
             userWhere[Op.or] = [
-                { name: { [Op.like]: `%${search}%` } },
-                { email: { [Op.like]: `%${search}%` } }
+                { name: { [Op.iLike]: `%${search}%` } },
+                { email: { [Op.iLike]: `%${search}%` } }
             ];
         }
 
@@ -216,8 +216,14 @@ router.put('/:id', authenticateToken, requireSuperAdmin, async (req, res) => {
             updates.password = await bcrypt.hash(password, saltRounds);
         }
 
+        const roleChanged = Boolean(updates.role && updates.role !== user.role);
+        const passwordChanged = Boolean(updates.password);
         await user.update(updates);
-        invalidateUserCache(user.id);
+        if (roleChanged || passwordChanged) {
+            revokeUserTokens(user.id);
+        } else {
+            invalidateUserCache(user.id);
+        }
 
         const safeUser = user.toJSON();
         SAFE_USER_EXCLUDE.forEach((f) => delete safeUser[f]);
@@ -252,7 +258,7 @@ router.delete('/:id', authenticateToken, requireSuperAdmin, async (req, res) => 
         }
 
         await user.destroy();
-        invalidateUserCache(user.id);
+        revokeUserTokens(user.id);
         res.json({ message: 'Utilisateur supprimé avec succès' });
     } catch (error) {
         console.error('Error deleting user:', error);

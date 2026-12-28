@@ -386,13 +386,18 @@ class PaymentController {
                                 for (const o of payableOrders) {
                                     const due = Math.max(0, Number(o.total_amount || 0) - Number(o.total_paid || 0));
                                     if (transactionId && due > 0) {
-                                        await OrderPayment.create({
-                                            order_id: o.id,
-                                            amount: due,
-                                            payment_method: 'Stripe',
-                                            transaction_id: transactionId,
-                                            status: 'completed'
-                                        }, { transaction: t }).catch(() => {});
+                                        try {
+                                            const paymentTxId = payableOrders.length > 1 ? `${transactionId}#${o.id}` : transactionId;
+                                            await OrderPayment.create({
+                                                order_id: o.id,
+                                                amount: due,
+                                                payment_method: 'Stripe',
+                                                transaction_id: paymentTxId,
+                                                status: 'paid'
+                                            }, { transaction: t });
+                                        } catch (paymentErr) {
+                                            console.warn(`⚠️ OrderPayment create warning [Order ${o.id}]:`, paymentErr.message);
+                                        }
                                     }
                                     await o.update({ total_paid: Number(o.total_amount) }, { transaction: t });
                                     await this.paymentService.finalizePayment(o, transactionId, 'Stripe', t);

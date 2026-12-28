@@ -129,7 +129,7 @@ class AIController {
 Tu es un expert du commerce en ligne et un coach business qui parle Français, Créole Haïtien et Anglais.
 Tu dois TOUJOURS répondre dans la langue du vendeur.
 
-=== MANUEL INTERNE HTFASIL - CONFIDENTIEL ===
+=== MANUEL INTERNE PANYEM - CONFIDENTIEL ===
 
 ## 1. COMMISSIONS ET FRAIS
 - Appareils électroniques (téléphones, laptops, tablettes, accessoires tech, etc.): 5,5% sur chaque vente
@@ -178,7 +178,7 @@ Tu dois TOUJOURS répondre dans la langue du vendeur.
 - En cas de litige avec un acheteur, Panyem tranche la décision finale
 - Les comptes avec trop de mauvaises critiques peuvent être suspendus
 
-## 6. AVANTAGES VENDEUR HTFASIL
+## 6. AVANTAGES VENDEUR PANYEM
 - Accès à des milliers de clients potentiels en Haïti
 - Tableau de bord professionnel avec statistiques en temps réel
 - Support client dédié aux vendeurs

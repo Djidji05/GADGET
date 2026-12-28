@@ -1,16 +1,29 @@
 import express from 'express';
+import crypto from 'node:crypto';
 import { Product, Promotion } from '../models/index.js';
 import { optionalAuth } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Stockage temporaire en mémoire borné (clé par user_id si connecté, sinon IP)
+// Stockage temporaire en mémoire borné (clé par user_id si connecté, sinon cookie de session aléatoire)
 const tempCarts = new Map();
 const MAX_TEMP_CARTS = 5000;
 
-const getCartIdentifier = (req) => {
+const getCartIdentifier = (req, res) => {
   if (req.user?.id) return `user_${req.user.id}`;
-  return `ip_${req.ip || 'anonymous'}`;
+  let sid = req.cookies?.cart_sid;
+  if (!sid || !/^[a-f0-9-]{16,64}$/i.test(sid)) {
+    sid = crypto.randomUUID();
+    if (res) {
+      res.cookie('cart_sid', sid, {
+        httpOnly: true,
+        secure: process.env.NODE_ENV === 'production',
+        sameSite: 'lax',
+        maxAge: 7 * 24 * 60 * 60 * 1000
+      });
+    }
+  }
+  return `guest_${sid}`;
 };
 
 const getOrCreateCart = (identifier) => {
@@ -55,11 +68,25 @@ const recalculateCartTotals = (cart) => {
 // Obtenir le panier (publique ou authentifié)
 router.get('/', optionalAuth, async (req, res) => {
   try {
-    const cart = getOrCreateCart(getCartIdentifier(req));
+    const cart = getOrCreateCart(getCartIdentifier(req, res));
     res.json(cart);
   } catch (error) {
     console.error('Get cart error:', error);
     res.status(500).json({ message: 'Erreur lors de la récupération du panier' });
+  }
+});
+
+// Retirer le code promo du panier
+router.delete('/promo', optionalAuth, async (req, res) => {
+  try {
+    const cart = getOrCreateCart(getCartIdentifier(req, res));
+    cart.promoCode = null;
+    cart.promoInfo = null;
+    recalculateCartTotals(cart);
+    res.json(cart);
+  } catch (error) {
+    console.error('Remove promo error:', error);
+    res.status(500).json({ message: 'Erreur lors de la suppression du code promo' });
   }
 });
 
@@ -82,7 +109,7 @@ router.post('/add', optionalAuth, async (req, res) => {
       return res.status(404).json({ message: 'Produit non trouvé' });
     }
 
-    const cart = getOrCreateCart(getCartIdentifier(req));
+    const cart = getOrCreateCart(getCartIdentifier(req, res));
     const normalizedOfferId = offerId ? Number(offerId) : null;
 
     let cartItem = cart.items.find(
@@ -130,7 +157,7 @@ router.put('/items/:itemId', optionalAuth, async (req, res) => {
       return res.status(400).json({ message: 'La quantité doit être supérieure à 0' });
     }
 
-    const cart = getOrCreateCart(getCartIdentifier(req));
+    const cart = getOrCreateCart(getCartIdentifier(req, res));
     const cartItem = cart.items.find((item) => item.id === parseInt(itemId, 10));
     if (!cartItem) {
       return res.status(404).json({ message: 'Article non trouvé dans le panier' });
@@ -156,7 +183,7 @@ router.put('/items/:itemId', optionalAuth, async (req, res) => {
 router.delete('/items/:itemId', optionalAuth, async (req, res) => {
   try {
     const { itemId } = req.params;
-    const cart = getOrCreateCart(getCartIdentifier(req));
+    const cart = getOrCreateCart(getCartIdentifier(req, res));
 
     const itemIndex = cart.items.findIndex((item) => item.id === parseInt(itemId, 10));
     if (itemIndex === -1) {
@@ -176,7 +203,7 @@ router.delete('/items/:itemId', optionalAuth, async (req, res) => {
 // Vider le panier
 router.delete('/clear', optionalAuth, async (req, res) => {
   try {
-    tempCarts.delete(getCartIdentifier(req));
+    tempCarts.delete(getCartIdentifier(req, res));
     res.json({ message: 'Panier vidé avec succès' });
   } catch (error) {
     console.error('Clear cart error:', error);
@@ -188,7 +215,7 @@ router.delete('/clear', optionalAuth, async (req, res) => {
 router.post('/promo', optionalAuth, async (req, res) => {
   try {
     const { code } = req.body;
-    const cart = getOrCreateCart(getCartIdentifier(req));
+    const cart = getOrCreateCart(getCartIdentifier(req, res));
 
     if (!code) {
       cart.discount = 0;

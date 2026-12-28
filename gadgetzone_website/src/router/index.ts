@@ -218,6 +218,48 @@ const router = createRouter({
       meta: { title: 'Plan du site - Panyem', hideBottomNav: true, hideNavSearch: true },
     },
     {
+      path: '/compare',
+      name: 'compare',
+      component: () => import('../views/CompareView.vue'),
+      meta: { title: 'Comparer les produits - Panyem' },
+    },
+    {
+      path: '/blog',
+      name: 'blog',
+      component: () => import('../views/BlogView.vue'),
+      meta: { title: 'Blog - Panyem' },
+    },
+    {
+      path: '/blog/:id',
+      name: 'blog-post',
+      component: () => import('../views/BlogPostView.vue'),
+      meta: { title: 'Article - Panyem' },
+    },
+    {
+      path: '/page/:slug',
+      name: 'static-page',
+      component: () => import('../views/StaticPageView.vue'),
+      meta: { title: 'Panyem', hideBottomNav: true, hideNavSearch: true },
+    },
+    {
+      path: '/account/disputes',
+      name: 'account-disputes',
+      component: () => import('../views/Account/Disputes.vue'),
+      meta: { title: 'Mes Litiges - Panyem', requiresAuth: true },
+    },
+    {
+      path: '/account/disputes/new',
+      name: 'account-dispute-create',
+      component: () => import('../views/Account/DisputeCreate.vue'),
+      meta: { title: 'Ouvrir un Litige - Panyem', requiresAuth: true, hideBottomNav: true },
+    },
+    {
+      path: '/account/disputes/:id',
+      name: 'account-dispute-detail',
+      component: () => import('../views/Account/DisputeDetail.vue'),
+      meta: { title: 'Détail du Litige - Panyem', requiresAuth: true, hideBottomNav: true },
+    },
+    {
       path: '/shipping',
       name: 'shipping',
       component: () => import('../views/ShippingView.vue'),

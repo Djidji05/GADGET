@@ -17,6 +17,21 @@ import { sendEmail } from '../services/emailService.js';
 
 const router = express.Router();
 
+const getCookieOptions = (includeMaxAge = true) => {
+  const opts = {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax'
+  };
+  if (includeMaxAge) {
+    opts.maxAge = 24 * 60 * 60 * 1000;
+  }
+  if (process.env.COOKIE_DOMAIN && process.env.COOKIE_DOMAIN.trim() !== '') {
+    opts.domain = process.env.COOKIE_DOMAIN.trim();
+  }
+  return opts;
+};
+
 /**
  * POST /api/auth/register
  * Inscription d'un nouvel utilisateur
@@ -126,13 +141,7 @@ router.post('/register', registerLimiter, validateRegister, async (req, res) => 
     };
 
     // Set HttpOnly Cookie
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000, // 24h
-      domain: process.env.COOKIE_DOMAIN
-    });
+    res.cookie('token', token, getCookieOptions(true));
 
     res.status(201).json({
       message: 'Utilisateur créé avec succès',
@@ -419,13 +428,7 @@ router.post('/verify-2fa', authLimiter, async (req, res) => {
     const store = await Store.findOne({ where: { userId: user.id } });
     const [firstName, lastName] = user.name ? user.name.split(' ') : ['', ''];
 
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000,
-      domain: process.env.COOKIE_DOMAIN
-    });
+    res.cookie('token', token, getCookieOptions(true));
 
     res.json({
       message: 'Connexion réussie',
@@ -462,12 +465,7 @@ router.post('/logout', async (req, res) => {
   } catch {
     // Ignore expired/invalid tokens on logout
   }
-  res.clearCookie('token', {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    domain: process.env.COOKIE_DOMAIN
-  });
+  res.clearCookie('token', getCookieOptions(false));
   res.json({ message: 'Déconnexion réussie' });
 });
 
@@ -618,9 +616,10 @@ router.put('/profile', authenticateToken, validateProfileUpdate, async (req, res
     }
 
     const normalizedEmail = email ? String(email).trim().toLowerCase() : undefined;
+    const isChangingEmail = Boolean(normalizedEmail && normalizedEmail !== String(req.user.email || '').toLowerCase());
 
     // Vérifier si l'email est déjà utilisé par un autre utilisateur
-    if (normalizedEmail && normalizedEmail !== req.user.email) {
+    if (isChangingEmail) {
       const existingUser = await User.findOne({
         where: { email: normalizedEmail, id: { [Sequelize.Op.ne]: userId } }
       });
@@ -630,6 +629,24 @@ router.put('/profile', authenticateToken, validateProfileUpdate, async (req, res
           error: 'Email existe déjà',
           message: 'Cet email est déjà utilisé par un autre compte'
         });
+      }
+
+      // Exiger le mot de passe actuel pour changer d'adresse email (protection contre prise de contrôle)
+      const dbUserForEmail = await User.findByPk(userId);
+      if (dbUserForEmail && dbUserForEmail.password) {
+        if (!currentPassword) {
+          return res.status(400).json({
+            error: 'Mot de passe actuel requis',
+            message: 'Veuillez renseigner votre mot de passe actuel pour modifier votre email'
+          });
+        }
+        const isValidPassword = await bcrypt.compare(currentPassword, dbUserForEmail.password);
+        if (!isValidPassword) {
+          return res.status(401).json({
+            error: 'Invalid password',
+            message: 'Le mot de passe actuel est incorrect'
+          });
+        }
       }
     }
 
@@ -677,7 +694,7 @@ router.put('/profile', authenticateToken, validateProfileUpdate, async (req, res
       updates,
       { where: { id: userId } }
     );
-    if (updates.password) {
+    if (updates.password || isChangingEmail) {
       revokeUserTokens(userId);
     } else {
       invalidateUserCache(userId);
@@ -790,14 +807,9 @@ router.post('/close-account', authenticateToken, async (req, res) => {
       { status: 'Inactif' },
       { where: { id: userId } }
     );
-    invalidateUserCache(userId);
+    revokeUserTokens(userId);
 
-    res.clearCookie('token', {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      domain: process.env.COOKIE_DOMAIN
-    });
+    res.clearCookie('token', getCookieOptions(false));
 
     res.json({
       message: 'Votre compte a été fermé avec succès. Vous allez être déconnecté.'
@@ -834,13 +846,7 @@ router.post('/refresh', authenticateToken, async (req, res) => {
     );
 
     // Set HttpOnly Cookie
-    res.cookie('token', newToken, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 24 * 60 * 60 * 1000, // 24h
-      domain: process.env.COOKIE_DOMAIN
-    });
+    res.cookie('token', newToken, getCookieOptions(true));
 
     res.json({
       message: 'Token rafraîchi avec succès',
@@ -1025,8 +1031,14 @@ router.put('/users/:id', authenticateToken, requireSuperAdmin, async (req, res) 
       updates.password = await bcrypt.hash(password, saltRounds);
     }
 
+    const roleChanged = Boolean(updates.role && updates.role !== user.role);
+    const passwordChanged = Boolean(updates.password);
     await user.update(updates);
-    invalidateUserCache(user.id);
+    if (roleChanged || passwordChanged) {
+      revokeUserTokens(user.id);
+    } else {
+      invalidateUserCache(user.id);
+    }
 
     const safeUser = user.toJSON();
     delete safeUser.password;
@@ -1058,7 +1070,7 @@ router.delete('/users/:id', authenticateToken, requireSuperAdmin, async (req, re
     }
 
     await user.destroy();
-    invalidateUserCache(user.id);
+    revokeUserTokens(user.id);
     res.json({ message: 'Utilisateur supprimé avec succès' });
   } catch (error) {
     console.error('Erreur suppression utilisateur:', error);
@@ -1084,11 +1096,11 @@ router.get('/google', (req, res, next) => {
 router.get(
   '/google/callback',
   (req, res, next) => {
+    const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
     if (!process.env.GOOGLE_CLIENT_ID || !process.env.GOOGLE_CLIENT_SECRET) {
-      return res.redirect('/login?error=not_configured&message=' + encodeURIComponent('Google Auth non configuré'));
+      return res.redirect(`${frontendUrl}/login?error=not_configured&message=` + encodeURIComponent('Google Auth non configuré'));
     }
     passport.authenticate('google', { session: false }, async (err, user, info) => {
-      const frontendUrl = (process.env.FRONTEND_URL || 'http://localhost:5173').replace(/\/+$/, '');
       if (err) {
         console.error('❌ Google Auth Error:', err);
         return res.redirect(`${frontendUrl}/login?error=auth_failed&message=` + encodeURIComponent(err.message));
@@ -1210,13 +1222,7 @@ router.get(
         { expiresIn: process.env.JWT_EXPIRES_IN || '24h' }
       );
 
-      res.cookie('token', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 24 * 60 * 60 * 1000,
-        domain: process.env.COOKIE_DOMAIN
-      });
+      res.cookie('token', token, getCookieOptions(true));
 
       const oauthCode = crypto.randomBytes(32).toString('hex');
       const expiresAt = Date.now() + 60000;

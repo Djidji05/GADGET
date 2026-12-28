@@ -937,21 +937,49 @@ const headData = computed(() => {
   }
 
   const p = product.value
-  const ogImage = p.image || p.image_url || 'https://panyem.com/images/logo-panyem.png'
-  const shortDesc = p.description ? p.description.substring(0, 160) : 'Achetez sur Panyem'
-  
+  const siteBase = (import.meta.env.VITE_SITE_URL || 'https://panyem.com').replace(/\/+$/, '')
+  const rawImg = p.image || p.image_url || ''
+  const ogImage = rawImg
+    ? (/^https?:\/\//i.test(rawImg) ? rawImg : `${siteBase}${rawImg.startsWith('/') ? '' : '/'}${rawImg}`)
+    : `${siteBase}/images/logo-panyem.png`
+  const shortDesc = p.description ? p.description.replace(/<[^>]+>/g, ' ').trim().substring(0, 160) : 'Achetez sur Panyem'
+  const canonicalUrl = `${siteBase}/products/${encodeURIComponent(String(p.slug || p.id))}`
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: p.name,
+    description: shortDesc,
+    image: [ogImage],
+    sku: String(p.sku || p.id),
+    offers: {
+      '@type': 'Offer',
+      url: canonicalUrl,
+      priceCurrency: 'HTG',
+      price: Number(p.price || 0),
+      availability: Number(p.stock ?? 1) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'
+    }
+  }
+
   return {
     title: `${p.name} - Panyem`,
+    link: [
+      { rel: 'canonical', href: canonicalUrl }
+    ],
     meta: [
       { name: 'description', content: shortDesc },
       { property: 'og:title', content: p.name },
       { property: 'og:description', content: shortDesc },
       { property: 'og:image', content: ogImage },
+      { property: 'og:url', content: canonicalUrl },
       { property: 'og:type', content: 'product' },
       { name: 'twitter:card', content: 'summary_large_image' },
       { name: 'twitter:title', content: p.name },
       { name: 'twitter:description', content: shortDesc },
       { name: 'twitter:image', content: ogImage }
+    ],
+    script: [
+      { type: 'application/ld+json', children: JSON.stringify(jsonLd) }
     ]
   }
 })

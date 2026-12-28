@@ -40,7 +40,7 @@
             </div>
           </div>
 
-          <div v-if="!successMessage">
+          <div v-if="!successMessage && token">
             <div>
               <label for="password" class="block text-sm font-medium text-gray-700 dark:text-gray-300"> Nouveau mot de passe </label>
               <div class="mt-1 relative">
@@ -103,7 +103,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import api from '@/services/api'
 
@@ -116,16 +116,32 @@ const isLoading = ref(false)
 const successMessage = ref('')
 const errorMessage = ref('')
 const token = ref('')
+let redirectTimer: ReturnType<typeof setTimeout> | null = null
 
 onMounted(() => {
-  token.value = route.query.token as string
+  token.value = (route.query.token as string) || ''
+  if (token.value && typeof window !== 'undefined' && window.history?.replaceState) {
+    window.history.replaceState({}, document.title, window.location.pathname)
+  }
   if (!token.value) {
       errorMessage.value = "Lien de réinitialisation invalide ou manquant."
   }
 })
 
+onUnmounted(() => {
+  if (redirectTimer) clearTimeout(redirectTimer)
+})
+
 const handleSubmit = async () => {
+  if (!token.value) {
+      errorMessage.value = "Lien de réinitialisation invalide ou manquant."
+      return
+  }
   if (!password.value || !confirmPassword.value) return
+  if (password.value.length < 8) {
+      errorMessage.value = "Le mot de passe doit contenir au moins 8 caractères."
+      return
+  }
   if (password.value !== confirmPassword.value) {
       errorMessage.value = "Les mots de passe ne correspondent pas."
       return
@@ -143,7 +159,7 @@ const handleSubmit = async () => {
     successMessage.value = "Votre mot de passe a été réinitialisé avec succès."
     
     // Redirect after delay
-    setTimeout(() => {
+    redirectTimer = setTimeout(() => {
         router.push('/login')
     }, 3000)
 
