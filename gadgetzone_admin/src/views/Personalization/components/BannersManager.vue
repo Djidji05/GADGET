@@ -6,7 +6,7 @@
         @click="openModal()" 
         class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
       >
-        <i class="fas fa-plus"></i> Nouvelle Bannière
+        <Plus class="w-4 h-4" /> Nouvelle Bannière
       </button>
     </div>
 
@@ -17,7 +17,7 @@
 
     <!-- Empty State -->
     <div v-else-if="banners.length === 0" class="text-center py-12 bg-gray-50 rounded-xl border border-dashed border-gray-300">
-      <i class="fas fa-images text-gray-400 text-4xl mb-3"></i>
+      <Images class="w-10 h-10 text-gray-400 mx-auto mb-3" />
       <p class="text-gray-500">Aucune bannière configurée.</p>
       <button @click="openModal()" class="mt-4 text-blue-600 font-medium hover:underline">Créer votre première bannière</button>
     </div>
@@ -44,20 +44,22 @@
           </div>
 
           <!-- Action Overlay (Top Right) -->
-          <div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-all duration-300 z-10 bg-white/90 backdrop-blur-sm rounded-lg shadow-md p-1 border border-white/50">
+          <div class="absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-all duration-300 z-10 bg-white/95 backdrop-blur-sm rounded-lg shadow-md p-1 border border-gray-200/80">
              <button 
                 @click="openModal(banner)" 
-                class="w-8 h-8 flex items-center justify-center text-gray-600 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
+                class="w-8 h-8 flex items-center justify-center text-gray-700 hover:text-blue-600 hover:bg-blue-50 rounded-md transition-colors"
                 title="Modifier"
+                aria-label="Modifier la bannière"
              >
-                <i class="fas fa-edit text-sm"></i>
+                <Pencil class="w-4 h-4" />
              </button>
              <button 
                 @click="deleteBanner(banner.id)" 
-                class="w-8 h-8 flex items-center justify-center text-gray-600 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
+                class="w-8 h-8 flex items-center justify-center text-gray-700 hover:text-red-600 hover:bg-red-50 rounded-md transition-colors"
                 title="Supprimer"
+                aria-label="Supprimer la bannière"
              >
-                <i class="fas fa-trash text-sm"></i>
+                <Trash2 class="w-4 h-4" />
              </button>
           </div>
         </div>
@@ -101,7 +103,7 @@
                 class="w-full h-full object-cover transition-transform duration-700 hover:scale-105"
               >
               <div v-else class="w-full h-full flex items-center justify-center text-gray-400">
-                <i class="fas fa-image text-4xl"></i>
+                <ImageIcon class="w-10 h-10" />
               </div>
               
               <!-- Text Overlay (mimics frontend) -->
@@ -149,8 +151,8 @@
           <div class="w-full md:w-1/2 flex flex-col h-full min-h-0 bg-white">
             <div class="px-6 py-4 border-b border-gray-100 flex justify-between items-center bg-white sticky top-0 z-10">
               <h3 class="text-lg font-bold text-gray-900">{{ isEditing ? 'Modifier la bannière' : 'Nouvelle bannière' }}</h3>
-              <button @click="closeModal" class="text-gray-400 hover:text-gray-600">
-                <i class="fas fa-times"></i>
+              <button @click="closeModal" class="text-gray-400 hover:text-gray-600" aria-label="Fermer">
+                <X class="w-5 h-5" />
               </button>
             </div>
 
@@ -194,9 +196,9 @@
                       class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg border border-gray-300 transition-colors"
                       :disabled="isUploading"
                     >
-                      <i v-if="isUploading" class="fas fa-spinner fa-spin"></i>
+                      <Loader2 v-if="isUploading" class="w-4 h-4 animate-spin" />
                       <span v-else class="flex items-center gap-2">
-                        <i class="fas fa-upload"></i> Parcourir
+                        <Upload class="w-4 h-4" /> Parcourir
                       </span>
                     </button>
                   </div>
@@ -263,7 +265,7 @@
                         class="px-4 py-2 text-sm font-medium border border-gray-200 rounded-l-lg hover:bg-gray-100 focus:z-10 focus:ring-2 focus:ring-blue-700"
                         :class="form.textAlign === 'text-left' ? 'bg-blue-600 text-white' : 'bg-white text-gray-900'"
                       >
-                        <i class="fas fa-align-left"></i>
+                        <AlignLeft class="w-4 h-4" />
                       </button>
                       <button 
                         type="button"
@@ -271,7 +273,7 @@
                         class="px-4 py-2 text-sm font-medium border-t border-b border-gray-200 hover:bg-gray-100 focus:z-10 focus:ring-2 focus:ring-blue-700"
                         :class="form.textAlign === 'text-center' ? 'bg-blue-600 text-white' : 'bg-white text-gray-900'"
                       >
-                        <i class="fas fa-align-center"></i>
+                        <AlignCenter class="w-4 h-4" />
                       </button>
                       <button 
                         type="button"
@@ -279,7 +281,7 @@
                         class="px-4 py-2 text-sm font-medium border border-gray-200 rounded-r-lg hover:bg-gray-100 focus:z-10 focus:ring-2 focus:ring-blue-700"
                         :class="form.textAlign === 'text-right' ? 'bg-blue-600 text-white' : 'bg-white text-gray-900'"
                       >
-                        <i class="fas fa-align-right"></i>
+                        <AlignRight class="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -292,7 +294,7 @@
                         class="px-4 py-2 text-sm font-medium border border-gray-200 rounded-l-lg hover:bg-gray-100 focus:z-10 focus:ring-2 focus:ring-blue-700"
                         :class="form.verticalAlign === 'items-start' ? 'bg-blue-600 text-white' : 'bg-white text-gray-900'"
                       >
-                        <i class="fas fa-arrow-up"></i>
+                        <ArrowUp class="w-4 h-4" />
                       </button>
                       <button 
                         type="button"
@@ -300,7 +302,7 @@
                         class="px-4 py-2 text-sm font-medium border-t border-b border-gray-200 hover:bg-gray-100 focus:z-10 focus:ring-2 focus:ring-blue-700"
                         :class="form.verticalAlign === 'items-center' ? 'bg-blue-600 text-white' : 'bg-white text-gray-900'"
                       >
-                        <i class="fas fa-arrows-alt-v"></i>
+                        <MoveVertical class="w-4 h-4" />
                       </button>
                       <button 
                         type="button"
@@ -308,7 +310,7 @@
                         class="px-4 py-2 text-sm font-medium border border-gray-200 rounded-r-lg hover:bg-gray-100 focus:z-10 focus:ring-2 focus:ring-blue-700"
                         :class="form.verticalAlign === 'items-end' ? 'bg-blue-600 text-white' : 'bg-white text-gray-900'"
                       >
-                        <i class="fas fa-arrow-down"></i>
+                        <ArrowDown class="w-4 h-4" />
                       </button>
                     </div>
                   </div>
@@ -408,6 +410,22 @@
 
 <script setup lang="ts">
 import { ref, onMounted, watch, onUnmounted } from 'vue';
+import {
+  Plus,
+  Images,
+  Pencil,
+  Trash2,
+  Image as ImageIcon,
+  X,
+  Loader2,
+  Upload,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  ArrowUp,
+  MoveVertical,
+  ArrowDown
+} from 'lucide-vue-next';
 import PersonalizationService from '@/services/PersonalizationService';
 import api from '@/services/api';
 import { useUIStore } from '@/stores/ui';
