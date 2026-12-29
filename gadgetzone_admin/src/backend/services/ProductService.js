@@ -1,6 +1,7 @@
 import BaseService from './BaseService.js';
 import ProductRepository from '../repositories/ProductRepository.js';
 import { applyPromotionsToProducts, applyPromotionsToProduct } from '../utils/promotionHelper.js';
+import { diversifyByCategory } from '../utils/productDiversifier.js';
 import { getCache, setCache, delCache, delCacheByPattern } from '../config/redis.js';
 import { clearCache } from '../middleware/cacheMiddleware.js';
 import searchService from './SearchService.js';
@@ -157,11 +158,23 @@ export default class ProductService extends BaseService {
         const products = await applyPromotionsToProducts(productsList);
 
         // Les champs dénormalisés sont déjà présents
-        const processedProducts = products.map(p => ({
+        let processedProducts = products.map(p => ({
             ...p,
             price: Number(p.buy_box_price || p.price || 0),
             totalSales: parseInt(p.sales_count || 0)
         }));
+
+        // Mélanger par catégorie (round-robin) pour éviter les paquets de produits identiques
+        // Uniquement en navigation catalogue publique (sans filtre de catégorie spécifique ni tri strict prix/nom/note)
+        const sortMode = filters.sortBy || 'relevance';
+        const shouldDiversify =
+            !filters.isAdmin &&
+            !filters.category &&
+            !filters.q &&
+            ['relevance', 'bestsellers', 'newest'].includes(sortMode);
+        if (shouldDiversify) {
+            processedProducts = diversifyByCategory(processedProducts);
+        }
 
         const responseList = {
             products: processedProducts,
@@ -201,11 +214,13 @@ export default class ProductService extends BaseService {
 
         const plainRows = result.rows.map(p => (p.toJSON ? p.toJSON() : p));
         const withPromos = await applyPromotionsToProducts(plainRows);
-        const processed = withPromos.map(p => ({
-            ...p,
-            price: Number(p.buy_box_price || p.price || 0),
-            totalSales: parseInt(p.sales_count || 0)
-        }));
+        const processed = diversifyByCategory(
+            withPromos.map(p => ({
+                ...p,
+                price: Number(p.buy_box_price || p.price || 0),
+                totalSales: parseInt(p.sales_count || 0)
+            }))
+        );
 
         await setCache(cacheKey, processed, 1800);
         return processed;

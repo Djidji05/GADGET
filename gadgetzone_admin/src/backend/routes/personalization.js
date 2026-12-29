@@ -1,8 +1,9 @@
 import express from 'express';
-import { Banner, HomepageConfig, Product, Store, Promotion } from '../models/index.js';
+import { Banner, Category, HomepageConfig, Product, Store, Promotion } from '../models/index.js';
 import sequelize from '../config/database.js';
 import { Op } from 'sequelize';
 import { applyPromotionsToProducts } from '../utils/promotionHelper.js';
+import { diversifyByCategory } from '../utils/productDiversifier.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import { cacheMiddleware, clearCache } from '../middleware/cacheMiddleware.js';
 
@@ -92,9 +93,94 @@ router.get('/sections/:section', cacheMiddleware(5, { allowAuthenticated: true, 
         if (!config) {
             return res.json({
                 section,
-                content: { mode: 'manual', items: [] },
+                content: { mode: 'manual', items: [], manualItems: [] },
                 isActive: true
             });
+        }
+
+        // Logic for Top Discovery - Automatic Mode (auto category/catalog cards + manual cards)
+        if (section === 'top_discovery' && config.content && config.content.mode === 'automatic') {
+            try {
+                const discoveryAttrs = ['id', 'name', 'image_url', 'price', 'original_price', 'category_id', 'is_featured', 'is_sponsored', 'sales_count', 'average_rating', 'created_at'];
+                const activeProducts = await Product.findAll({
+                    attributes: discoveryAttrs,
+                    where: {
+                        status: 'active',
+                        moderation_status: 'approved'
+                    },
+                    include: [
+                        { model: Category, as: 'category', attributes: ['id', 'name'] }
+                    ],
+                    limit: 80,
+                    order: [
+                        ['is_sponsored', 'DESC'],
+                        ['is_featured', 'DESC'],
+                        ['sales_count', 'DESC'],
+                        ['average_rating', 'DESC'],
+                        ['created_at', 'DESC']
+                    ]
+                });
+
+                const autoCards = [];
+                const mixedProducts = diversifyByCategory(activeProducts);
+
+                if (mixedProducts.length === 1) {
+                    const p = mixedProducts[0];
+                    autoCards.push({
+                        id: `auto-discovery-promo-${p.id}`,
+                        type: 'promo',
+                        title: p.name,
+                        subtitle: 'Découverte du moment',
+                        image: p.image_url,
+                        link: `/products/${p.id}`,
+                        linkText: 'Découvrir',
+                        promoText: formatPrice(p.price || 0),
+                        promoTextColor: '#ffffff',
+                        promoStyle: 'image'
+                    });
+                } else if (mixedProducts.length > 1) {
+                    const cardPresets = [
+                        { title: 'Sélection du moment', link: '/products', linkText: 'Voir plus' },
+                        { title: 'Tendances à découvrir', link: '/products?sort=bestsellers', linkText: 'Voir plus' },
+                        { title: 'Nouveautés variées', link: '/products?sort=newest', linkText: 'Voir plus' },
+                        { title: 'Inspirations du jour', link: '/products?sort=rating', linkText: 'Voir plus' }
+                    ];
+
+                    // Créer jusqu'à 4 cartes de 4 produits mélangés par catégorie (fonctionne dès 1 carte)
+                    for (let i = 0; i < cardPresets.length; i++) {
+                        const chunk = mixedProducts.slice(i * 4, (i + 1) * 4);
+                        if (chunk.length < 2 && autoCards.length > 0) break;
+                        if (chunk.length === 0) break;
+
+                        autoCards.push({
+                            id: `auto-discovery-mix-${i}`,
+                            type: 'grid',
+                            title: cardPresets[i].title,
+                            cols: 2,
+                            items: chunk.map(p => ({
+                                id: p.id,
+                                name: p.name,
+                                image: p.image_url,
+                                link: `/products/${p.id}`
+                            })),
+                            link: cardPresets[i].link,
+                            linkText: cardPresets[i].linkText
+                        });
+                    }
+                }
+
+                // Conserver et combiner les cartes manuelles configurées par l'admin
+                const manualItems = Array.isArray(config.content.manualItems)
+                    ? config.content.manualItems.filter(c => c && !String(c.id || '').startsWith('auto-discovery-'))
+                    : [];
+
+                const computedConfig = config.toJSON();
+                computedConfig.content.items = [...autoCards, ...manualItems];
+                return res.json(computedConfig);
+            } catch (err) {
+                console.error('Error generating auto top_discovery:', err);
+                return res.json(config);
+            }
         }
 
         // Logic for Deals to Discover - Automatic Mode

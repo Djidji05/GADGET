@@ -39,63 +39,8 @@ const initializeDatabase = async () => {
       console.log('ℹ️ Catégories déjà existantes');
     }
 
-    // Créer les produits
-    try {
-      await Product.bulkCreate([
-        {
-          name: 'Smartphone Pro',
-          description: 'Dernier smartphone avec écran AMOLED et 5G',
-          price: 899.99,
-          stock: 50,
-          category_id: 1,
-          image_url: '/images/products/smartphone.jpg',
-          status: 'active',
-          moderation_status: 'approved'
-        },
-        {
-          name: 'Laptop Ultra',
-          description: 'Ordinateur portable ultra-fin avec processeur dernière génération',
-          price: 1299.99,
-          stock: 25,
-          category_id: 1,
-          image_url: '/images/products/laptop.jpg',
-          status: 'active',
-          moderation_status: 'approved'
-        },
-        {
-          name: 'Écouteurs Sans Fil',
-          description: 'Écouteurs Bluetooth avec réduction de bruit',
-          price: 199.99,
-          stock: 100,
-          category_id: 2,
-          image_url: '/images/products/earbuds.jpg',
-          status: 'active',
-          moderation_status: 'approved'
-        },
-        {
-          name: 'Montre Intelligente',
-          description: 'Smartwatch avec suivi fitness et notifications',
-          price: 299.99,
-          stock: 75,
-          category_id: 1,
-          image_url: '/images/products/smartwatch.jpg',
-          status: 'active',
-          moderation_status: 'approved'
-        },
-        {
-          name: 'Console de Gaming',
-          description: 'Console de nouvelle génération avec 4K',
-          price: 499.99,
-          stock: 30,
-          category_id: 4,
-          image_url: '/images/products/console.jpg',
-          status: 'active',
-          moderation_status: 'approved'
-        }
-      ], { ignoreDuplicates: true });
-    } catch (e) {
-      console.log('ℹ️ Produits déjà existants');
-    }
+    // Ne plus insérer de produits de démonstration fictifs (évite les doublons et images cassées en production)
+    console.log('ℹ️ Initialisation produits démo désactivée (catalogue géré par les vendeurs/admins)');
 
     // Approuver tous les produits existants pour qu'ils s'affichent publiquement
     try {
