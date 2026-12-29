@@ -22,7 +22,7 @@
             :class="[
               'bg-white rounded-3xl shadow-lg border border-gray-100 overflow-hidden flex flex-col animate-pulse',
               layout === 'slider'
-                ? `flex-shrink-0 w-[290px] sm:w-[320px] md:w-[calc(50%-12px)] first:ml-1 last:mr-1 ${getLgWidthClass()}`
+                ? `flex-shrink-0 w-[290px] sm:w-[320px] md:w-[calc(50%-12px)] first:ml-1 last:mr-1 md:first:ml-0 md:last:mr-0 ${getLgWidthClass()}`
                 : 'flex-shrink-0 w-full'
             ]"
           >
@@ -74,7 +74,7 @@
               :class="[
                 'bg-white/95 dark:bg-gray-900/95 backdrop-blur-md rounded-3xl shadow-xl border border-gray-100/90 dark:border-gray-800 overflow-hidden flex flex-col hover:shadow-2xl transition-all duration-300 hover:-translate-y-1',
                 layout === 'slider'
-                  ? `flex-shrink-0 w-[280px] sm:w-[310px] md:w-[calc(50%-12px)] snap-center first:ml-4 last:mr-4 ${getLgWidthClass()}`
+                  ? `flex-shrink-0 w-[280px] sm:w-[310px] md:w-[calc(50%-12px)] snap-center first:ml-4 last:mr-4 md:first:ml-0 md:last:mr-0 ${getLgWidthClass()}`
                   : 'flex-shrink-0 w-[240px] sm:w-[280px] snap-center md:w-full md:flex-shrink-1'
               ]"
             >

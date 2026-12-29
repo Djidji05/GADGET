@@ -249,8 +249,8 @@ const setupInactivityTracking = () => {
       </div>
     </div>
 
-    <!-- Show announcement bar only on the home page -->
-    <AnnouncementBar v-if="route.name === 'home' && !isAuthPage && !isSellerPage && !isCheckoutPage && !isPaymentSuccessPage && !isMaintenancePage" key="announcement-bar" />
+    <!-- Show announcement bar on desktop here (on mobile/tablet it is rendered inside the fixed mobile header) -->
+    <AnnouncementBar v-if="isDesktop && route.name === 'home' && !isAuthPage && !isSellerPage && !isCheckoutPage && !isPaymentSuccessPage && !isMaintenancePage" key="announcement-bar" />
     <AppNavbar v-if="!isAuthPage && !isSellerPage && !isCheckoutPage && !isPaymentSuccessPage && !isMaintenancePage" key="app-navbar" :transparent="!isScrolled" />
 
     <main class="min-h-[85vh] flex-1">

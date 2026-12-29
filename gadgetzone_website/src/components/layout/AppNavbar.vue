@@ -32,6 +32,9 @@
         isScrollingUp || currentScrollY <= Math.max(mobileHeaderHeight, 50) ? 'translate-y-0' : '-translate-y-full pointer-events-none'
       ]"
     >
+      <!-- Banderole d'annonce (visible sur mobile/tablette en page d'accueil) -->
+      <AnnouncementBar v-if="route.name === 'home'" />
+
       <!-- Unauth Banner Removed -->
 
       <!-- Product Page View -->
@@ -994,6 +997,7 @@ import { useUiStore } from '@/stores/ui'
 import { useThemeStore } from '@/stores/theme'
 import { defineAsyncComponent } from 'vue'
 import MobileMenuLinks from './MobileMenuLinks.vue'
+import AnnouncementBar from './AnnouncementBar.vue'
 const ProductFilterDrawer = defineAsyncComponent(() => import('../products/ProductFilterDrawer.vue'))
 import MobileCategories from './MobileCategories.vue'
 const ImageCropperModal = defineAsyncComponent(() => import('../modals/ImageCropperModal.vue'))
