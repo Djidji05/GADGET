@@ -29,19 +29,30 @@ export const cacheMiddleware = (durationInMinutes = 5, options = {}) => {
         const rawUrl = req.originalUrl || req.url;
         const userScope = scopeByUser && req.user?.id ? `:u${req.user.id}` : '';
         const key = `${prefix ? `${prefix}:` : ''}${rawUrl}${userScope}`;
+        const isPublicCacheable = prefix === 'pub' && !scopeByUser;
+        const applyCacheHeaders = () => {
+            if (isPublicCacheable) {
+                const maxAge = Math.min(Math.max(Math.round(durationInMinutes * 60), 30), 300);
+                res.set('Cache-Control', `public, max-age=${maxAge}, stale-while-revalidate=${maxAge * 2}`);
+            } else if (scopeByUser) {
+                res.set('Cache-Control', 'private, max-age=30');
+            }
+        };
 
         try {
             // 1. Try Redis Cache first
             const redisData = await getCache(key);
             if (redisData) {
-                // console.log(`[Cache] Serving ${key} from Redis`);
+                applyCacheHeaders();
+                res.set('X-Cache', 'HIT-REDIS');
                 return res.json(redisData);
             }
 
             // 2. Try In-Memory Cache as fallback
             const cachedResponse = memoryCache.get(key);
             if (cachedResponse && cachedResponse.expiresAt > Date.now()) {
-                // console.log(`[Cache] Serving ${key} from memory`);
+                applyCacheHeaders();
+                res.set('X-Cache', 'HIT-MEM');
                 return res.json(cachedResponse.data);
             }
         } catch (error) {
@@ -60,6 +71,8 @@ export const cacheMiddleware = (durationInMinutes = 5, options = {}) => {
             try {
                 // Only cache successful responses (200 OK)
                 if (res.statusCode === 200 && data) {
+                    applyCacheHeaders();
+                    res.set('X-Cache', 'MISS');
                     const expiresAt = Date.now() + durationInMinutes * 60 * 1000;
 
                     // Cap in-memory cache size to prevent unbounded memory growth

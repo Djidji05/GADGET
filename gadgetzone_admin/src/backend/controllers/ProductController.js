@@ -49,6 +49,9 @@ class ProductController {
                 isAdmin
             });
 
+            if (!isAdmin) {
+                res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+            }
             res.json(result);
         } catch (error) {
             console.error('❌ Controller Error [getAllProducts]:', error);
@@ -94,6 +97,9 @@ class ProductController {
                 isAdmin
             });
 
+            if (!isAdmin) {
+                res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
+            }
             res.json(result.products || result);
         } catch (error) {
             console.error('❌ Controller Error [getNewProducts]:', error);
@@ -104,6 +110,7 @@ class ProductController {
     getFeaturedProducts = async (req, res) => {
         try {
             const products = await this.productService.getFeaturedProducts();
+            res.set('Cache-Control', 'public, max-age=120, stale-while-revalidate=600');
             res.json(products);
         } catch (error) {
             console.error('❌ Controller Error [getFeaturedProducts]:', error);
