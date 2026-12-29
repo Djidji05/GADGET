@@ -86,6 +86,7 @@ export default class ProductRepository extends BaseRepository {
             lat,
             lng,
             sortBy = 'relevance',
+            rotationSeed,
             limit = 10,
             page,
             offset
@@ -274,7 +275,7 @@ export default class ProductRepository extends BaseRepository {
             ],
             limit: safeLimit,
             offset: safeOffset,
-            order: this._getOrderClause(sortBy, hasValidGeo),
+            order: this._getOrderClause(sortBy, hasValidGeo, rotationSeed),
             raw: true,
             subQuery: false
         });
@@ -320,7 +321,7 @@ export default class ProductRepository extends BaseRepository {
             attributes: {
                 exclude: ['description', 'specifications', 'features', 'images', 'variants', 'admin_note']
             },
-            order: this._getOrderClause(sortBy)
+            order: this._getOrderClause(sortBy, false, rotationSeed)
         });
 
         // Préserver l'ordre exact déterminé à l'étape 1.2 (notamment en cas de tri par distance géographique)
@@ -333,8 +334,13 @@ export default class ProductRepository extends BaseRepository {
         };
     }
 
-    _getOrderClause(sortBy, hasLocation = false) {
+    _getOrderClause(sortBy, hasLocation = false, rotationSeed = null) {
         const order = [];
+        // Seed alphanumérique sécurisé pour la rotation périodique (PostgreSQL md5 déterministe)
+        const safeSeed = rotationSeed ? String(rotationSeed).replace(/[^a-zA-Z0-9_-]/g, '') : '';
+        const rotationExpr = safeSeed
+            ? [Sequelize.literal(`md5("Product"."id"::text || '-' || '${safeSeed}')`), 'ASC']
+            : null;
 
         switch (sortBy) {
             case 'newest':
@@ -343,12 +349,16 @@ export default class ProductRepository extends BaseRepository {
                 order.push(['id', 'DESC']);
                 return order;
             case 'bestsellers':
-                // Meilleures ventes réelles, puis mieux notés, puis vedettes (tie-breaker distinct de newest)
+                // Meilleures ventes réelles, puis mieux notés, puis rotation périodique entre ex-aequo
                 order.push(['sales_count', 'DESC']);
                 order.push(['average_rating', 'DESC']);
                 order.push(['review_count', 'DESC']);
-                order.push(['is_featured', 'DESC']);
-                order.push(['id', 'ASC']);
+                if (rotationExpr) {
+                    order.push(rotationExpr);
+                } else {
+                    order.push(['is_featured', 'DESC']);
+                    order.push(['id', 'ASC']);
+                }
                 return order;
             case 'rating':
                 order.push(['average_rating', 'DESC']);
@@ -368,7 +378,7 @@ export default class ProductRepository extends BaseRepository {
                 return order;
             case 'relevance':
             default:
-                // Pertinence e-commerce : sponsorisés -> proximité -> vedettes -> ventes -> notes -> récents
+                // Pertinence e-commerce : sponsorisés -> proximité -> vedettes -> ventes -> notes -> rotation périodique
                 order.push(['is_sponsored', 'DESC']);
                 if (hasLocation) {
                     order.push([Sequelize.literal('distance'), 'ASC']);
@@ -377,7 +387,11 @@ export default class ProductRepository extends BaseRepository {
                 order.push(['sales_count', 'DESC']);
                 order.push(['average_rating', 'DESC']);
                 order.push(['review_count', 'DESC']);
-                order.push(['created_at', 'DESC']);
+                if (rotationExpr) {
+                    order.push(rotationExpr);
+                } else {
+                    order.push(['created_at', 'DESC']);
+                }
                 return order;
         }
     }

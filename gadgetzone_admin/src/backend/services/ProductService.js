@@ -1,7 +1,7 @@
 import BaseService from './BaseService.js';
 import ProductRepository from '../repositories/ProductRepository.js';
 import { applyPromotionsToProducts, applyPromotionsToProduct } from '../utils/promotionHelper.js';
-import { diversifyByCategory } from '../utils/productDiversifier.js';
+import { diversifyByCategory, getRotationSeed } from '../utils/productDiversifier.js';
 import { getCache, setCache, delCache, delCacheByPattern } from '../config/redis.js';
 import { clearCache } from '../middleware/cacheMiddleware.js';
 import searchService from './SearchService.js';
@@ -68,7 +68,12 @@ export default class ProductService extends BaseService {
 
     async searchProducts(filters = {}) {
         const isPublicSearch = !filters.isAdmin;
+        const sortMode = filters.sortBy || 'relevance';
+        const useRotation = isPublicSearch && !filters.q && ['relevance', 'bestsellers'].includes(sortMode);
+        const rotationSeed = useRotation ? getRotationSeed(6) : null;
+
         const normalizedFilters = { ...filters };
+        if (rotationSeed) normalizedFilters.rotationSeed = rotationSeed;
         if (normalizedFilters.lat !== undefined && normalizedFilters.lat !== null && normalizedFilters.lat !== '') {
             const latNum = Number(normalizedFilters.lat);
             if (Number.isFinite(latNum)) normalizedFilters.lat = latNum.toFixed(2);
@@ -149,7 +154,7 @@ export default class ProductService extends BaseService {
 
         // Fallback to traditional DB search for advanced filters
         console.log('🏛️ Falling back to SQL search');
-        const result = await this.repository.search(filters);
+        const result = await this.repository.search({ ...filters, rotationSeed });
 
         // Convertir en objets simples immédiatement (Performance Rocket)
         const productsList = result.rows.map(p => p.toJSON ? p.toJSON() : p);
@@ -166,14 +171,13 @@ export default class ProductService extends BaseService {
 
         // Mélanger par catégorie (round-robin) pour éviter les paquets de produits identiques
         // Uniquement en navigation catalogue publique (sans filtre de catégorie spécifique ni tri strict prix/nom/note)
-        const sortMode = filters.sortBy || 'relevance';
         const shouldDiversify =
             !filters.isAdmin &&
             !filters.category &&
             !filters.q &&
             ['relevance', 'bestsellers', 'newest'].includes(sortMode);
         if (shouldDiversify) {
-            processedProducts = diversifyByCategory(processedProducts);
+            processedProducts = diversifyByCategory(processedProducts, sortMode === 'newest' ? null : rotationSeed);
         }
 
         const responseList = {
@@ -194,13 +198,15 @@ export default class ProductService extends BaseService {
     }
 
     async getFeaturedProducts() {
-        const cacheKey = 'products:featured';
+        const rotationSeed = getRotationSeed(6);
+        const cacheKey = `products:featured:${rotationSeed}`;
         const cached = await getCache(cacheKey);
         if (cached) return cached;
 
         let result = await this.repository.search({
             is_featured: 'true',
             sortBy: 'relevance',
+            rotationSeed,
             limit: 16
         });
 
@@ -208,6 +214,7 @@ export default class ProductService extends BaseService {
         if (!result.rows || result.rows.length === 0) {
             result = await this.repository.search({
                 sortBy: 'relevance',
+                rotationSeed,
                 limit: 12
             });
         }
@@ -219,7 +226,8 @@ export default class ProductService extends BaseService {
                 ...p,
                 price: Number(p.buy_box_price || p.price || 0),
                 totalSales: parseInt(p.sales_count || 0)
-            }))
+            })),
+            rotationSeed
         );
 
         await setCache(cacheKey, processed, 1800);

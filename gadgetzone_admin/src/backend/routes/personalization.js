@@ -3,7 +3,7 @@ import { Banner, Category, HomepageConfig, Product, Store, Promotion } from '../
 import sequelize from '../config/database.js';
 import { Op } from 'sequelize';
 import { applyPromotionsToProducts } from '../utils/promotionHelper.js';
-import { diversifyByCategory } from '../utils/productDiversifier.js';
+import { diversifyByCategory, getRotationSeed } from '../utils/productDiversifier.js';
 import { authenticateToken, requireAdmin } from '../middleware/auth.js';
 import { cacheMiddleware, clearCache } from '../middleware/cacheMiddleware.js';
 
@@ -101,6 +101,7 @@ router.get('/sections/:section', cacheMiddleware(5, { allowAuthenticated: true, 
         // Logic for Top Discovery - Automatic Mode (auto category/catalog cards + manual cards)
         if (section === 'top_discovery' && config.content && config.content.mode === 'automatic') {
             try {
+                const rotationSeed = getRotationSeed(6);
                 const discoveryAttrs = ['id', 'name', 'image_url', 'price', 'original_price', 'category_id', 'is_featured', 'is_sponsored', 'sales_count', 'average_rating', 'created_at'];
                 const activeProducts = await Product.findAll({
                     attributes: discoveryAttrs,
@@ -117,12 +118,12 @@ router.get('/sections/:section', cacheMiddleware(5, { allowAuthenticated: true, 
                         ['is_featured', 'DESC'],
                         ['sales_count', 'DESC'],
                         ['average_rating', 'DESC'],
-                        ['created_at', 'DESC']
+                        [sequelize.literal(`md5("Product"."id"::text || '-' || '${rotationSeed}')`), 'ASC']
                     ]
                 });
 
                 const autoCards = [];
-                const mixedProducts = diversifyByCategory(activeProducts);
+                const mixedProducts = diversifyByCategory(activeProducts, rotationSeed);
 
                 if (mixedProducts.length === 1) {
                     const p = mixedProducts[0];
