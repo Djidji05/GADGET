@@ -81,22 +81,25 @@
             </div>
           </div>
 
-          <!-- Carousel Indicators (1 point par bannière) -->
-          <div v-if="banners.length > 1" class="absolute bottom-1.5 md:bottom-6 lg:bottom-56 left-1/2 transform -translate-x-1/2 flex items-center gap-1 z-20">
+          <!-- Carousel Indicators (strictement 1 point par bannière active) -->
+          <div
+            v-if="banners.length > 1"
+            class="absolute bottom-2.5 md:bottom-6 lg:bottom-[212px] xl:bottom-[228px] left-1/2 -translate-x-1/2 flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-black/25 backdrop-blur-sm z-20"
+          >
             <button
               v-for="(banner, index) in banners"
               :key="`dot-${banner.id}-${index}`"
               @click="goToBanner(index)"
               :aria-label="`Aller à la bannière ${index + 1}`"
               :aria-current="currentBannerIndex === index ? 'true' : 'false'"
-              class="p-1.5 flex items-center justify-center focus:outline-none"
+              class="p-0.5 flex items-center justify-center focus:outline-none cursor-pointer"
             >
               <span
                 :class="[
-                  'h-2 rounded-full transition-all shadow-sm block',
+                  'h-1.5 md:h-2 rounded-full transition-all duration-300 block',
                   currentBannerIndex === index
-                    ? 'bg-white w-6 md:w-8'
-                    : 'bg-white/50 hover:bg-white/80 w-2'
+                    ? 'bg-white w-5 md:w-7 shadow-sm'
+                    : 'bg-white/55 hover:bg-white/85 w-1.5 md:w-2'
                 ]"
               ></span>
             </button>
@@ -571,15 +574,8 @@ const itemsYouMayLikeCards = computed(() => {
 // 40 produits supplémentaires removed
 
 
-// Computed
-const banners = computed(() => {
-  const list = [...promotionsStore.activeBanners]
-  // Force al least 3 items for correct loop visualization logic
-  while (list.length > 0 && list.length < 3) {
-    list.push(...promotionsStore.activeBanners)
-  }
-  return list.slice(0, 6) // Limit loop size
-})
+// Computed — 1 slide et 1 point par vraie bannière active (sans duplication artificielle ni limite à 6)
+const banners = computed(() => promotionsStore.activeBanners || [])
 
 const featuredProducts = computed(() => productsStore.featuredProducts.slice(0, 16))
 const featuredProductsRow1 = computed(() => featuredProducts.value.slice(0, 8))

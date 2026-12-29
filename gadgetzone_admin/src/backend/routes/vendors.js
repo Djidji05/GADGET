@@ -977,7 +977,7 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, cacheMidd
                         model: Product,
                         as: 'product',
                         required: true,
-                        attributes: ['name', 'image_url', 'sku']
+                        attributes: ['id', 'name', 'image_url']
                     }
                 ],
                 where: {
@@ -1122,10 +1122,10 @@ router.get('/me/stats', authenticateToken, isSeller, checkStoreActive, cacheMidd
 
                 return {
                     id: item.id,
-                    productName: item.product.name,
-                    sku: item.product.sku || null,
+                    productName: item.product?.name || 'Produit',
+                    sku: item.product?.id ? `PRD-${item.product.id}` : null,
                     customerName: item.Order?.user?.name || 'Client',
-                    image: item.product.image_url,
+                    image: item.product?.image_url || null,
                     grossPrice: grossPrice,
                     netPrice: netPrice,
                     commissionRate: effectiveRate,
