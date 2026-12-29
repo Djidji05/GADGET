@@ -204,7 +204,7 @@ const resetFilters = () => {
   productsStore.selectedCategory = null
   productsStore.selectedBrand = null
   productsStore.selectedVendor = null
-  productsStore.sortBy = 'name'
+  productsStore.sortBy = 'relevance'
   productsStore.setPage(1)
 }
 
@@ -316,6 +316,12 @@ const handleQueryChange = (query: any) => {
     productsStore.selectedVendor = parseInt(query.vendor as string)
   } else {
     productsStore.selectedVendor = null
+  }
+
+  if (query.sort && typeof query.sort === 'string') {
+    productsStore.sortBy = query.sort
+  } else {
+    productsStore.sortBy = 'relevance'
   }
   
   // Recharger les produits avec les nouveaux filtres

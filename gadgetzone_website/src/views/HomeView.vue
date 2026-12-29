@@ -584,7 +584,11 @@ const banners = computed(() => {
 const featuredProducts = computed(() => productsStore.featuredProducts.slice(0, 16))
 const featuredProductsRow1 = computed(() => featuredProducts.value.slice(0, 8))
 const featuredProductsRow2 = computed(() => featuredProducts.value.slice(8, 16))
-const newProducts = computed(() => productsStore.newProducts.slice(0, 16))
+const newProducts = computed(() => {
+  const featuredIds = new Set(featuredProducts.value.slice(0, 8).map(p => p.id))
+  const distinctNew = productsStore.newProducts.filter(p => !featuredIds.has(p.id))
+  return (distinctNew.length >= 4 ? distinctNew : productsStore.newProducts).slice(0, 16)
+})
 const brands = computed(() => productsStore.brands)
 const activeVendors = computed(() => productsStore.activeVendors)
 const promotions = computed(() => promotionsStore.activePromotions)

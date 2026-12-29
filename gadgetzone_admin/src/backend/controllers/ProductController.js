@@ -14,10 +14,15 @@ class ProductController {
                 category,
                 brand,
                 is_new,
+                is_featured,
                 promotions,
                 vendor,
                 storeId,
                 ids,
+                exclude_ids,
+                minPrice,
+                maxPrice,
+                sortBy,
                 lat,
                 lng
             } = req.query;
@@ -31,9 +36,14 @@ class ProductController {
                 category,
                 brand,
                 is_new,
+                is_featured,
                 promotions,
                 storeId: vendor || storeId,
                 ids,
+                exclude_ids,
+                minPrice,
+                maxPrice,
+                sortBy,
                 lat,
                 lng,
                 isAdmin
@@ -73,13 +83,14 @@ class ProductController {
 
     getNewProducts = async (req, res) => {
         try {
-            const { limit = 12 } = req.query;
+            const { limit = 12, exclude_ids } = req.query;
             const isAdmin = req.user?.role === 'admin' || req.user?.role === 'gestionnaire';
 
             const result = await this.productService.searchProducts({
                 page: 1,
                 limit,
-                is_new: 'true',
+                sortBy: 'newest',
+                exclude_ids,
                 isAdmin
             });
 

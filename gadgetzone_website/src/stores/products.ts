@@ -10,6 +10,7 @@ export const useProductsStore = defineStore('products', () => {
   const brands = ref<any[]>([])
   const featuredProducts = ref<Product[]>([])
   const newProducts = ref<Product[]>([])
+  const bestSellers = ref<Product[]>([])
   const activeVendors = ref<any[]>([])
   const activeRequests = ref(0)
   const isLoading = computed(() => activeRequests.value > 0)
@@ -33,7 +34,7 @@ export const useProductsStore = defineStore('products', () => {
   const minPrice = ref<number | null>(null)
   const maxPrice = ref<number | null>(null)
   const isPromotions = ref(false)
-  const sortBy = ref('name')
+  const sortBy = ref('relevance')
   const sortOrder = ref<'asc' | 'desc'>('asc')
   const userLat = ref<number | null>(null)
   const userLng = ref<number | null>(null)
@@ -57,6 +58,11 @@ export const useProductsStore = defineStore('products', () => {
       error.value = null
       usingFallback.value = false
 
+      const resolvedSortBy =
+        sortBy.value === 'price'
+          ? (sortOrder.value === 'desc' ? 'price_desc' : 'price_asc')
+          : (sortBy.value || 'relevance')
+
       const response = await productsService.getProducts({
         category: filters?.category?.toString() || selectedCategory.value?.toString(),
         brand: filters?.brand?.toString() || selectedBrand.value?.toString(),
@@ -65,6 +71,7 @@ export const useProductsStore = defineStore('products', () => {
         search: filters?.search || searchQuery.value,
         promotions: isPromotions.value,
         vendor: selectedVendor.value || undefined,
+        sortBy: resolvedSortBy,
         page,
         limit: itemsPerPage.value,
         lat: userLat.value || undefined,
@@ -194,32 +201,13 @@ export const useProductsStore = defineStore('products', () => {
     }
   }
 
-  let latestHomePromise: Promise<any> | null = null
-  let latestHomeKey = ''
-
-  const fetchLatestHomeProducts = async () => {
-    const key = `${userLat.value || ''}:${userLng.value || ''}`
-    if (latestHomePromise && latestHomeKey === key) {
-      return latestHomePromise
-    }
-    latestHomeKey = key
-    latestHomePromise = productsService.getProducts({
-      limit: 12,
-      lat: userLat.value || undefined,
-      lng: userLng.value || undefined
-    }).finally(() => {
-      setTimeout(() => { latestHomePromise = null }, 2000)
-    })
-    return latestHomePromise
-  }
-
   const loadFeaturedProducts = async () => {
     try {
       startLoading()
       error.value = null
       usingFallback.value = false
 
-      const response = await fetchLatestHomeProducts()
+      const response = await productsService.getFeaturedProducts()
 
       if (isValidApiResponse(response) && Array.isArray(response)) {
         featuredProducts.value = response
@@ -248,20 +236,37 @@ export const useProductsStore = defineStore('products', () => {
       error.value = null
       usingFallback.value = false
 
-      const response = await fetchLatestHomeProducts()
+      const response = await productsService.getNewProducts({ limit: 16 })
 
-      if (isValidApiResponse(response) && response.products && Array.isArray(response.products)) {
-        newProducts.value = response.products
-      } else if (isValidApiResponse(response) && Array.isArray(response)) {
+      if (isValidApiResponse(response) && Array.isArray(response)) {
         newProducts.value = response
+      } else if (isValidApiResponse(response) && response.products && Array.isArray(response.products)) {
+        newProducts.value = response.products
       } else {
         throw new Error('Invalid API response')
       }
     } catch (err: unknown) {
-      console.warn('⚠️ New products API failed, using fallback')
+      console.warn('⚠️ New products API failed', err)
       newProducts.value = []
     } finally {
       stopLoading()
+    }
+  }
+
+  const loadBestSellers = async () => {
+    try {
+      const response = await productsService.getBestSellers({ limit: 12 })
+
+      if (isValidApiResponse(response) && response.products && Array.isArray(response.products)) {
+        bestSellers.value = response.products
+      } else if (isValidApiResponse(response) && Array.isArray(response)) {
+        bestSellers.value = response
+      } else {
+        bestSellers.value = []
+      }
+    } catch (err: unknown) {
+      console.warn('⚠️ Best sellers API failed', err)
+      bestSellers.value = []
     }
   }
 
@@ -350,7 +355,7 @@ export const useProductsStore = defineStore('products', () => {
     minPrice.value = null
     maxPrice.value = null
     isPromotions.value = false
-    sortBy.value = 'name'
+    sortBy.value = 'relevance'
     sortOrder.value = 'asc'
   }
 
@@ -365,6 +370,7 @@ export const useProductsStore = defineStore('products', () => {
     brands,
     featuredProducts,
     newProducts,
+    bestSellers,
     activeVendors,
     isLoading,
     error,
@@ -402,6 +408,7 @@ export const useProductsStore = defineStore('products', () => {
     loadBrands,
     loadFeaturedProducts,
     loadNewProducts,
+    loadBestSellers,
     loadActiveVendors,
     searchProducts,
     loadProductsByCategory,

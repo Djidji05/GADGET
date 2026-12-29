@@ -249,10 +249,13 @@ const productsStore = useProductsStore()
 
 // Options for sorting
 const sortOptions = [
-  { label: 'Nom (A-Z)', value: 'name' },
+  { label: 'Pertinence', value: 'relevance' },
+  { label: 'Meilleures ventes', value: 'bestsellers' },
+  { label: 'Plus récents', value: 'newest' },
+  { label: 'Mieux notés', value: 'rating' },
   { label: 'Prix croissant', value: 'price_asc' },
   { label: 'Prix décroissant', value: 'price_desc' },
-  { label: 'Plus récents', value: 'newest' }
+  { label: 'Nom (A-Z)', value: 'name' }
 ]
 
 // Computed properties connected to store
@@ -281,20 +284,20 @@ const sortBy = computed({
     if (productsStore.sortBy === 'price') {
       return productsStore.sortOrder === 'asc' ? 'price_asc' : 'price_desc'
     }
-    return productsStore.sortBy || 'name'
+    return productsStore.sortBy || 'relevance'
   },
   set: (val) => {
     if (val === 'price_asc') {
-      productsStore.sortBy = 'price'
+      productsStore.sortBy = 'price_asc'
       productsStore.sortOrder = 'asc'
     } else if (val === 'price_desc') {
-      productsStore.sortBy = 'price'
+      productsStore.sortBy = 'price_desc'
       productsStore.sortOrder = 'desc'
     } else {
       productsStore.sortBy = val
       productsStore.sortOrder = 'asc'
     }
-    productsStore.loadProducts()
+    productsStore.loadProducts(1, false)
   }
 })
 
@@ -346,9 +349,9 @@ const resetAll = () => {
   productsStore.minPrice = null
   productsStore.maxPrice = null
   productsStore.isPromotions = false
-  productsStore.sortBy = 'name'
+  productsStore.sortBy = 'relevance'
   productsStore.sortOrder = 'asc'
-  productsStore.loadProducts()
+  productsStore.loadProducts(1, false)
 }
 </script>
 

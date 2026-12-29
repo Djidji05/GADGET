@@ -88,7 +88,9 @@ export default class ProductService extends BaseService {
         // Instant search with Meilisearch if 'q' is provided (supports category & numeric storeId filters)
         const canUseMeiliStore = !filters.storeId || filters.storeId === 'undefined' || !isNaN(parseInt(filters.storeId));
         const canUseMeiliCat = !filters.category || !isNaN(parseInt(filters.category));
-        if (filters.q && !filters.isAdmin && !filters.brand && !filters.ids && filters.promotions !== 'true' && canUseMeiliStore && canUseMeiliCat) {
+        const hasCustomSqlSort = filters.sortBy && filters.sortBy !== 'relevance';
+        const hasPriceOrExclude = filters.minPrice !== undefined || filters.maxPrice !== undefined || filters.exclude_ids;
+        if (filters.q && !filters.isAdmin && !filters.brand && !filters.ids && !hasCustomSqlSort && !hasPriceOrExclude && filters.promotions !== 'true' && canUseMeiliStore && canUseMeiliCat) {
             const filterParts = ["status = 'active'", "moderation_status = 'approved'"];
 
             if (filters.category && !isNaN(parseInt(filters.category))) {
@@ -183,13 +185,29 @@ export default class ProductService extends BaseService {
         const cached = await getCache(cacheKey);
         if (cached) return cached;
 
-        const result = await this.repository.search({
+        let result = await this.repository.search({
             is_featured: 'true',
-            limit: 8
+            sortBy: 'relevance',
+            limit: 16
         });
-        const processed = await applyPromotionsToProducts(result.rows);
 
-        await setCache(cacheKey, processed, 3600);
+        // Fallback si aucun produit n'est encore marqué "vedette" en admin
+        if (!result.rows || result.rows.length === 0) {
+            result = await this.repository.search({
+                sortBy: 'relevance',
+                limit: 12
+            });
+        }
+
+        const plainRows = result.rows.map(p => (p.toJSON ? p.toJSON() : p));
+        const withPromos = await applyPromotionsToProducts(plainRows);
+        const processed = withPromos.map(p => ({
+            ...p,
+            price: Number(p.buy_box_price || p.price || 0),
+            totalSales: parseInt(p.sales_count || 0)
+        }));
+
+        await setCache(cacheKey, processed, 1800);
         return processed;
     }
 

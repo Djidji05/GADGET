@@ -95,7 +95,19 @@ const productsStore = useProductsStore()
 const scrollContainer = ref<HTMLElement | null>(null)
 
 const recommendations = ref<any[]>([])
-const trendingProducts = computed(() => productsStore.featuredProducts.slice(0, 4))
+const trendingProducts = computed(() => {
+  const source = productsStore.bestSellers.length > 0
+    ? productsStore.bestSellers
+    : productsStore.featuredProducts
+
+  // Éviter de répéter les produits déjà mis en avant dans "Produits vedettes" si possible
+  const featuredIds = new Set(productsStore.featuredProducts.slice(0, 8).map(p => p.id))
+  const distinct = source.filter(p => !featuredIds.has(p.id))
+  if (distinct.length >= 4) {
+    return distinct.slice(0, 4)
+  }
+  return source.slice(0, 4)
+})
 
 const fetchRecommendations = async () => {
   if (historyStore.searchHistory.length === 0) {
@@ -133,6 +145,9 @@ const scroll = (direction: 'left' | 'right') => {
 onMounted(() => {
   historyStore.init()
   fetchRecommendations()
+  if (productsStore.bestSellers.length === 0) {
+    productsStore.loadBestSellers()
+  }
 })
 
 // Update if history changes (e.g. user searches something new)

@@ -21,45 +21,22 @@
             Trier par
           </h3>
           <div class="space-y-2">
-            <label class="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:border-blue-500 transition-colors" :class="{'ring-2 ring-blue-500 border-blue-500': localSortBy === 'price' && localSortOrder === 'asc'}">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Prix croissant</span>
+            <label
+              v-for="opt in mobileSortOptions"
+              :key="opt.value"
+              class="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:border-blue-500 transition-colors"
+              :class="{'ring-2 ring-blue-500 border-blue-500': localSortBy === opt.value}"
+            >
+              <span class="text-sm font-medium text-gray-700 dark:text-gray-200">{{ opt.label }}</span>
               <input
                 type="radio"
                 name="sort"
-                :value="{ by: 'price', order: 'asc' }"
-                v-model="sortModel"
+                :value="opt.value"
+                v-model="localSortBy"
                 class="sr-only"
               />
               <div class="w-4 h-4 rounded-full border border-gray-300 flex items-center justify-center">
-                <div v-if="localSortBy === 'price' && localSortOrder === 'asc'" class="w-2.5 h-2.5 rounded-full bg-blue-500"></div>
-              </div>
-            </label>
-            
-            <label class="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:border-blue-500 transition-colors" :class="{'ring-2 ring-blue-500 border-blue-500': localSortBy === 'price' && localSortOrder === 'desc'}">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Prix décroissant</span>
-              <input
-                type="radio"
-                name="sort"
-                :value="{ by: 'price', order: 'desc' }"
-                v-model="sortModel"
-                class="sr-only"
-              />
-              <div class="w-4 h-4 rounded-full border border-gray-300 flex items-center justify-center">
-                 <div v-if="localSortBy === 'price' && localSortOrder === 'desc'" class="w-2.5 h-2.5 rounded-full bg-blue-500"></div>
-              </div>
-            </label>
-
-            <label class="flex items-center justify-between p-3 rounded-lg border border-gray-200 dark:border-gray-700 cursor-pointer hover:border-blue-500 transition-colors" :class="{'ring-2 ring-blue-500 border-blue-500': localSortBy === 'name' && localSortOrder === 'asc'}">
-              <span class="text-sm font-medium text-gray-700 dark:text-gray-200">Nom (A-Z)</span>
-               <input
-                type="radio"
-                name="sort"
-                :value="{ by: 'name', order: 'asc' }"
-                v-model="sortModel"
-                class="sr-only"
-              />
-              <div class="w-4 h-4 rounded-full border border-gray-300 flex items-center justify-center">
-                 <div v-if="localSortBy === 'name' && localSortOrder === 'asc'" class="w-2.5 h-2.5 rounded-full bg-blue-500"></div>
+                <div v-if="localSortBy === opt.value" class="w-2.5 h-2.5 rounded-full bg-blue-500"></div>
               </div>
             </label>
           </div>
@@ -231,7 +208,17 @@ const localBrandId = ref<number | null>(null)
 const localMinPrice = ref<number | null>(null)
 const localMaxPrice = ref<number | null>(null)
 const localIsPromotions = ref(false)
-const localSortBy = ref('name')
+const mobileSortOptions = [
+  { label: 'Pertinence', value: 'relevance' },
+  { label: 'Meilleures ventes', value: 'bestsellers' },
+  { label: 'Plus récents', value: 'newest' },
+  { label: 'Mieux notés', value: 'rating' },
+  { label: 'Prix croissant', value: 'price_asc' },
+  { label: 'Prix décroissant', value: 'price_desc' },
+  { label: 'Nom (A-Z)', value: 'name' }
+]
+
+const localSortBy = ref('relevance')
 const localSortOrder = ref<'asc' | 'desc'>('asc')
 
 // Computed
@@ -269,7 +256,11 @@ watch(() => props.isOpen, (newVal) => {
     localMinPrice.value = productsStore.minPrice
     localMaxPrice.value = productsStore.maxPrice
     localIsPromotions.value = productsStore.isPromotions
-    localSortBy.value = productsStore.sortBy || 'name'
+    if (productsStore.sortBy === 'price') {
+      localSortBy.value = productsStore.sortOrder === 'desc' ? 'price_desc' : 'price_asc'
+    } else {
+      localSortBy.value = productsStore.sortBy || 'relevance'
+    }
     localSortOrder.value = productsStore.sortOrder || 'asc'
   }
 })
@@ -287,14 +278,14 @@ const reset = () => {
   if (props.activeTab === 'brand') localBrandId.value = null
   else if (props.activeTab === 'category') localCategoryId.value = null
   else if (props.activeTab === 'price') { localMinPrice.value = null; localMaxPrice.value = null }
-  else if (props.activeTab === 'sort') { localSortBy.value = 'name'; localSortOrder.value = 'asc' }
+  else if (props.activeTab === 'sort') { localSortBy.value = 'relevance'; localSortOrder.value = 'asc' }
   else {
     localCategoryId.value = null
     localBrandId.value = null
     localMinPrice.value = null
     localMaxPrice.value = null
     localIsPromotions.value = false
-    localSortBy.value = 'name'
+    localSortBy.value = 'relevance'
     localSortOrder.value = 'asc'
   }
 }

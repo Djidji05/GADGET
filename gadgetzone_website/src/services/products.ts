@@ -63,11 +63,13 @@ export const productsService = {
     maxPrice?: number
     page?: number
     limit?: number
-    sortBy?: 'name' | 'price' | 'createdAt'
+    sortBy?: 'relevance' | 'bestsellers' | 'newest' | 'rating' | 'name' | 'price_asc' | 'price_desc' | 'price' | 'createdAt' | string
     sortOrder?: 'asc' | 'desc'
     is_new?: boolean
+    is_featured?: boolean
     promotions?: boolean
     vendor?: number | string
+    exclude_ids?: string
     lat?: number
     lng?: number
   }) => {
@@ -96,6 +98,24 @@ export const productsService = {
   // Obtenir les produits vedettes
   getFeaturedProducts: async () => {
     const response = await api.get('/products/featured')
+    return response.data
+  },
+
+  // Obtenir les nouveaux produits (triés par date d'ajout décroissante)
+  getNewProducts: async (params?: { limit?: number; exclude_ids?: string }) => {
+    const response = await api.get('/products/new', { params })
+    return response.data
+  },
+
+  // Obtenir les meilleures ventes (triées par ventes & notes)
+  getBestSellers: async (params?: { limit?: number; exclude_ids?: string }) => {
+    const response = await api.get('/products', {
+      params: {
+        sortBy: 'bestsellers',
+        limit: params?.limit ?? 8,
+        exclude_ids: params?.exclude_ids
+      }
+    })
     return response.data
   },
 

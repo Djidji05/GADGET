@@ -80,6 +80,9 @@ export default class ProductRepository extends BaseRepository {
             storeId,
             isAdmin,
             ids,
+            exclude_ids,
+            minPrice,
+            maxPrice,
             lat,
             lng,
             sortBy = 'relevance',
@@ -184,9 +187,24 @@ export default class ProductRepository extends BaseRepository {
 
         if (is_new === 'true') conditions.push({ is_new: true });
 
+        if (minPrice !== undefined && minPrice !== '' && !isNaN(Number(minPrice))) {
+            const minP = Number(minPrice);
+            conditions.push(Sequelize.where(Sequelize.fn('COALESCE', Sequelize.col('Product.buy_box_price'), Sequelize.col('Product.price')), { [Op.gte]: minP }));
+        }
+
+        if (maxPrice !== undefined && maxPrice !== '' && !isNaN(Number(maxPrice))) {
+            const maxP = Number(maxPrice);
+            conditions.push(Sequelize.where(Sequelize.fn('COALESCE', Sequelize.col('Product.buy_box_price'), Sequelize.col('Product.price')), { [Op.lte]: maxP }));
+        }
+
         if (ids) {
-            const idArray = ids.split(',').map(id => parseInt(id));
+            const idArray = String(ids).split(',').map(id => parseInt(id, 10)).filter(id => !isNaN(id));
             if (idArray.length > 0) conditions.push({ id: { [Op.in]: idArray } });
+        }
+
+        if (exclude_ids) {
+            const excludeArray = String(exclude_ids).split(',').map(id => parseInt(id, 10)).filter(id => !isNaN(id));
+            if (excludeArray.length > 0) conditions.push({ id: { [Op.notIn]: excludeArray } });
         }
 
         if (!isAdmin) {
@@ -305,6 +323,10 @@ export default class ProductRepository extends BaseRepository {
             order: this._getOrderClause(sortBy)
         });
 
+        // Préserver l'ordre exact déterminé à l'étape 1.2 (notamment en cas de tri par distance géographique)
+        const orderIndex = new Map(idsToFetch.map((id, idx) => [id, idx]));
+        rows.sort((a, b) => (orderIndex.get(a.id) ?? 0) - (orderIndex.get(b.id) ?? 0));
+
         return {
             count: totalCount,
             rows: rows
@@ -312,34 +334,51 @@ export default class ProductRepository extends BaseRepository {
     }
 
     _getOrderClause(sortBy, hasLocation = false) {
-        let order = [];
-        
-        // Priority 1: Sponsored products
-        order.push(['is_sponsored', 'DESC']);
-
-        // Priority 2: Proximity if location available
-        if (hasLocation) {
-            order.push([Sequelize.literal('distance'), 'ASC']);
-        }
+        const order = [];
 
         switch (sortBy) {
-            case 'price_asc':
-                order.push(['buy_box_price', 'ASC NULLS LAST']);
-                break;
-            case 'price_desc':
-                order.push(['buy_box_price', 'DESC NULLS LAST']);
-                break;
             case 'newest':
+                // Strictement les derniers ajouts en premier
                 order.push(['created_at', 'DESC']);
-                break;
-            case 'relevance':
-            default:
-                // Formula: average_rating * 10 + sales_count * 2
+                order.push(['id', 'DESC']);
+                return order;
+            case 'bestsellers':
+                // Meilleures ventes réelles, puis mieux notés, puis vedettes (tie-breaker distinct de newest)
+                order.push(['sales_count', 'DESC']);
                 order.push(['average_rating', 'DESC']);
+                order.push(['review_count', 'DESC']);
+                order.push(['is_featured', 'DESC']);
+                order.push(['id', 'ASC']);
+                return order;
+            case 'rating':
+                order.push(['average_rating', 'DESC']);
+                order.push(['review_count', 'DESC']);
                 order.push(['sales_count', 'DESC']);
                 order.push(['created_at', 'DESC']);
-                break;
+                return order;
+            case 'name':
+            case 'name_asc':
+                order.push(['name', 'ASC']);
+                return order;
+            case 'price_asc':
+                order.push([Sequelize.literal('COALESCE("Product"."buy_box_price", "Product"."price")'), 'ASC']);
+                return order;
+            case 'price_desc':
+                order.push([Sequelize.literal('COALESCE("Product"."buy_box_price", "Product"."price")'), 'DESC']);
+                return order;
+            case 'relevance':
+            default:
+                // Pertinence e-commerce : sponsorisés -> proximité -> vedettes -> ventes -> notes -> récents
+                order.push(['is_sponsored', 'DESC']);
+                if (hasLocation) {
+                    order.push([Sequelize.literal('distance'), 'ASC']);
+                }
+                order.push(['is_featured', 'DESC']);
+                order.push(['sales_count', 'DESC']);
+                order.push(['average_rating', 'DESC']);
+                order.push(['review_count', 'DESC']);
+                order.push(['created_at', 'DESC']);
+                return order;
         }
-        return order;
     }
 }
