@@ -9,12 +9,12 @@
       <!-- Main Content -->
       <div class="flex-1 min-w-0">
         <!-- Products Grid -->
-        <!-- Products Grid Loading State (Skeleton) -->
-        <div v-if="isLoading" class="product-grid">
+        <!-- Products Grid Loading State (Skeleton uniquement au chargement initial, jamais pendant le scroll infini) -->
+        <div v-if="isLoading && products.length === 0" class="product-grid">
           <ProductSkeleton v-for="i in 8" :key="i" />
         </div>
 
-        <div v-else-if="error" class="text-center py-12">
+        <div v-else-if="error && products.length === 0" class="text-center py-12">
           <div class="text-red-500 mb-4">{{ error }}</div>
           <button @click="() => loadProducts()" class="btn-primary">{{ $t('products.retry') }}</button>
         </div>
@@ -30,7 +30,7 @@
           <button @click="resetFilters" class="btn-primary">{{ $t('products.reset_filters') }}</button>
         </div>
 
-        <div v-else class="product-grid">
+        <div v-else class="product-grid" :class="{ 'opacity-60 transition-opacity duration-200': isLoading && !isLoadingMore }">
           <ProductCard
             v-for="product in products"
             :key="product.id"
@@ -40,7 +40,9 @@
 
         <!-- Sentinel element for Infinite Scroll -->
         <div ref="scrollSentinel" class="h-20 flex items-center justify-center mt-6">
-          <div v-if="isLoadingMore" class="animate-spin rounded-full h-8 w-8 border-b-2 border-indigo-600"></div>
+          <div v-if="isLoadingMore" class="flex items-center gap-2 text-sm text-gray-500">
+            <div class="animate-spin rounded-full h-6 w-6 border-2 border-blue-600 border-t-transparent"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -167,7 +169,7 @@ const setupInfiniteScroll = () => {
       }
     }
   }, {
-    rootMargin: '150px',
+    rootMargin: '400px',
   })
 
   if (scrollSentinel.value) {

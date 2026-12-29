@@ -14,6 +14,7 @@ export const useProductsStore = defineStore('products', () => {
   const activeVendors = ref<any[]>([])
   const activeRequests = ref(0)
   const isLoading = computed(() => activeRequests.value > 0)
+  const isLoadingMore = ref(false)
   const error = ref<string | null>(null)
   const usingFallback = ref(false)
   
@@ -54,7 +55,11 @@ export const useProductsStore = defineStore('products', () => {
   const loadProducts = async (page = 1, append = false, filters?: { search?: string; category?: number; brand?: number; minPrice?: number; maxPrice?: number }) => {
     try {
       console.log('📦 Loading products... page:', page, 'append:', append)
-      startLoading()
+      if (append) {
+        isLoadingMore.value = true
+      } else {
+        startLoading()
+      }
       error.value = null
       usingFallback.value = false
 
@@ -104,7 +109,11 @@ export const useProductsStore = defineStore('products', () => {
         totalItems.value = 0
       }
     } finally {
-      stopLoading()
+      if (append) {
+        isLoadingMore.value = false
+      } else {
+        stopLoading()
+      }
     }
   }
 
@@ -373,6 +382,7 @@ export const useProductsStore = defineStore('products', () => {
     bestSellers,
     activeVendors,
     isLoading,
+    isLoadingMore,
     error,
     usingFallback,
     currentPage,
